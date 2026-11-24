@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DocEnv · Collaboration prototype</title>
+</head>
+<body>
+  <header class="topbar">
+    <div><strong>DocEnv</strong><span class="divider"></span><span>Project canvas</span></div>
+    <div><span id="connection" role="status">Connecting…</span><button id="create" class="primary" disabled>Create document</button></div>
+  </header>
+  <main id="canvas" aria-label="Project canvas">
+    <div id="plane"><svg id="lines" aria-label="Connections"></svg><div id="cards"></div></div>
+    <p id="empty" hidden>Create a document to start mapping your project.</p>
+    <aside id="canvas-tools" aria-label="Canvas controls">
+      <button id="remove-line" hidden>Remove connection</button>
+      <button id="zoom-out" aria-label="Zoom canvas out">−</button>
+      <button id="reset-view" aria-label="Reset canvas view">100%</button>
+      <button id="zoom-in" aria-label="Zoom canvas in">+</button>
+    </aside>
+    <section id="document" aria-label="Document editor" hidden>
+      <div class="document-header">
+        <button id="close-document">Zoom out</button>
+        <span id="presence" aria-live="polite"></span>
+        <button id="fullscreen">Full screen</button>
+      </div>
+      <div class="document-body">
+        <input id="title" aria-label="Document title" placeholder="Untitled" maxlength="120">
+        <div class="toolbar" aria-label="Formatting">
+          <button id="bold"><strong>Bold</strong></button>
+          <button id="heading">Heading</button>
+          <button id="bullet">List</button>
+          <button id="code">Code block</button>
+        </div>
+        <div id="editor"></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/src.js"></script>
+</body>
+</html>
