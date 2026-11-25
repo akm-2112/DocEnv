@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import Fastify from 'fastify'
 import { Pool } from 'pg'
+import { registerSetup } from './setup.js'
 
 export function createApp(databaseUrl: string) {
   const app = Fastify({ logger: true })
@@ -13,6 +14,8 @@ export function createApp(databaseUrl: string) {
   app.addHook('onClose', async () => {
     await database.end()
   })
+
+  registerSetup(app, database)
 
   app.get('/health', async () => {
     return { status: 'ok' }

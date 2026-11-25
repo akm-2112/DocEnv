@@ -15,6 +15,8 @@ npm start --prefix apps/api
 
 Open `http://127.0.0.1:3000/health`. The route returns HTTP 200 with `{"status":"ok"}` when the API is running.
 
+When the database has no workspace, the server prints a setup link in its console. Open it in your browser to check setup access. Treat the link as a credential. Restarting the API issues a new link while the database is empty. This increment validates the link. Creating the workspace and first admin will use a separate submission step.
+
 Send a JSON project name to exercise the create route:
 
 ```sh
