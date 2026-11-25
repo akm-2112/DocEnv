@@ -1,0 +1,56 @@
+:root {
+  font: 100%/1.5 system-ui, sans-serif;
+  color: #182238;
+  background: #f6f8fc;
+}
+
+body { margin: 0; }
+
+.container {
+  width: min(64rem, calc(100% - 3rem));
+  margin-inline: auto;
+}
+
+.workspace-header {
+  padding-block: 1rem;
+  font-weight: 700;
+  border-bottom: 1px solid #dce3ed;
+  background: #fff;
+}
+
+main { padding-block: clamp(2rem, 6vw, 4rem); }
+h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.75rem); }
+
+.project-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.project-list li, .state {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  overflow-wrap: anywhere;
+  border: 1px solid #dce3ed;
+  border-radius: 0.75rem;
+  background: #fff;
+}
+
+.project-list li { font-weight: 600; }
+.state p { margin: 0 0 0.75rem; }
+
+button {
+  padding: 0.5rem 0.85rem;
+  border: 1px solid #aab9cf;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover { background: #eef3fb; }
+button:focus-visible { outline: 2px solid #214eaa; outline-offset: 3px; }
