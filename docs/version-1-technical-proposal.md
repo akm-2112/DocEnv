@@ -40,7 +40,7 @@ The two apps have separate npm manifests and lockfiles for now. Shared packages 
 
 For document conversion, the current proposal is to **import Markdown into the editor's document structure and export it back to Markdown**. Persist Yjs state for ongoing collaboration. Verify that headings, nested lists, links, images, and code blocks survive an import–edit–export round trip. Handling unsupported syntax and storing or exporting image assets still need decisions.
 
-Before expanding beyond the project list, review the proposed data model for workspace membership and project access. Before integrating the sync server, verify that the same access rules work over HTTP and WebSockets. Keep deployment and migration tooling provisional until the fresh-install and restart trial.
+Before expanding beyond the project list, review the [workspace and project-access model](version-1-workspace-model.md). Before integrating the sync server, verify that the same access rules work over HTTP and WebSockets. Keep deployment and migration tooling provisional until the fresh-install and restart trial.
 
 ## Candidate integrations
 
