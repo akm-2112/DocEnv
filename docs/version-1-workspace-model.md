@@ -24,7 +24,7 @@ Version 1 onboarding uses View and Edit invites. The broader role and group mode
 
 ## Migration and review points
 
-The current loopback API has a `projects` table with an ID and name. The first schema change can introduce workspace records and project ownership. The signed-in project list should enforce access before showing those records. Existing local project rows have no owner, so assigning them to a workspace requires an explicit development-data migration decision.
+Migration `002_create_workspaces.sql` introduces workspace records and a nullable workspace reference on projects. The signed-in project list should enforce access before showing those records. Existing local project rows have no owner, so assigning them to a workspace requires an explicit development-data migration decision. The current loopback API still creates unassigned projects.
 
 Decide the initial project creator role and project-creation policy before adding the signed-in Create Project form. Also decide whether an invite upgrades an existing role and whether the installer can regenerate an unused setup link.
 

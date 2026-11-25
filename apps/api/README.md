@@ -7,6 +7,7 @@ Create a dedicated `docenv` database in a local PostgreSQL instance. DBngin work
 ```sh
 export DATABASE_URL='postgresql://postgres@127.0.0.1:5432/docenv'
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/001_create_projects.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/002_create_workspaces.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -32,4 +33,4 @@ curl http://127.0.0.1:3000/projects
 
 The response has a `projects` array sorted by name, with ID as the tie-breaker. An empty database returns `{"projects":[]}`.
 
-The API listens on loopback for local development. Project access checks come in a later increment.
+The API listens on loopback for local development. The workspace migration allows projects to reference a workspace. Existing rows and projects created by the current local API remain unassigned until workspace setup and ownership are wired into the API.
