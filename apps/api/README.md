@@ -8,6 +8,7 @@ Create a dedicated `docenv` database in a local PostgreSQL instance. DBngin work
 export DATABASE_URL='postgresql://postgres@127.0.0.1:5432/docenv'
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/001_create_projects.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/002_create_workspaces.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/003_create_auth_and_memberships.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -15,7 +16,9 @@ npm start --prefix apps/api
 
 Open `http://127.0.0.1:3000/health`. The route returns HTTP 200 with `{"status":"ok"}` when the API is running.
 
-When the database has no workspace, the server prints a setup link in its console. Open it in your browser to check setup access. Treat the link as a credential. Restarting the API issues a new link while the database is empty. This increment validates the link. Creating the workspace and first admin will use a separate submission step.
+For an existing development database, apply the migrations it is missing. Migration 003 creates Better Auth's PostgreSQL tables and DocEnv workspace memberships. Apply it once.
+
+When the database has no workspace, the server prints a setup link in its console. Treat it as a credential. Open it to name the workspace and enter the first admin's name, email, and password. The password must be between 12 and 128 characters. A successful submission creates the workspace, account, and admin membership together and closes setup. Restarting the API issues a replacement link while the database is empty. The browser sign-in screen comes in a later increment.
 
 Send a JSON project name to exercise the create route:
 
