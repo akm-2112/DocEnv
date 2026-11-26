@@ -7,6 +7,6 @@ npm ci --prefix apps/web
 npm run dev --prefix apps/web
 ```
 
-Open the local URL printed by Vite. During development, Vite forwards `/api/projects` to the Fastify API on port 3000.
+Open `http://127.0.0.1:5173` and sign in with the first admin account. During development, Vite forwards auth and project requests under `/api/` to the Fastify API on port 3000.
 
 Run `npm run build --prefix apps/web` to check TypeScript and build the browser app.

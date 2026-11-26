@@ -24,9 +24,9 @@ Version 1 onboarding uses View and Edit invites. The broader role and group mode
 
 ## Migration and review points
 
-Migration `002_create_workspaces.sql` introduces workspace records and a nullable workspace reference on projects. The signed-in project list should enforce access before showing those records. Existing local project rows have no owner, so assigning them to a workspace requires an explicit development-data migration decision. The current loopback API still creates unassigned projects.
+Migration `002_create_workspaces.sql` introduces workspace records and a nullable workspace reference on projects. Project creation now assigns the signed-in admin's workspace, and the project list reads only from that workspace. Older local project rows are unassigned and excluded from the list. Assigning them to a workspace requires an explicit development-data migration decision.
 
-Migration `003_create_auth_and_memberships.sql` adds the Better Auth tables and workspace memberships. First-admin setup inserts the workspace, user, password credential, and admin membership in one PostgreSQL transaction. A database lock prevents concurrent setup requests from creating two workspaces. Better Auth verified the seeded credential in the integration trial. Browser sign-in and session handling remain to be wired.
+Migration `003_create_auth_and_memberships.sql` adds the Better Auth tables and workspace memberships. First-admin setup inserts the workspace, user, password credential, and admin membership in one PostgreSQL transaction. A database lock prevents concurrent setup requests from creating two workspaces. Browser sign-in now uses Better Auth sessions. Project routes are admin-only until invite redemption and project access grants are implemented.
 
 Decide the initial project creator role and project-creation policy before adding the signed-in Create Project form. Also decide whether an invite upgrades an existing role and whether the installer can regenerate an unused setup link.
 

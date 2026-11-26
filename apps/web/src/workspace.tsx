@@ -10,7 +10,7 @@ type ProjectList =
   | { status: 'ready'; projects: Project[] }
   | { status: 'error' }
 
-export function Workspace() {
+export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [list, setList] = useState<ProjectList>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
@@ -20,6 +20,10 @@ export function Workspace() {
     async function loadProjects() {
       try {
         const response = await fetch('/api/projects', { signal: request.signal })
+        if (response.status === 401) {
+          if (!request.signal.aborted) onSessionExpired()
+          return
+        }
         if (!response.ok) throw new Error('Project list request failed')
 
         const { projects }: { projects: Project[] } = await response.json()
@@ -31,7 +35,7 @@ export function Workspace() {
 
     void loadProjects()
     return () => request.abort()
-  }, [attempt])
+  }, [attempt, onSessionExpired])
 
   function retry() {
     setList({ status: 'loading' })
@@ -39,29 +43,24 @@ export function Workspace() {
   }
 
   return (
-    <>
-      <header className="workspace-header">
-        <div className="container">DocEnv</div>
-      </header>
-      <main className="container">
-        <h1>Projects</h1>
-        {list.status === 'loading' && <p role="status">Loading projects…</p>}
-        {list.status === 'error' && (
-          <div className="state">
-            <p role="alert">Couldn’t load projects.</p>
-            <button type="button" onClick={retry}>Try again</button>
-          </div>
-        )}
-        {list.status === 'ready' && (
-          list.projects.length === 0
-            ? <p className="state">No projects yet.</p>
-            : (
-              <ul className="project-list" role="list" aria-label="Saved projects">
-                {list.projects.map((project) => <li key={project.id}>{project.name}</li>)}
-              </ul>
-            )
-        )}
-      </main>
-    </>
+    <section aria-labelledby="projects-heading">
+      <h1 id="projects-heading">Projects</h1>
+      {list.status === 'loading' && <p role="status">Loading projects…</p>}
+      {list.status === 'error' && (
+        <div className="state">
+          <p role="alert">Couldn’t load projects.</p>
+          <button type="button" onClick={retry}>Try again</button>
+        </div>
+      )}
+      {list.status === 'ready' && (
+        list.projects.length === 0
+          ? <p className="state">No projects yet.</p>
+          : (
+            <ul className="project-list" role="list" aria-label="Saved projects">
+              {list.projects.map((project) => <li key={project.id}>{project.name}</li>)}
+            </ul>
+          )
+      )}
+    </section>
   )
 }
