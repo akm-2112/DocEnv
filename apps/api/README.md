@@ -6,8 +6,10 @@ Create a dedicated `docenv` database in a local PostgreSQL instance. DBngin work
 
 ```sh
 export DATABASE_URL='postgresql://postgres@127.0.0.1:5432/docenv'
+export AUTH_SECRET="$(openssl rand -hex 32)"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/001_create_projects.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/002_create_workspaces.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/003_create_auth_and_memberships.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -15,22 +17,12 @@ npm start --prefix apps/api
 
 Open `http://127.0.0.1:3000/health`. The route returns HTTP 200 with `{"status":"ok"}` when the API is running.
 
-Send a JSON project name to exercise the create route:
+For an existing development database, apply the migrations it is missing. Migration 003 creates Better Auth's PostgreSQL tables and DocEnv workspace memberships. Apply it once.
 
-```sh
-curl -i http://127.0.0.1:3000/projects \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"Customer application"}'
-```
+When the database has no workspace, the server prints a setup link in its console. Treat it as a credential. Open it to name the workspace and enter the first admin's name, email, and password. The password must be between 12 and 128 characters. A successful submission creates the workspace, account, and admin membership together and closes setup. Restarting the API issues a replacement link while the database is empty.
 
-A valid request saves the project to PostgreSQL, then returns HTTP 201 with its ID and trimmed name. A missing, blank, or non-string name returns HTTP 400.
+Open the [web app](../web/README.md) and sign in with the admin account. Keep the same `AUTH_SECRET` across restarts to preserve existing sessions. The app origin defaults to `http://127.0.0.1:5173`. Set `APP_ORIGIN` if you run the browser app on a different origin.
 
-List saved projects with:
-
-```sh
-curl http://127.0.0.1:3000/projects
-```
-
-The response has a `projects` array sorted by name, with ID as the tie-breaker. An empty database returns `{"projects":[]}`.
-
-The API listens on loopback for local development. The workspace migration allows projects to reference a workspace. Existing rows and projects created by the current local API remain unassigned until workspace setup and ownership are wired into the API.
+- `POST /projects` accepts `{"name":"Customer application"}` with an admin session. It saves the project in that admin's workspace and returns HTTP 201 with the ID and trimmed name. A missing, blank, or non-string name returns HTTP 400.
+- `GET /projects` returns the current admin's workspace projects, ordered by name and then ID. Records from the earlier loopback API without a workspace are excluded.
+- Both routes require a current Workspace admin session. Teammate roles will be added with project access grants.

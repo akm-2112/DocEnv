@@ -1,12 +1,18 @@
 import { createApp } from './app.js'
 
 const databaseUrl = process.env.DATABASE_URL
+const authSecret = process.env.AUTH_SECRET
+const origin = new URL(process.env.APP_ORIGIN || 'http://127.0.0.1:5173').origin
 
 if (!databaseUrl) {
   throw new Error('Set DATABASE_URL to the DocEnv PostgreSQL database')
 }
 
-const app = createApp(databaseUrl)
+if (!authSecret || authSecret.length < 32) {
+  throw new Error('Set AUTH_SECRET to a random secret of at least 32 characters')
+}
+
+const app = createApp(databaseUrl, { origin, secret: authSecret })
 
 try {
   await app.listen({ host: '127.0.0.1', port: 3000 })
