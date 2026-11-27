@@ -10,6 +10,7 @@ export AUTH_SECRET="$(openssl rand -hex 32)"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/001_create_projects.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/002_create_workspaces.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/003_create_auth_and_memberships.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/004_create_project_invites.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -26,3 +27,4 @@ Open the [web app](../web/README.md) and sign in with the admin account. Keep th
 - `POST /projects` accepts `{"name":"Customer application"}` with an admin session. It saves the project in that admin's workspace and returns HTTP 201 with the ID and trimmed name. A missing, blank, or non-string name returns HTTP 400.
 - `GET /projects` returns the current admin's workspace projects, ordered by name and then ID. Records from the earlier loopback API without a workspace are excluded.
 - Both routes require a current Workspace admin session. Teammate roles will be added with project access grants.
+- `POST /projects/:projectId/invites` accepts `{"role":"view"}` or `{"role":"edit"}` for a project in the admin's workspace. It returns HTTP 201 with the invite ID, role, expiry, and link. The link expires after seven days. The database stores its token digest. Invite acceptance and copy controls follow in later increments.

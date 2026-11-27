@@ -28,6 +28,8 @@ Migration `002_create_workspaces.sql` introduces workspace records and a nullabl
 
 Migration `003_create_auth_and_memberships.sql` adds the Better Auth tables and workspace memberships. First-admin setup inserts the workspace, user, password credential, and admin membership in one PostgreSQL transaction. A database lock prevents concurrent setup requests from creating two workspaces. Browser sign-in now uses Better Auth sessions. Project routes are admin-only until invite redemption and project access grants are implemented.
 
+Migration `004_create_project_invites.sql` adds invite records. Workspace admins can issue View or Edit links for projects in their workspace. Links expire after seven days and carry their token in the URL fragment. Redemption, revocation, and the browser copy flow are pending.
+
 Decide the initial project creator role and project-creation policy before adding the signed-in Create Project form. Also decide whether an invite upgrades an existing role and whether the installer can regenerate an unused setup link.
 
 Verify that a fresh install can create its first Workspace admin, a single-use invite cannot be redeemed twice, and a restricted project appears only to authorized users. Test View and Edit against both HTTP and live updates when the collaboration server is wired in.

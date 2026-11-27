@@ -1,9 +1,12 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
+import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
 import { registerSetup } from './setup.js'
+
+const projectIdSchema = z.uuid()
 
 export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   const app = Fastify({ logger: true })
@@ -36,7 +39,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       reply.code(403).send({ message: 'Workspace admin access is required' })
       return
     }
-    return result.rows[0].workspace_id
+    return { workspaceId: result.rows[0].workspace_id, userId: session.user.id }
   }
 
   app.get('/health', async () => {
@@ -45,11 +48,11 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
 
   app.get('/projects', async (request, reply) => {
     try {
-      const workspaceId = await requireAdminWorkspace(request, reply)
-      if (!workspaceId) return reply
+      const admin = await requireAdminWorkspace(request, reply)
+      if (!admin) return reply
       const result = await database.query<{ id: string; name: string }>(
         'SELECT id, name FROM projects WHERE workspace_id = $1 ORDER BY name, id',
-        [workspaceId],
+        [admin.workspaceId],
       )
       return { projects: result.rows }
     } catch (error) {
@@ -63,8 +66,8 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       if (request.headers.origin && request.headers.origin !== authConfig.origin) {
         return reply.code(403).send({ message: 'Origin is not allowed' })
       }
-      const workspaceId = await requireAdminWorkspace(request, reply)
-      if (!workspaceId) return reply
+      const admin = await requireAdminWorkspace(request, reply)
+      if (!admin) return reply
       const rawName = request.body?.name
       const name = typeof rawName === 'string' ? rawName.trim() : ''
       if (!name) {
@@ -72,7 +75,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       }
       const result = await database.query<{ id: string; name: string }>(
         'INSERT INTO projects (id, name, workspace_id) VALUES ($1, $2, $3) RETURNING id, name',
-        [randomUUID(), name, workspaceId],
+        [randomUUID(), name, admin.workspaceId],
       )
       return reply.code(201).send(result.rows[0])
     } catch (error) {
@@ -80,6 +83,47 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       return reply.code(500).send({ message: 'Could not save project' })
     }
   })
+
+  app.post<{ Params: { projectId: string }; Body: { role?: unknown } | null }>(
+    '/projects/:projectId/invites',
+    async (request, reply) => {
+      try {
+        if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+          return reply.code(403).send({ message: 'Origin is not allowed' })
+        }
+        const admin = await requireAdminWorkspace(request, reply)
+        if (!admin) return reply
+
+        const { projectId } = request.params
+        const role = request.body?.role
+        if (!projectIdSchema.safeParse(projectId).success) {
+          return reply.code(400).send({ message: 'Invalid project ID' })
+        }
+        if (role !== 'view' && role !== 'edit') {
+          return reply.code(400).send({ message: 'Invite role must be view or edit' })
+        }
+
+        const secret = randomBytes(32).toString('base64url')
+        const digest = createHash('sha256').update(secret).digest('hex')
+        const result = await database.query<{ id: string; expires_at: Date }>(
+          `INSERT INTO project_invites (id, project_id, issued_by, role, token_digest)
+           SELECT $1, id, $2, $3, $4
+           FROM projects WHERE id = $5 AND workspace_id = $6
+           RETURNING id, expires_at`,
+          [randomUUID(), admin.userId, role, digest, projectId, admin.workspaceId],
+        )
+        const invite = result.rows[0]
+        if (!invite) return reply.code(404).send({ message: 'Project not found' })
+
+        const url = new URL('/invite', authConfig.origin)
+        url.hash = new URLSearchParams({ token: secret }).toString()
+        return reply.code(201).send({ id: invite.id, role, expiresAt: invite.expires_at, url: url.href })
+      } catch (error) {
+        request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not create invite')
+        return reply.code(500).send({ message: 'Could not create invite' })
+      }
+    },
+  )
 
   return app
 }
