@@ -4,7 +4,7 @@ React, Tiptap, and Yjs are confirmed under D068. D069 confirms Vite, Node.js, Ty
 
 ## Current implementation
 
-`apps/` contains the Version 1 implementation. So far the API creates and lists projects in PostgreSQL, and the web app displays that list. The current API is a loopback development service. Workspace ownership, sign-in, and project authorization are release requirements and still need implementation.
+`apps/` contains the Version 1 implementation. The first admin can set up the workspace, sign in, and create and list workspace projects from the React app. PostgreSQL stores the projects. The local API gates project routes to the Workspace admin while teammate invitations and project access grants are developed.
 
 `prototype/` is a separate reference that demonstrates shared card placement, connections, editing, and cursors with demo identities. Use it to compare behavior as each feature is built in the app. Its browser entry point, shared project snapshot, and development WebSocket server belong to the experiment.
 
