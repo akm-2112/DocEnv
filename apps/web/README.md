@@ -9,4 +9,6 @@ npm run dev --prefix apps/web
 
 Open `http://127.0.0.1:5173` and sign in with the first admin account. During development, Vite forwards auth and project requests under `/api/` to the Fastify API on port 3000.
 
+Enter a project name and choose **Create project**. The workspace refreshes its project list after the API saves the new project.
+
 Run `npm run build --prefix apps/web` to check TypeScript and build the browser app.
