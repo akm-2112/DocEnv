@@ -5,6 +5,18 @@ type User = { name: string }
 type SessionState =
   | { status: 'loading' | 'error' | 'signed-out' }
   | { status: 'signed-in'; user: User }
+type InviteState =
+  | { status: 'pending'; token: string }
+  | { status: 'invalid' | 'unavailable' | 'accepted' }
+
+function readInvite(): InviteState | null {
+  if (window.location.pathname !== '/invite') return null
+
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('token')
+  return token && /^[a-zA-Z0-9_-]{43}$/.test(token)
+    ? { status: 'pending', token }
+    : { status: 'invalid' }
+}
 
 function postAuth(path: 'sign-in/email' | 'sign-out', body: Record<string, string>) {
   return fetch('/api/auth/' + path, {
@@ -19,7 +31,12 @@ export function SessionGate() {
   const [attempt, setAttempt] = useState(0)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
-  const clearSession = useCallback(() => setSession({ status: 'signed-out' }), [])
+  const [invite, setInvite] = useState(readInvite)
+  const unusableInvite = invite?.status === 'invalid' || invite?.status === 'unavailable'
+  const clearSession = useCallback(() => {
+    setSession({ status: 'signed-out' })
+    setInvite((current) => current?.status === 'accepted' ? null : current)
+  }, [])
 
   useEffect(() => {
     const request = new AbortController()
@@ -81,6 +98,37 @@ export function SessionGate() {
     }
   }
 
+  async function acceptInvite() {
+    if (invite?.status !== 'pending') return
+
+    setMessage('')
+    setPending(true)
+    try {
+      const response = await fetch('/api/invites/redeem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: invite.token }),
+      })
+
+      if (response.ok) {
+        window.history.replaceState(null, '', '/')
+        setInvite({ status: 'accepted' })
+      } else if (response.status === 401) {
+        clearSession()
+      } else if (response.status === 400) {
+        setInvite({ status: 'invalid' })
+      } else if (response.status === 404) {
+        setInvite({ status: 'unavailable' })
+      } else {
+        throw new Error('Invite request failed')
+      }
+    } catch {
+      setMessage('Couldn’t accept the invite. Try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   return (
     <>
       <header className="workspace-header">
@@ -103,15 +151,39 @@ export function SessionGate() {
             <button type="button" onClick={retrySession}>Try again</button>
           </div>
         )}
-        {session.status === 'signed-out' && (
+        {unusableInvite && (
+          <section className="state">
+            <h1>Project invitation</h1>
+            <p role="alert">
+              {invite.status === 'invalid' ? 'This invite link is invalid.' : 'This invite is no longer available.'}
+            </p>
+            <a href="/">Go to workspace</a>
+          </section>
+        )}
+        {session.status === 'signed-out' && !unusableInvite && (
           <form className="state sign-in" onSubmit={signIn}>
             <h1>Sign in</h1>
+            {invite?.status === 'pending' && <p>Sign in to accept the project invitation.</p>}
             <label>Email<input name="email" type="email" autoComplete="username" required /></label>
             <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
             <button type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
           </form>
         )}
-        {session.status === 'signed-in' && <Workspace onSessionExpired={clearSession} />}
+        {session.status === 'signed-in' && invite?.status === 'pending' && (
+          <section className="state">
+            <h1>Project invitation</h1>
+            <p>You’re signed in as {session.user.name}.</p>
+            <button type="button" disabled={pending} onClick={acceptInvite}>
+              {pending ? 'Accepting…' : 'Accept invite'}
+            </button>
+          </section>
+        )}
+        {session.status === 'signed-in' && (!invite || invite.status === 'accepted') && (
+          <>
+            {invite?.status === 'accepted' && <p role="status">Project invitation accepted.</p>}
+            <Workspace onSessionExpired={clearSession} />
+          </>
+        )}
       </main>
     </>
   )
