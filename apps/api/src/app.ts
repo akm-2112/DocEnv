@@ -75,7 +75,8 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         [session.user.id],
       )
       const workspaces = await findAdminWorkspaces(session.user.id)
-      return { projects: result.rows, canCreateProject: workspaces.length === 1 }
+      const isWorkspaceAdmin = workspaces.length === 1
+      return { projects: result.rows, canCreateProject: isWorkspaceAdmin, canInviteToProjects: isWorkspaceAdmin }
     } catch (error) {
       request.log.error(error, 'Could not list projects')
       return reply.code(500).send({ message: 'Could not list projects' })

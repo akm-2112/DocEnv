@@ -1,13 +1,20 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { ProjectInviteForm } from './project-invite'
 
 type Project = {
   id: string
   name: string
 }
 
+type ProjectListData = {
+  projects: Project[]
+  canCreateProject: boolean
+  canInviteToProjects: boolean
+}
+
 type ProjectList =
   | { status: 'loading' }
-  | { status: 'ready'; projects: Project[]; canCreateProject: boolean }
+  | ({ status: 'ready' } & ProjectListData)
   | { status: 'error' }
 
 export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }) {
@@ -17,6 +24,7 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
   const [createdMessage, setCreatedMessage] = useState('')
+  const [inviteProjectId, setInviteProjectId] = useState<string | null>(null)
 
   useEffect(() => {
     const request = new AbortController()
@@ -30,8 +38,8 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
         }
         if (!response.ok) throw new Error('Project list request failed')
 
-        const { projects, canCreateProject }: { projects: Project[]; canCreateProject: boolean } = await response.json()
-        if (!request.signal.aborted) setList({ status: 'ready', projects, canCreateProject })
+        const data: ProjectListData = await response.json()
+        if (!request.signal.aborted) setList({ ...data, status: 'ready' })
       } catch {
         if (!request.signal.aborted) setList({ status: 'error' })
       }
@@ -121,7 +129,26 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
           ? <p className="state">No projects yet.</p>
           : (
             <ul className="project-list" role="list" aria-label="Saved projects">
-              {list.projects.map((project) => <li key={project.id}>{project.name}</li>)}
+              {list.projects.map((project) => (
+                <li key={project.id}>
+                  <div className="project-card-heading">
+                    <span>{project.name}</span>
+                    {list.canInviteToProjects && (
+                      <button
+                        type="button"
+                        aria-label={`Invite to ${project.name}`}
+                        aria-expanded={inviteProjectId === project.id}
+                        onClick={() => setInviteProjectId((current) => current === project.id ? null : project.id)}
+                      >
+                        Invite
+                      </button>
+                    )}
+                  </div>
+                  {list.canInviteToProjects && inviteProjectId === project.id && (
+                    <ProjectInviteForm projectId={project.id} onSessionExpired={onSessionExpired} />
+                  )}
+                </li>
+              ))}
             </ul>
           )
       )}
