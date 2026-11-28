@@ -11,6 +11,6 @@ Open `http://127.0.0.1:5173` and sign in with the first admin account. During de
 
 Enter a project name and choose **Create project**. The workspace refreshes its project list after the API saves the new project.
 
-Open a [project invite link](../api/README.md) in the browser, sign in with an existing account, and choose **Accept invite**. The workspace opens with the newly accessible project in its list.
+Open a project invite link in the browser. Sign in and choose **Accept invite**, or choose **Create account** if you’re new. The workspace opens with the newly accessible project in its list. [API invite instructions](../api/README.md)
 
 Run `npm run build --prefix apps/web` to check TypeScript and build the browser app.

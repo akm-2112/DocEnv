@@ -32,6 +32,7 @@ export function SessionGate() {
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [invite, setInvite] = useState(readInvite)
+  const [creatingAccount, setCreatingAccount] = useState(false)
   const unusableInvite = invite?.status === 'invalid' || invite?.status === 'unavailable'
   const clearSession = useCallback(() => {
     setSession({ status: 'signed-out' })
@@ -98,6 +99,56 @@ export function SessionGate() {
     }
   }
 
+  function markInviteAccepted() {
+    window.history.replaceState(null, '', '/')
+    setInvite({ status: 'accepted' })
+  }
+
+  function showAccountForm(create: boolean) {
+    setMessage('')
+    setCreatingAccount(create)
+  }
+
+  async function createAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (invite?.status !== 'pending') return
+
+    const fields = new FormData(event.currentTarget)
+    const name = String(fields.get('name')).trim()
+    const email = String(fields.get('email')).trim().toLowerCase()
+    const password = String(fields.get('password'))
+    setMessage('')
+    setPending(true)
+    try {
+      const response = await fetch('/api/invites/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: invite.token, name, email, password }),
+      })
+
+      if (response.ok) {
+        markInviteAccepted()
+        setCreatingAccount(false)
+        const signInResponse = await postAuth('sign-in/email', { email, password }).catch(() => null)
+        if (signInResponse?.ok) retrySession()
+        else setMessage('Account created. Sign in to continue.')
+      } else if (response.status === 404) {
+        setInvite({ status: 'unavailable' })
+      } else if (response.status === 409) {
+        setCreatingAccount(false)
+        setMessage('Sign in with your existing account to accept the invite.')
+      } else if (response.status === 400) {
+        setMessage('Enter a valid name and email, and a password of 12–128 characters.')
+      } else {
+        setMessage('Couldn’t create your account. Try again.')
+      }
+    } catch {
+      setMessage('Couldn’t create your account. Try again.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   async function acceptInvite() {
     if (invite?.status !== 'pending') return
 
@@ -111,8 +162,7 @@ export function SessionGate() {
       })
 
       if (response.ok) {
-        window.history.replaceState(null, '', '/')
-        setInvite({ status: 'accepted' })
+        markInviteAccepted()
       } else if (response.status === 401) {
         clearSession()
       } else if (response.status === 400) {
@@ -160,13 +210,27 @@ export function SessionGate() {
             <a href="/">Go to workspace</a>
           </section>
         )}
-        {session.status === 'signed-out' && !unusableInvite && (
+        {session.status === 'signed-out' && invite?.status === 'pending' && creatingAccount && (
+          <form className="state sign-in" onSubmit={createAccount}>
+            <h1>Create your account</h1>
+            <label>Name<input name="name" autoComplete="name" maxLength={120} required /></label>
+            <label>Email<input name="email" type="email" autoComplete="username" maxLength={254} required /></label>
+            <label>Password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
+            <p>Use 12–128 characters.</p>
+            <button type="submit" disabled={pending}>{pending ? 'Creating…' : 'Create account and join'}</button>{' '}
+            <button type="button" disabled={pending} onClick={() => showAccountForm(false)}>Sign in instead</button>
+          </form>
+        )}
+        {session.status === 'signed-out' && !unusableInvite && !creatingAccount && (
           <form className="state sign-in" onSubmit={signIn}>
             <h1>Sign in</h1>
             {invite?.status === 'pending' && <p>Sign in to accept the project invitation.</p>}
             <label>Email<input name="email" type="email" autoComplete="username" required /></label>
             <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
             <button type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
+            {invite?.status === 'pending' && (
+              <>{' '}<button type="button" disabled={pending} onClick={() => showAccountForm(true)}>Create account</button></>
+            )}
           </form>
         )}
         {session.status === 'signed-in' && invite?.status === 'pending' && (

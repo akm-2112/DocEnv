@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { hashPassword } from 'better-auth/crypto'
 import type { Pool, PoolClient } from 'pg'
+import { createPasswordAccount } from './password-account.js'
 
 export async function workspaceExists(database: Pool | PoolClient) {
   const result = await database.query<{ exists: boolean }>(
@@ -18,7 +19,6 @@ export async function initializeWorkspace(database: Pool, details: {
   const passwordHash = await hashPassword(details.password)
   const client = await database.connect()
   const workspaceId = randomUUID()
-  const userId = randomUUID()
 
   try {
     await client.query('BEGIN')
@@ -32,15 +32,8 @@ export async function initializeWorkspace(database: Pool, details: {
     await client.query('INSERT INTO workspaces (id, name) VALUES ($1, $2)', [
       workspaceId, details.workspaceName,
     ])
-    await client.query(
-      'INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") VALUES ($1, $2, $3, false, now(), now())',
-      [userId, details.adminName, details.email],
-    )
-    // Better Auth looks up password accounts by the credential provider and user ID.
-    await client.query(
-      'INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, $3, $2, $4, now(), now())',
-      [randomUUID(), userId, 'credential', passwordHash],
-    )
+    const userId = await createPasswordAccount(client, { name: details.adminName, email: details.email, passwordHash })
+    if (!userId) throw new Error('First admin email is already in use')
     await client.query(
       'INSERT INTO workspace_memberships (workspace_id, user_id, role) VALUES ($1, $2, $3)',
       [workspaceId, userId, 'admin'],

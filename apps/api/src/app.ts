@@ -8,6 +8,13 @@ import { redeemInvite } from './redeem-invite.js'
 import { registerSetup } from './setup.js'
 
 const projectIdSchema = z.uuid()
+const inviteTokenSchema = z.string().regex(/^[a-zA-Z0-9_-]{43}$/)
+const inviteRegistrationSchema = z.object({
+  token: inviteTokenSchema,
+  name: z.string().trim().min(1).max(120).regex(/^[^\u0000]+$/),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+  password: z.string().min(12).max(128),
+})
 
 export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   const app = Fastify({ logger: true })
@@ -147,17 +154,44 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       const session = await requireSession(request, reply)
       if (!session) return reply
 
-      const token = request.body?.token
-      if (typeof token !== 'string' || !/^[a-zA-Z0-9_-]{43}$/.test(token)) {
+      const token = inviteTokenSchema.safeParse(request.body?.token)
+      if (!token.success) {
         return reply.code(400).send({ message: 'Invalid invite link' })
       }
 
-      const grant = await redeemInvite(database, token, session.user.id)
-      if (!grant) return reply.code(404).send({ message: 'This invite is no longer available' })
-      return grant
+      const result = await redeemInvite(database, token.data, session.user.id)
+      if (result.status !== 'accepted') return reply.code(404).send({ message: 'This invite is no longer available' })
+      return { projectId: result.projectId, role: result.role }
     } catch (error) {
       request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not accept invite')
       return reply.code(500).send({ message: 'Could not accept invite' })
+    }
+  })
+
+  app.post('/invites/register', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    try {
+      if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+        return reply.code(403).send({ message: 'Origin is not allowed' })
+      }
+
+      const registration = inviteRegistrationSchema.safeParse(request.body)
+      if (!registration.success) {
+        return reply.code(400).send({ message: 'Enter a valid invite, name, email, and password (12–128 characters).' })
+      }
+
+      const { token, ...details } = registration.data
+      const result = await redeemInvite(database, token, details)
+      if (result.status === 'accepted') {
+        return reply.code(201).send({ projectId: result.projectId, role: result.role })
+      }
+      if (result.status === 'email-in-use') {
+        return reply.code(409).send({ message: 'Sign in with your existing account to accept the invite.' })
+      }
+      return reply.code(404).send({ message: 'This invite is no longer available' })
+    } catch (error) {
+      request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not register invited account')
+      return reply.code(500).send({ message: 'Could not create account' })
     }
   })
 
