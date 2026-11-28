@@ -132,7 +132,7 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
               {list.projects.map((project) => (
                 <li key={project.id}>
                   <div className="project-card-heading">
-                    <span>{project.name}</span>
+                    <a href={`/projects/${project.id}`}>{project.name}</a>
                     {list.canInviteToProjects && (
                       <button
                         type="button"

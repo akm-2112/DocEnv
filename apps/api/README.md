@@ -27,6 +27,7 @@ Open the [web app](../web/README.md) and sign in with the admin account. Keep th
 
 - `POST /projects` accepts `{"name":"Customer application"}` with an admin session. It saves the project in that admin's workspace and returns HTTP 201 with the ID and trimmed name. A missing, blank, or non-string name returns HTTP 400.
 - `GET /projects` requires a session. Admins see their workspace projects, and members see projects granted to them. The response includes `canCreateProject` and `canInviteToProjects` for workspace actions. Unassigned projects are excluded.
+- `GET /projects/:projectId` returns the project ID, name, and effective View or Edit role for an authorized session. Workspace admins have View access by default and can receive an explicit Edit grant. Unavailable projects return HTTP 404.
 - `POST /projects/:projectId/invites` accepts `{"role":"view"}` or `{"role":"edit"}` for a project in the admin's workspace. It returns HTTP 201 with the invite ID, role, expiry, and link. The database stores the token digest. Unused links expire after seven days.
 - `GET /projects/:projectId/invites` lists active invites for an admin in the same workspace. Each entry contains its ID, role, and expiry.
 - `DELETE /projects/:projectId/invites/:inviteId` revokes an active invite and returns HTTP 204. `POST /projects/:projectId/invites/:inviteId/replace` revokes the old link and issues a new one with the same role in one database operation. It returns HTTP 201 with the new link. Both operations return HTTP 404 for an unavailable invite.

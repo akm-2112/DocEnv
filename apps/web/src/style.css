@@ -67,7 +67,7 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.75rem); }
   font-weight: 600;
 }
 
-.project-card-heading span { min-width: 0; }
+.project-card-heading a { min-width: 0; }
 .project-invite { margin-top: 1rem; }
 .project-invite p { margin: 0.75rem 0 0; }
 .project-invite-result { display: grid; gap: 0.5rem; }
@@ -89,6 +89,24 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.75rem); }
 .project-invite-field { flex: 1 1 12rem; }
 .project-form p { margin: 0.75rem 0 0; }
 input[aria-invalid="true"] { border-color: #a32d32; }
+
+.project-canvas-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin-block: 1rem;
+}
+.project-canvas-heading h1 { margin: 0; overflow-wrap: anywhere; }
+.project-canvas {
+  display: grid;
+  place-items: center;
+  min-height: max(22rem, 60vh);
+  border: 1px solid #dce3ed;
+  border-radius: 0.75rem;
+  background: radial-gradient(circle, #bdcadc 1px, transparent 1px) 0 0 / 20px 20px, #fff;
+}
+.project-canvas p { padding: 0.55rem 0.85rem; border-radius: 0.5rem; background: #fff; }
 
 button {
   padding: 0.5rem 0.85rem;

@@ -9,6 +9,11 @@ import { redeemInvite } from './redeem-invite.js'
 import { registerSetup } from './setup.js'
 
 const inviteTokenSchema = z.string().regex(/^[a-zA-Z0-9_-]{43}$/)
+const projectIdSchema = z.uuid()
+const projectAccess = `FROM projects p
+  JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = $1
+  LEFT JOIN project_access_grants g ON g.project_id = p.id AND g.workspace_id = m.workspace_id AND g.user_id = m.user_id
+  WHERE (m.role = 'admin' OR g.role IS NOT NULL)`
 const inviteRegistrationSchema = z.object({
   token: inviteTokenSchema,
   name: z.string().trim().min(1).max(120).regex(/^[^\u0000]+$/),
@@ -66,12 +71,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       const session = await requireSession(request, reply)
       if (!session) return reply
       const result = await database.query<{ id: string; name: string }>(
-        `SELECT p.id, p.name FROM projects p
-         JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = $1
-         WHERE m.role = 'admin' OR EXISTS (
-           SELECT 1 FROM project_access_grants g WHERE g.project_id = p.id AND g.user_id = m.user_id
-         )
-         ORDER BY p.name, p.id`,
+        `SELECT p.id, p.name ${projectAccess} ORDER BY p.name, p.id`,
         [session.user.id],
       )
       const workspaces = await findAdminWorkspaces(session.user.id)
@@ -80,6 +80,28 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     } catch (error) {
       request.log.error(error, 'Could not list projects')
       return reply.code(500).send({ message: 'Could not list projects' })
+    }
+  })
+
+  app.get<{ Params: { projectId: string } }>('/projects/:projectId', async (request, reply) => {
+    try {
+      const session = await requireSession(request, reply)
+      if (!session) return reply
+
+      const { projectId } = request.params
+      if (!projectIdSchema.safeParse(projectId).success) {
+        return reply.code(404).send({ message: 'Project not found' })
+      }
+      const result = await database.query<{ id: string; name: string; role: 'view' | 'edit' }>(
+        `SELECT p.id, p.name, COALESCE(g.role, 'view') AS role ${projectAccess} AND p.id = $2`,
+        [session.user.id, projectId],
+      )
+      const project = result.rows[0]
+      if (!project) return reply.code(404).send({ message: 'Project not found' })
+      return project
+    } catch (error) {
+      request.log.error(error, 'Could not open project')
+      return reply.code(500).send({ message: 'Could not open project' })
     }
   })
 

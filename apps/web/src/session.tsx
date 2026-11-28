@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { ProjectCanvas } from './project-canvas'
 import { Workspace } from './workspace'
 
 type User = { name: string }
@@ -33,6 +34,7 @@ export function SessionGate() {
   const [message, setMessage] = useState('')
   const [invite, setInvite] = useState(readInvite)
   const [creatingAccount, setCreatingAccount] = useState(false)
+  const projectId = /^\/projects\/([^/]+)\/?$/.exec(window.location.pathname)?.[1]
   const unusableInvite = invite?.status === 'invalid' || invite?.status === 'unavailable'
   const clearSession = useCallback(() => {
     setSession({ status: 'signed-out' })
@@ -99,8 +101,9 @@ export function SessionGate() {
     }
   }
 
-  function markInviteAccepted() {
-    window.history.replaceState(null, '', '/')
+  async function markInviteAccepted(response: Response) {
+    const { projectId }: { projectId: string } = await response.json()
+    window.history.replaceState(null, '', `/projects/${encodeURIComponent(projectId)}`)
     setInvite({ status: 'accepted' })
   }
 
@@ -127,7 +130,7 @@ export function SessionGate() {
       })
 
       if (response.ok) {
-        markInviteAccepted()
+        await markInviteAccepted(response)
         setCreatingAccount(false)
         const signInResponse = await postAuth('sign-in/email', { email, password }).catch(() => null)
         if (signInResponse?.ok) retrySession()
@@ -162,7 +165,7 @@ export function SessionGate() {
       })
 
       if (response.ok) {
-        markInviteAccepted()
+        await markInviteAccepted(response)
       } else if (response.status === 401) {
         clearSession()
       } else if (response.status === 400) {
@@ -245,7 +248,9 @@ export function SessionGate() {
         {session.status === 'signed-in' && (!invite || invite.status === 'accepted') && (
           <>
             {invite?.status === 'accepted' && <p role="status">Project invitation accepted.</p>}
-            <Workspace onSessionExpired={clearSession} />
+            {projectId
+              ? <ProjectCanvas key={projectId} projectId={projectId} onSessionExpired={clearSession} />
+              : <Workspace onSessionExpired={clearSession} />}
           </>
         )}
       </main>
