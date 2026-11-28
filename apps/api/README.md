@@ -11,6 +11,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/001_create_projec
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/002_create_workspaces.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/003_create_auth_and_memberships.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/004_create_project_invites.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/005_create_project_access_grants.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -25,6 +26,10 @@ When the database has no workspace, the server prints a setup link in its consol
 Open the [web app](../web/README.md) and sign in with the admin account. Keep the same `AUTH_SECRET` across restarts to preserve existing sessions. The app origin defaults to `http://127.0.0.1:5173`. Set `APP_ORIGIN` if you run the browser app on a different origin.
 
 - `POST /projects` accepts `{"name":"Customer application"}` with an admin session. It saves the project in that admin's workspace and returns HTTP 201 with the ID and trimmed name. A missing, blank, or non-string name returns HTTP 400.
-- `GET /projects` returns the current admin's workspace projects, ordered by name and then ID. Records from the earlier loopback API without a workspace are excluded.
-- Both routes require a current Workspace admin session. Teammate roles will be added with project access grants.
-- `POST /projects/:projectId/invites` accepts `{"role":"view"}` or `{"role":"edit"}` for a project in the admin's workspace. It returns HTTP 201 with the invite ID, role, expiry, and link. The link expires after seven days. The database stores its token digest. Invite acceptance and copy controls follow in later increments.
+- `GET /projects` requires a session. Admins see their workspace projects, and members see projects granted to them. The response includes `canCreateProject` and `canInviteToProjects` for workspace actions. Unassigned projects are excluded.
+- `GET /projects/:projectId` returns the project ID, name, and effective View or Edit role for an authorized session. Workspace admins have View access by default and can receive an explicit Edit grant. Unavailable projects return HTTP 404.
+- `POST /projects/:projectId/invites` accepts `{"role":"view"}` or `{"role":"edit"}` for a project in the admin's workspace. It returns HTTP 201 with the invite ID, role, expiry, and link. The database stores the token digest. Unused links expire after seven days.
+- `GET /projects/:projectId/invites` lists active invites for an admin in the same workspace. Each entry contains its ID, role, and expiry.
+- `DELETE /projects/:projectId/invites/:inviteId` revokes an active invite and returns HTTP 204. `POST /projects/:projectId/invites/:inviteId/replace` revokes the old link and issues a new one with the same role in one database operation. It returns HTTP 201 with the new link. Both operations return HTTP 404 for an unavailable invite.
+- `POST /invites/redeem` accepts `{"token":"…"}` with a signed-in account and returns the project ID and effective role. The project grant and token redemption commit together. An existing Edit grant is preserved when accepting a View link.
+- `POST /invites/register` accepts an invite token, name, email, and password. It returns HTTP 201 with the project ID and role after creating the account, granting access, and consuming the invite in one transaction. HTTP 409 means the email belongs to an existing account. The recipient can sign in and accept the same invite.

@@ -11,4 +11,8 @@ Open `http://127.0.0.1:5173` and sign in with the first admin account. During de
 
 Enter a project name and choose **Create project**. The workspace refreshes its project list after the API saves the new project.
 
+As a workspace admin, choose **Invite** on a project, select **View** or **Edit** access, and choose **Generate invite link**. Use **Copy link** to share it. Each link can be redeemed once and expires after seven days. Under **Active invites**, choose **Revoke** to invalidate a link or **Replace** to invalidate it and generate a new link with the same access.
+
+Open a project invite link in the browser. Sign in and choose **Accept invite**, or choose **Create account** if you’re new. Both paths open the project canvas. You can also open authorized canvases by selecting the project name in the workspace. [API invite instructions](../api/README.md)
+
 Run `npm run build --prefix apps/web` to check TypeScript and build the browser app.

@@ -1,12 +1,25 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
+import { registerProjectInvites } from './project-invites.js'
+import { redeemInvite } from './redeem-invite.js'
 import { registerSetup } from './setup.js'
 
+const inviteTokenSchema = z.string().regex(/^[a-zA-Z0-9_-]{43}$/)
 const projectIdSchema = z.uuid()
+const projectAccess = `FROM projects p
+  JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = $1
+  LEFT JOIN project_access_grants g ON g.project_id = p.id AND g.workspace_id = m.workspace_id AND g.user_id = m.user_id
+  WHERE (m.role = 'admin' OR g.role IS NOT NULL)`
+const inviteRegistrationSchema = z.object({
+  token: inviteTokenSchema,
+  name: z.string().trim().min(1).max(120).regex(/^[^\u0000]+$/),
+  email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
+  password: z.string().min(12).max(128),
+})
 
 export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   const app = Fastify({ logger: true })
@@ -23,23 +36,30 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   registerSetup(app, database)
   const auth = registerAuth(app, database, authConfig)
 
-  async function requireAdminWorkspace(request: FastifyRequest, reply: FastifyReply) {
+  async function requireSession(request: FastifyRequest, reply: FastifyReply) {
     reply.header('Cache-Control', 'no-store')
     const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) })
-    if (!session) {
-      reply.code(401).send({ message: 'Sign in to continue' })
-      return
-    }
+    if (!session) reply.code(401).send({ message: 'Sign in to continue' })
+    return session
+  }
 
+  async function findAdminWorkspaces(userId: string) {
     const result = await database.query<{ workspace_id: string }>(
       "SELECT workspace_id FROM workspace_memberships WHERE user_id = $1 AND role = 'admin'",
-      [session.user.id],
+      [userId],
     )
-    if (result.rows.length !== 1) {
+    return result.rows
+  }
+
+  async function requireAdminWorkspace(request: FastifyRequest, reply: FastifyReply) {
+    const session = await requireSession(request, reply)
+    if (!session) return
+    const workspaces = await findAdminWorkspaces(session.user.id)
+    if (workspaces.length !== 1) {
       reply.code(403).send({ message: 'Workspace admin access is required' })
       return
     }
-    return { workspaceId: result.rows[0].workspace_id, userId: session.user.id }
+    return { workspaceId: workspaces[0].workspace_id, userId: session.user.id }
   }
 
   app.get('/health', async () => {
@@ -48,16 +68,40 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
 
   app.get('/projects', async (request, reply) => {
     try {
-      const admin = await requireAdminWorkspace(request, reply)
-      if (!admin) return reply
+      const session = await requireSession(request, reply)
+      if (!session) return reply
       const result = await database.query<{ id: string; name: string }>(
-        'SELECT id, name FROM projects WHERE workspace_id = $1 ORDER BY name, id',
-        [admin.workspaceId],
+        `SELECT p.id, p.name ${projectAccess} ORDER BY p.name, p.id`,
+        [session.user.id],
       )
-      return { projects: result.rows }
+      const workspaces = await findAdminWorkspaces(session.user.id)
+      const isWorkspaceAdmin = workspaces.length === 1
+      return { projects: result.rows, canCreateProject: isWorkspaceAdmin, canInviteToProjects: isWorkspaceAdmin }
     } catch (error) {
       request.log.error(error, 'Could not list projects')
       return reply.code(500).send({ message: 'Could not list projects' })
+    }
+  })
+
+  app.get<{ Params: { projectId: string } }>('/projects/:projectId', async (request, reply) => {
+    try {
+      const session = await requireSession(request, reply)
+      if (!session) return reply
+
+      const { projectId } = request.params
+      if (!projectIdSchema.safeParse(projectId).success) {
+        return reply.code(404).send({ message: 'Project not found' })
+      }
+      const result = await database.query<{ id: string; name: string; role: 'view' | 'edit' }>(
+        `SELECT p.id, p.name, COALESCE(g.role, 'view') AS role ${projectAccess} AND p.id = $2`,
+        [session.user.id, projectId],
+      )
+      const project = result.rows[0]
+      if (!project) return reply.code(404).send({ message: 'Project not found' })
+      return project
+    } catch (error) {
+      request.log.error(error, 'Could not open project')
+      return reply.code(500).send({ message: 'Could not open project' })
     }
   })
 
@@ -84,46 +128,56 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     }
   })
 
-  app.post<{ Params: { projectId: string }; Body: { role?: unknown } | null }>(
-    '/projects/:projectId/invites',
-    async (request, reply) => {
-      try {
-        if (request.headers.origin && request.headers.origin !== authConfig.origin) {
-          return reply.code(403).send({ message: 'Origin is not allowed' })
-        }
-        const admin = await requireAdminWorkspace(request, reply)
-        if (!admin) return reply
+  registerProjectInvites(app, database, authConfig.origin, requireAdminWorkspace)
 
-        const { projectId } = request.params
-        const role = request.body?.role
-        if (!projectIdSchema.safeParse(projectId).success) {
-          return reply.code(400).send({ message: 'Invalid project ID' })
-        }
-        if (role !== 'view' && role !== 'edit') {
-          return reply.code(400).send({ message: 'Invite role must be view or edit' })
-        }
-
-        const secret = randomBytes(32).toString('base64url')
-        const digest = createHash('sha256').update(secret).digest('hex')
-        const result = await database.query<{ id: string; expires_at: Date }>(
-          `INSERT INTO project_invites (id, project_id, issued_by, role, token_digest)
-           SELECT $1, id, $2, $3, $4
-           FROM projects WHERE id = $5 AND workspace_id = $6
-           RETURNING id, expires_at`,
-          [randomUUID(), admin.userId, role, digest, projectId, admin.workspaceId],
-        )
-        const invite = result.rows[0]
-        if (!invite) return reply.code(404).send({ message: 'Project not found' })
-
-        const url = new URL('/invite', authConfig.origin)
-        url.hash = new URLSearchParams({ token: secret }).toString()
-        return reply.code(201).send({ id: invite.id, role, expiresAt: invite.expires_at, url: url.href })
-      } catch (error) {
-        request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not create invite')
-        return reply.code(500).send({ message: 'Could not create invite' })
+  app.post<{ Body: { token?: unknown } | null }>('/invites/redeem', async (request, reply) => {
+    try {
+      if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+        return reply.code(403).send({ message: 'Origin is not allowed' })
       }
-    },
-  )
+      const session = await requireSession(request, reply)
+      if (!session) return reply
+
+      const token = inviteTokenSchema.safeParse(request.body?.token)
+      if (!token.success) {
+        return reply.code(400).send({ message: 'Invalid invite link' })
+      }
+
+      const result = await redeemInvite(database, token.data, session.user.id)
+      if (result.status !== 'accepted') return reply.code(404).send({ message: 'This invite is no longer available' })
+      return { projectId: result.projectId, role: result.role }
+    } catch (error) {
+      request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not accept invite')
+      return reply.code(500).send({ message: 'Could not accept invite' })
+    }
+  })
+
+  app.post('/invites/register', async (request, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    try {
+      if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+        return reply.code(403).send({ message: 'Origin is not allowed' })
+      }
+
+      const registration = inviteRegistrationSchema.safeParse(request.body)
+      if (!registration.success) {
+        return reply.code(400).send({ message: 'Enter a valid invite, name, email, and password (12–128 characters).' })
+      }
+
+      const { token, ...details } = registration.data
+      const result = await redeemInvite(database, token, details)
+      if (result.status === 'accepted') {
+        return reply.code(201).send({ projectId: result.projectId, role: result.role })
+      }
+      if (result.status === 'email-in-use') {
+        return reply.code(409).send({ message: 'Sign in with your existing account to accept the invite.' })
+      }
+      return reply.code(404).send({ message: 'This invite is no longer available' })
+    } catch (error) {
+      request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not register invited account')
+      return reply.code(500).send({ message: 'Could not create account' })
+    }
+  })
 
   return app
 }
