@@ -1,45 +1,110 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 
-type ProjectInvite = {
+type Invite = {
+  id: string
   role: 'view' | 'edit'
   expiresAt: string
-  url: string
+}
+type InviteLink = Invite & { url: string }
+type InviteChange = { kind: 'generate'; role: FormDataEntryValue | null }
+  | { kind: 'revoke' | 'replace'; inviteId: string }
+
+function InviteExpiry({ invite }: { invite: Invite }) {
+  return (
+    <>
+      {invite.role === 'edit' ? 'Edit' : 'View'} link · Expires{' '}
+      <time dateTime={invite.expiresAt}>{new Date(invite.expiresAt).toLocaleString()}</time>
+    </>
+  )
 }
 
 export function ProjectInviteForm({ projectId, onSessionExpired }: {
   projectId: string
   onSessionExpired: () => void
 }) {
-  const [invite, setInvite] = useState<ProjectInvite | null>(null)
-  const [generating, setGenerating] = useState(false)
+  const endpoint = `/api/projects/${projectId}/invites`
+  const [invite, setInvite] = useState<InviteLink | null>(null)
+  const [invites, setInvites] = useState<Invite[] | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [pending, setPending] = useState<InviteChange['kind'] | null>(null)
   const [error, setError] = useState('')
-  const [copyStatus, setCopyStatus] = useState('')
+  const [status, setStatus] = useState('')
 
-  async function generateInvite(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const role = new FormData(event.currentTarget).get('role')
-    setGenerating(true)
+  useEffect(() => {
+    const request = new AbortController()
+
+    async function loadInvites() {
+      try {
+        const response = await fetch(endpoint, { signal: request.signal })
+        if (request.signal.aborted) return
+        if (response.status === 401) {
+          onSessionExpired()
+          return
+        }
+        if (!response.ok) throw new Error('Invite list request failed')
+
+        const data: { invites: Invite[] } = await response.json()
+        if (!request.signal.aborted) setInvites(data.invites)
+      } catch {
+        if (!request.signal.aborted) setLoadFailed(true)
+      }
+    }
+
+    void loadInvites()
+    return () => request.abort()
+  }, [endpoint, attempt, onSessionExpired])
+
+  function refreshInvites() {
+    setInvites(null)
+    setLoadFailed(false)
+    setAttempt((current) => current + 1)
+  }
+
+  async function changeInvite(change: InviteChange) {
+    setPending(change.kind)
     setError('')
-    setCopyStatus('')
+    setStatus('')
 
     try {
-      const response = await fetch(`/api/projects/${projectId}/invites`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role }),
+      const target = change.kind === 'generate' ? endpoint : `${endpoint}/${change.inviteId}`
+      const response = await fetch(change.kind === 'replace' ? target + '/replace' : target, {
+        method: change.kind === 'revoke' ? 'DELETE' : 'POST',
+        ...(change.kind === 'generate' && {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role: change.role }),
+        }),
       })
       if (response.status === 401) {
         onSessionExpired()
         return
       }
-      if (!response.ok) throw new Error('Invite generation failed')
+      if (response.status === 404 && change.kind !== 'generate') {
+        setInvite((current) => current?.id === change.inviteId ? null : current)
+        setError('This invite is no longer available.')
+        refreshInvites()
+        return
+      }
+      if (!response.ok) throw new Error('Invite change failed')
 
-      setInvite(await response.json())
+      if (change.kind === 'revoke') {
+        setInvite((current) => current?.id === change.inviteId ? null : current)
+        setStatus('Invite revoked.')
+      } else {
+        setInvite(await response.json())
+        if (change.kind === 'replace') setStatus('Invite replaced. Copy the new link.')
+      }
+      refreshInvites()
     } catch {
-      setError('Couldn’t generate the invite link. Try again.')
+      setError(`Couldn’t ${change.kind} the invite link. Try again.`)
     } finally {
-      setGenerating(false)
+      setPending(null)
     }
+  }
+
+  function generateInvite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void changeInvite({ kind: 'generate', role: new FormData(event.currentTarget).get('role') })
   }
 
   async function copyLink() {
@@ -47,9 +112,9 @@ export function ProjectInviteForm({ projectId, onSessionExpired }: {
 
     try {
       await navigator.clipboard.writeText(invite.url)
-      setCopyStatus('Link copied.')
+      setStatus('Link copied.')
     } catch {
-      setCopyStatus('Select and copy the link from the field.')
+      setStatus('Select and copy the link from the field.')
     }
   }
 
@@ -59,32 +124,56 @@ export function ProjectInviteForm({ projectId, onSessionExpired }: {
         <div className="project-form-fields">
           <div className="project-invite-field">
             <label htmlFor={`invite-role-${projectId}`}>Access</label>
-            <select id={`invite-role-${projectId}`} name="role" defaultValue="view" disabled={generating}>
+            <select id={`invite-role-${projectId}`} name="role" defaultValue="view" disabled={pending !== null}>
               <option value="view">View</option>
               <option value="edit">Edit</option>
             </select>
           </div>
-          <button type="submit" disabled={generating}>
-            {generating ? 'Generating…' : 'Generate invite link'}
+          <button type="submit" disabled={pending !== null}>
+            {pending === 'generate' ? 'Generating…' : 'Generate invite link'}
           </button>
         </div>
-        {error && <p role="alert">{error}</p>}
       </form>
+      {error && <p role="alert">{error}</p>}
       {invite && (
         <div className="project-invite-result">
-          <p role="status">
-            {invite.role === 'edit' ? 'Edit' : 'View'} link · Expires{' '}
-            <time dateTime={invite.expiresAt}>{new Date(invite.expiresAt).toLocaleString()}</time>
-          </p>
+          <p role="status"><InviteExpiry invite={invite} /></p>
           <div className="project-form-fields">
             <label className="project-invite-field">
               Invite link
               <input value={invite.url} readOnly onFocus={(event) => event.currentTarget.select()} />
             </label>
-            <button type="button" disabled={generating} onClick={copyLink}>Copy link</button>
+            <button type="button" disabled={pending !== null} onClick={copyLink}>Copy link</button>
           </div>
-          {copyStatus && <p role="status">{copyStatus}</p>}
         </div>
+      )}
+      {status && <p role="status">{status}</p>}
+      <h2 className="project-invite-heading">Active invites</h2>
+      {loadFailed ? (
+        <>
+          <p role="alert">Couldn’t load active invites.</p>
+          <button type="button" onClick={refreshInvites}>Try again</button>
+        </>
+      ) : !invites ? (
+        <p role="status">Loading invites…</p>
+      ) : invites.length === 0 ? (
+        <p>No active invites.</p>
+      ) : (
+        <ul className="project-invite-list" aria-label="Active invites">
+          {invites.map((active) => (
+            <li key={active.id}>
+              <span><InviteExpiry invite={active} /></span>
+              <div className="project-invite-actions">
+                <button type="button" disabled={pending !== null} onClick={() => changeInvite({ kind: 'revoke', inviteId: active.id })}>
+                  Revoke
+                </button>
+                <button type="button" disabled={pending !== null} onClick={() => changeInvite({ kind: 'replace', inviteId: active.id })}>
+                  Replace
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )

@@ -49,7 +49,7 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.75rem); }
   list-style: none;
 }
 
-.project-list li, .state {
+.project-list > li, .state {
   margin: 0;
   padding: 1rem 1.25rem;
   overflow-wrap: anywhere;
@@ -71,6 +71,10 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.75rem); }
 .project-invite { margin-top: 1rem; }
 .project-invite p { margin: 0.75rem 0 0; }
 .project-invite-result { display: grid; gap: 0.5rem; }
+.project-invite-heading { margin: 1rem 0 0.25rem; font-size: 1rem; }
+.project-invite-list { margin: 0; padding: 0; list-style: none; }
+.project-invite-list li { padding-block: 0.5rem; border-top: 1px solid #dce3ed; }
+.project-invite-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
 .state p { margin: 0 0 0.75rem; }
 
 .project-form { margin-bottom: 1.25rem; }
