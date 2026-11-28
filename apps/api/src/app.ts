@@ -4,6 +4,7 @@ import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
+import { redeemInvite } from './redeem-invite.js'
 import { registerSetup } from './setup.js'
 
 const projectIdSchema = z.uuid()
@@ -23,23 +24,30 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   registerSetup(app, database)
   const auth = registerAuth(app, database, authConfig)
 
-  async function requireAdminWorkspace(request: FastifyRequest, reply: FastifyReply) {
+  async function requireSession(request: FastifyRequest, reply: FastifyReply) {
     reply.header('Cache-Control', 'no-store')
     const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) })
-    if (!session) {
-      reply.code(401).send({ message: 'Sign in to continue' })
-      return
-    }
+    if (!session) reply.code(401).send({ message: 'Sign in to continue' })
+    return session
+  }
 
+  async function findAdminWorkspaces(userId: string) {
     const result = await database.query<{ workspace_id: string }>(
       "SELECT workspace_id FROM workspace_memberships WHERE user_id = $1 AND role = 'admin'",
-      [session.user.id],
+      [userId],
     )
-    if (result.rows.length !== 1) {
+    return result.rows
+  }
+
+  async function requireAdminWorkspace(request: FastifyRequest, reply: FastifyReply) {
+    const session = await requireSession(request, reply)
+    if (!session) return
+    const workspaces = await findAdminWorkspaces(session.user.id)
+    if (workspaces.length !== 1) {
       reply.code(403).send({ message: 'Workspace admin access is required' })
       return
     }
-    return { workspaceId: result.rows[0].workspace_id, userId: session.user.id }
+    return { workspaceId: workspaces[0].workspace_id, userId: session.user.id }
   }
 
   app.get('/health', async () => {
@@ -48,13 +56,19 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
 
   app.get('/projects', async (request, reply) => {
     try {
-      const admin = await requireAdminWorkspace(request, reply)
-      if (!admin) return reply
+      const session = await requireSession(request, reply)
+      if (!session) return reply
       const result = await database.query<{ id: string; name: string }>(
-        'SELECT id, name FROM projects WHERE workspace_id = $1 ORDER BY name, id',
-        [admin.workspaceId],
+        `SELECT p.id, p.name FROM projects p
+         JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = $1
+         WHERE m.role = 'admin' OR EXISTS (
+           SELECT 1 FROM project_access_grants g WHERE g.project_id = p.id AND g.user_id = m.user_id
+         )
+         ORDER BY p.name, p.id`,
+        [session.user.id],
       )
-      return { projects: result.rows }
+      const workspaces = await findAdminWorkspaces(session.user.id)
+      return { projects: result.rows, canCreateProject: workspaces.length === 1 }
     } catch (error) {
       request.log.error(error, 'Could not list projects')
       return reply.code(500).send({ message: 'Could not list projects' })
@@ -124,6 +138,28 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       }
     },
   )
+
+  app.post<{ Body: { token?: unknown } | null }>('/invites/redeem', async (request, reply) => {
+    try {
+      if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+        return reply.code(403).send({ message: 'Origin is not allowed' })
+      }
+      const session = await requireSession(request, reply)
+      if (!session) return reply
+
+      const token = request.body?.token
+      if (typeof token !== 'string' || !/^[a-zA-Z0-9_-]{43}$/.test(token)) {
+        return reply.code(400).send({ message: 'Invalid invite link' })
+      }
+
+      const grant = await redeemInvite(database, token, session.user.id)
+      if (!grant) return reply.code(404).send({ message: 'This invite is no longer available' })
+      return grant
+    } catch (error) {
+      request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not accept invite')
+      return reply.code(500).send({ message: 'Could not accept invite' })
+    }
+  })
 
   return app
 }

@@ -7,7 +7,7 @@ type Project = {
 
 type ProjectList =
   | { status: 'loading' }
-  | { status: 'ready'; projects: Project[] }
+  | { status: 'ready'; projects: Project[]; canCreateProject: boolean }
   | { status: 'error' }
 
 export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }) {
@@ -30,8 +30,8 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
         }
         if (!response.ok) throw new Error('Project list request failed')
 
-        const { projects }: { projects: Project[] } = await response.json()
-        if (!request.signal.aborted) setList({ status: 'ready', projects })
+        const { projects, canCreateProject }: { projects: Project[]; canCreateProject: boolean } = await response.json()
+        if (!request.signal.aborted) setList({ status: 'ready', projects, canCreateProject })
       } catch {
         if (!request.signal.aborted) setList({ status: 'error' })
       }
@@ -84,7 +84,7 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
   return (
     <section aria-labelledby="projects-heading">
       <h1 id="projects-heading">Projects</h1>
-      {list.status === 'ready' && (
+      {list.status === 'ready' && list.canCreateProject && (
         <form className="state project-form" onSubmit={createProject}>
           <div className="project-form-fields">
             <label>

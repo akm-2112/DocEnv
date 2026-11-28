@@ -26,9 +26,11 @@ Version 1 onboarding uses View and Edit invites. The broader role and group mode
 
 Migration `002_create_workspaces.sql` introduces workspace records and a nullable workspace reference on projects. Project creation now assigns the signed-in admin's workspace, and the project list reads only from that workspace. Older local project rows are unassigned and excluded from the list. Assigning them to a workspace requires an explicit development-data migration decision.
 
-Migration `003_create_auth_and_memberships.sql` adds the Better Auth tables and workspace memberships. First-admin setup inserts the workspace, user, password credential, and admin membership in one PostgreSQL transaction. A database lock prevents concurrent setup requests from creating two workspaces. Browser sign-in now uses Better Auth sessions. Project routes are admin-only until invite redemption and project access grants are implemented.
+Migration `003_create_auth_and_memberships.sql` adds the Better Auth tables and workspace memberships. First-admin setup inserts the workspace, user, password credential, and admin membership in one PostgreSQL transaction. A database lock prevents concurrent setup requests from creating two workspaces. Browser sign-in uses Better Auth sessions.
 
-Migration `004_create_project_invites.sql` adds invite records. Workspace admins can issue View or Edit links for projects in their workspace. Links expire after seven days and carry their token in the URL fragment. Redemption, revocation, and the browser copy flow are pending.
+Migration `004_create_project_invites.sql` adds invite records. Workspace admins can issue View or Edit links for projects in their workspace. Links expire after seven days and carry their token in the URL fragment.
+
+Migration `005_create_project_access_grants.sql` adds View and Edit grants for members. A signed-in account can redeem an invite through the API. The transaction consumes the token, adds membership if needed, and records the grant. For now a View invite preserves an existing Edit grant. The workspace list includes granted projects for members. Browser acceptance, invite-based account creation, and invite management remain open.
 
 Decide the initial project creator role and project-creation policy before adding the signed-in Create Project form. Also decide whether an invite upgrades an existing role and whether the installer can regenerate an unused setup link.
 
