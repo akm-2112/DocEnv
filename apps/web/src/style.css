@@ -106,7 +106,22 @@ input[aria-invalid="true"] { border-color: #a32d32; }
   border-radius: 0.75rem;
   background: radial-gradient(circle, #bdcadc 1px, transparent 1px) 0 0 / 20px 20px, #fff;
 }
-.project-canvas p { padding: 0.55rem 0.85rem; border-radius: 0.5rem; background: #fff; }
+.canvas-empty { padding: 0.55rem 0.85rem; border-radius: 0.5rem; background: #fff; }
+.project-canvas:has(.document-cards) { align-content: start; justify-items: stretch; padding: 1rem; gap: 1rem; }
+.document-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.document-cards button { width: 100%; min-height: 4rem; text-align: left; overflow-wrap: anywhere; }
+.document-cards button[aria-expanded="true"] { border-color: #214eaa; }
+.canvas-document { min-height: 12rem; }
+.canvas-document form { margin-block: 1rem; }
+.canvas-document label { display: grid; flex: 1 1 14rem; min-width: 0; gap: 0.25rem; }
+.canvas-document input { min-width: 0; padding: 0.5rem; border: 1px solid #aab9cf; border-radius: 0.5rem; font: inherit; }
 
 button {
   padding: 0.5rem 0.85rem;
