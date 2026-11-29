@@ -106,7 +106,36 @@ input[aria-invalid="true"] { border-color: #a32d32; }
   border-radius: 0.75rem;
   background: radial-gradient(circle, #bdcadc 1px, transparent 1px) 0 0 / 20px 20px, #fff;
 }
-.project-canvas p { padding: 0.55rem 0.85rem; border-radius: 0.5rem; background: #fff; }
+.canvas-empty { padding: 0.55rem 0.85rem; border-radius: 0.5rem; background: #fff; }
+.project-canvas:has(.document-cards) { align-content: start; justify-items: stretch; padding: 1rem; gap: 1rem; }
+.document-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.document-cards button { width: 100%; min-height: 4rem; text-align: left; overflow-wrap: anywhere; }
+.document-cards button[aria-expanded="true"] { border-color: #214eaa; }
+.canvas-document { min-height: 12rem; }
+.canvas-document form { margin-block: 1rem; }
+.canvas-document label { display: grid; flex: 1 1 14rem; min-width: 0; gap: 0.25rem; }
+.canvas-document input { min-width: 0; padding: 0.5rem; border: 1px solid #aab9cf; border-radius: 0.5rem; font: inherit; }
+.document-content { margin-top: 1rem; }
+.format-controls, .content-save { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+.format-controls button[aria-pressed="true"] { background: #e2ebfc; border-color: #214eaa; }
+.rich-document {
+  min-height: 14rem;
+  margin-block: 0.75rem;
+  padding: clamp(0.75rem, 3vw, 1.5rem);
+  border: 1px solid #aab9cf;
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.rich-document:focus { outline: 2px solid #214eaa; outline-offset: 2px; }
+.rich-document pre { padding: 0.75rem; overflow-x: auto; border-radius: 0.375rem; background: #eef3fb; }
+.rich-document blockquote { padding-left: 0.75rem; border-left: 2px solid #aab9cf; }
 
 button {
   padding: 0.5rem 0.85rem;

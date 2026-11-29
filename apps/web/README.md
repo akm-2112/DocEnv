@@ -15,4 +15,8 @@ As a workspace admin, choose **Invite** on a project, select **View** or **Edit*
 
 Open a project invite link in the browser. Sign in and choose **Accept invite**, or choose **Create account** if you’re new. Both paths open the project canvas. You can also open authorized canvases by selecting the project name in the workspace. [API invite instructions](../api/README.md)
 
+On the canvas, choose **Create document** to add and open an Untitled card. Enter a title and choose **Save title**. Viewers can open cards. Creating and renaming documents requires Edit access. New project creators receive Edit access.
+
+Open a card, type in the editor, and try a heading, bold text, a list, or a code block. Choose **Save content**, refresh the page, and reopen the card to check that the formatting persists. A teammate using a View invite can read the saved content. An existing local database needs migration `007` before opening the editor.
+
 Run `npm run build --prefix apps/web` to check TypeScript and build the browser app.

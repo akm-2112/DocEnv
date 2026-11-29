@@ -4,12 +4,17 @@ import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
+import { serializeDocumentContent } from './document-content.js'
 import { registerProjectInvites } from './project-invites.js'
 import { redeemInvite } from './redeem-invite.js'
 import { registerSetup } from './setup.js'
 
 const inviteTokenSchema = z.string().regex(/^[a-zA-Z0-9_-]{43}$/)
 const projectIdSchema = z.uuid()
+const documentTitleSchema = z.string().trim().min(1).max(120).regex(/^[^\u0000]+$/)
+const contentVersionSchema = z.number().int().min(0).max(2_147_483_647)
+type DocumentCard = { id: string; title: string }
+type DocumentParams = { projectId: string; documentId: string }
 const projectAccess = `FROM projects p
   JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = $1
   LEFT JOIN project_access_grants g ON g.project_id = p.id AND g.workspace_id = m.workspace_id AND g.user_id = m.user_id
@@ -92,8 +97,11 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       if (!projectIdSchema.safeParse(projectId).success) {
         return reply.code(404).send({ message: 'Project not found' })
       }
-      const result = await database.query<{ id: string; name: string; role: 'view' | 'edit' }>(
-        `SELECT p.id, p.name, COALESCE(g.role, 'view') AS role ${projectAccess} AND p.id = $2`,
+      const result = await database.query<{ id: string; name: string; role: 'view' | 'edit'; documents: DocumentCard[] }>(
+        `SELECT p.id, p.name, COALESCE(g.role, 'view') AS role,
+           COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title) ORDER BY d.created_at, d.id)
+                     FROM documents d WHERE d.project_id = p.id), '[]'::json) AS documents
+         ${projectAccess} AND p.id = $2`,
         [session.user.id, projectId],
       )
       const project = result.rows[0]
@@ -104,6 +112,132 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       return reply.code(500).send({ message: 'Could not open project' })
     }
   })
+
+  async function documentWriteUnavailable(userId: string, projectId: string, reply: FastifyReply) {
+    const access = await database.query<{ role: 'view' | 'edit' }>(
+      `SELECT COALESCE(g.role, 'view') AS role ${projectAccess} AND p.id = $2`,
+      [userId, projectId],
+    )
+    if (access.rows[0]?.role === 'view') return reply.code(403).send({ message: 'Edit access is required' })
+    return reply.code(404).send({ message: 'Project or document not found' })
+  }
+
+  app.post<{ Params: { projectId: string } }>('/projects/:projectId/documents', async (request, reply) => {
+    try {
+      if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+        return reply.code(403).send({ message: 'Origin is not allowed' })
+      }
+      const session = await requireSession(request, reply)
+      if (!session) return reply
+      const { projectId } = request.params
+      if (!projectIdSchema.safeParse(projectId).success) return reply.code(404).send({ message: 'Project not found' })
+
+      const result = await database.query<DocumentCard>(
+        `INSERT INTO documents (id, project_id)
+         SELECT $3, p.id ${projectAccess} AND p.id = $2 AND g.role = 'edit'
+         RETURNING id, title`,
+        [session.user.id, projectId, randomUUID()],
+      )
+      if (!result.rows[0]) return await documentWriteUnavailable(session.user.id, projectId, reply)
+      return reply.code(201).send(result.rows[0])
+    } catch (error) {
+      request.log.error(error, 'Could not create document')
+      return reply.code(500).send({ message: 'Could not create document' })
+    }
+  })
+
+  app.patch<{ Params: DocumentParams; Body: { title?: unknown } | null }>(
+    '/projects/:projectId/documents/:documentId', async (request, reply) => {
+      try {
+        if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+          return reply.code(403).send({ message: 'Origin is not allowed' })
+        }
+        const session = await requireSession(request, reply)
+        if (!session) return reply
+        const { projectId, documentId } = request.params
+        if (!projectIdSchema.safeParse(projectId).success || !projectIdSchema.safeParse(documentId).success) {
+          return reply.code(404).send({ message: 'Project or document not found' })
+        }
+        const title = documentTitleSchema.safeParse(request.body?.title)
+        if (!title.success) return reply.code(400).send({ message: 'Enter a title of 1–120 characters' })
+
+        const result = await database.query<DocumentCard>(
+          `UPDATE documents SET title = $4 WHERE id = $3 AND project_id = $2
+           AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')
+           RETURNING id, title`,
+          [session.user.id, projectId, documentId, title.data],
+        )
+        if (!result.rows[0]) return await documentWriteUnavailable(session.user.id, projectId, reply)
+        return result.rows[0]
+      } catch (error) {
+        request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not rename document')
+        return reply.code(500).send({ message: 'Could not rename document' })
+      }
+    },
+  )
+
+  app.get<{ Params: DocumentParams }>('/projects/:projectId/documents/:documentId/content', async (request, reply) => {
+    try {
+      const session = await requireSession(request, reply)
+      if (!session) return reply
+      const { projectId, documentId } = request.params
+      if (!projectIdSchema.safeParse(projectId).success || !projectIdSchema.safeParse(documentId).success) {
+        return reply.code(404).send({ message: 'Project or document not found' })
+      }
+
+      const result = await database.query<{ content: unknown; version: number }>(
+        `SELECT d.content, d.content_version AS version FROM documents d
+         WHERE d.project_id = $2 AND d.id = $3
+         AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2)`,
+        [session.user.id, projectId, documentId],
+      )
+      if (!result.rows[0]) return reply.code(404).send({ message: 'Project or document not found' })
+      return result.rows[0]
+    } catch (error) {
+      request.log.error(error, 'Could not open document content')
+      return reply.code(500).send({ message: 'Could not open document content' })
+    }
+  })
+
+  app.put<{ Params: DocumentParams; Body: { content?: unknown; version?: unknown } | null }>(
+    '/projects/:projectId/documents/:documentId/content', async (request, reply) => {
+      try {
+        if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+          return reply.code(403).send({ message: 'Origin is not allowed' })
+        }
+        const session = await requireSession(request, reply)
+        if (!session) return reply
+        const { projectId, documentId } = request.params
+        if (!projectIdSchema.safeParse(projectId).success || !projectIdSchema.safeParse(documentId).success) {
+          return reply.code(404).send({ message: 'Project or document not found' })
+        }
+        const version = contentVersionSchema.safeParse(request.body?.version)
+        const content = serializeDocumentContent(request.body?.content)
+        if (!version.success || content === null) return reply.code(400).send({ message: 'Invalid document content or version' })
+
+        const result = await database.query<{ version: number }>(
+          `UPDATE documents SET content = $4::jsonb,
+             content_version = CASE WHEN content = $4::jsonb THEN content_version ELSE content_version + 1 END
+           WHERE project_id = $2 AND id = $3 AND (content_version = $5 OR content = $4::jsonb)
+           AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')
+           RETURNING content_version AS version`,
+          [session.user.id, projectId, documentId, content, version.data],
+        )
+        if (result.rows[0]) return result.rows[0]
+
+        const current = await database.query(
+          `SELECT 1 FROM documents d WHERE d.project_id = $2 AND d.id = $3
+           AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')`,
+          [session.user.id, projectId, documentId],
+        )
+        if (current.rowCount) return reply.code(409).send({ message: 'Someone saved a newer version' })
+        return await documentWriteUnavailable(session.user.id, projectId, reply)
+      } catch (error) {
+        request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not save document content')
+        return reply.code(500).send({ message: 'Could not save document content' })
+      }
+    },
+  )
 
   app.post<{ Body: { name?: unknown } | null }>('/projects', async (request, reply) => {
     try {
@@ -118,8 +252,14 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         return reply.code(400).send({ message: 'Project name is required' })
       }
       const result = await database.query<{ id: string; name: string }>(
-        'INSERT INTO projects (id, name, workspace_id) VALUES ($1, $2, $3) RETURNING id, name',
-        [randomUUID(), name, admin.workspaceId],
+        `WITH created AS (
+           INSERT INTO projects (id, name, workspace_id) VALUES ($1, $2, $3) RETURNING id, name, workspace_id
+         ), creator_grant AS (
+           INSERT INTO project_access_grants (project_id, workspace_id, user_id, role)
+           SELECT id, workspace_id, $4, 'edit' FROM created RETURNING project_id
+         )
+         SELECT created.id, created.name FROM created JOIN creator_grant ON creator_grant.project_id = created.id`,
+        [randomUUID(), name, admin.workspaceId, admin.userId],
       )
       return reply.code(201).send(result.rows[0])
     } catch (error) {
