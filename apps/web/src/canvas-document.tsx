@@ -1,4 +1,6 @@
-import { useState, type FormEvent } from 'react'
+import { lazy, Suspense, useState, type FormEvent } from 'react'
+
+const DocumentContent = lazy(() => import('./document-content'))
 
 export type DocumentCard = { id: string; title: string }
 
@@ -64,6 +66,9 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         </form>
       ) : <h2>{card.title}</h2>}
       {message && <p role="alert">{message}</p>}
+      <Suspense fallback={<p role="status">Loading editor…</p>}>
+        <DocumentContent url={`${documentsUrl}/${card.id}/content`} canEdit={canEdit} onSessionExpired={onSessionExpired} />
+      </Suspense>
     </section>
   )
 }
