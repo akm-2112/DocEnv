@@ -13,6 +13,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/003_create_auth_a
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/004_create_project_invites.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/005_create_project_access_grants.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/006_create_documents.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/007_add_document_content.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -30,6 +31,7 @@ Open the [web app](../web/README.md) and sign in with the admin account. Keep th
 - `GET /projects` requires a session. Admins see their workspace projects, and members see projects granted to them. The response includes `canCreateProject` and `canInviteToProjects` for workspace actions. Unassigned projects are excluded.
 - `GET /projects/:projectId` returns the project ID, name, effective role, and document cards for an authorized session. Workspace admins have View access unless they have an Edit grant. Unavailable projects return HTTP 404.
 - `POST /projects/:projectId/documents` creates an Untitled document and returns its ID and title with HTTP 201. `PATCH /projects/:projectId/documents/:documentId` accepts a `title` of 1–120 characters after trimming and returns the updated card. Both require Edit access.
+- `GET /projects/:projectId/documents/:documentId/content` returns Tiptap JSON and its saved `version` to View and Edit users. `PUT` on the same route requires Edit access and accepts `content` and the last known `version`. It returns the saved `version` or HTTP 409 if a different edit was saved first.
 - `POST /projects/:projectId/invites` accepts `{"role":"view"}` or `{"role":"edit"}` for a project in the admin's workspace. It returns HTTP 201 with the invite ID, role, expiry, and link. The database stores the token digest. Unused links expire after seven days.
 - `GET /projects/:projectId/invites` lists active invites for an admin in the same workspace. Each entry contains its ID, role, and expiry.
 - `DELETE /projects/:projectId/invites/:inviteId` revokes an active invite and returns HTTP 204. `POST /projects/:projectId/invites/:inviteId/replace` revokes the old link and issues a new one with the same role in one database operation. It returns HTTP 201 with the new link. Both operations return HTTP 404 for an unavailable invite.
