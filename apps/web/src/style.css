@@ -90,38 +90,187 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.75rem); }
 .project-form p { margin: 0.75rem 0 0; }
 input[aria-invalid="true"] { border-color: #a32d32; }
 
+#root:has(.project-main) {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+
+.project-main, .project-canvas-page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+main.project-main { padding: 0; }
+.project-main > p, .project-canvas-page > p, .project-canvas-page > .state {
+  margin: 1rem clamp(1rem, 4vw, 2.5rem);
+}
+
 .project-canvas-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 1rem;
-  margin-block: 1rem;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.7rem 1.5rem;
+  padding: 0.85rem clamp(1rem, 4vw, 2.5rem);
+  border-bottom: 1px solid #dce3ed;
+  background: #fff;
 }
-.project-canvas-heading h1 { margin: 0; overflow-wrap: anywhere; }
+
+.project-identity, .project-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem 1rem; min-width: 0; }
+.project-canvas-heading a { color: #4b5c76; font-size: 0.875rem; text-decoration: none; }
+.project-canvas-heading a:hover { text-decoration: underline; }
+.project-canvas-heading h1 {
+  margin: 0;
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.project-canvas-heading span { color: #4b5c76; font-size: 0.875rem; }
+.project-actions button { padding: 0.4rem 0.7rem; font-size: 0.875rem; }
+.project-canvas-heading .create-document {
+  background: #243e83;
+  border-color: #243e83;
+  color: #fff;
+  font-weight: 600;
+}
+.project-canvas-heading .create-document:hover { background: #18316f; }
+
 .project-canvas {
-  display: grid;
-  place-items: center;
-  min-height: max(22rem, 60vh);
-  border: 1px solid #dce3ed;
-  border-radius: 0.75rem;
-  background: radial-gradient(circle, #bdcadc 1px, transparent 1px) 0 0 / 20px 20px, #fff;
+  position: relative;
+  flex: 1;
+  min-height: 25rem;
+  overflow: hidden;
+  background: #eef2f8;
 }
-.canvas-empty { padding: 0.55rem 0.85rem; border-radius: 0.5rem; background: #fff; }
-.project-canvas:has(.document-cards) { align-content: start; justify-items: stretch; padding: 1rem; gap: 1rem; }
+
+.canvas-surface {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, #aab8cd 0.9px, transparent 1px);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.canvas-surface[data-panning="true"] { cursor: grabbing; }
+.canvas-empty {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  margin: 0;
+  transform: translate(-50%, -50%);
+  color: #435470;
+  pointer-events: none;
+}
+
 .document-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
-  gap: 0.75rem;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
   margin: 0;
   padding: 0;
   list-style: none;
+  transform-origin: 0 0;
 }
-.document-cards button { width: 100%; min-height: 4rem; text-align: left; overflow-wrap: anywhere; }
-.document-cards button[aria-expanded="true"] { border-color: #214eaa; }
-.canvas-document { min-height: 12rem; }
-.canvas-document form { margin-block: 1rem; }
-.canvas-document label { display: grid; flex: 1 1 14rem; min-width: 0; gap: 0.25rem; }
-.canvas-document input { min-width: 0; padding: 0.5rem; border: 1px solid #aab9cf; border-radius: 0.5rem; font: inherit; }
+
+.document-cards li { position: absolute; width: 216px; transform: translate(-50%, -50%); }
+.canvas-card {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 78px;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  border: 1px solid #c0cde0;
+  border-radius: 0.85rem;
+  background: #fff;
+  box-shadow: 0 4px 12px #24364113;
+  text-align: left;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.canvas-card:hover { border-color: #8199c8; background: #f8fbff; }
+.canvas-card[data-selected="true"] { border-color: #325bb0; box-shadow: 0 0 0 2px #325bb030; }
+.canvas-card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.canvas-card-icon {
+  position: relative;
+  flex: 0 0 15px;
+  height: 19px;
+  border: 1px solid #7488ad;
+  border-radius: 3px;
+}
+.canvas-card-icon::after {
+  content: '';
+  position: absolute;
+  inset: 6px 3px auto;
+  height: 3px;
+  border-block: 1px solid #7488ad;
+}
+
+.canvas-tools {
+  position: absolute;
+  right: clamp(0.75rem, 3vw, 1.5rem);
+  bottom: clamp(0.75rem, 3vw, 1.5rem);
+  display: flex;
+  padding: 0.2rem;
+  border: 1px solid #c3cfe1;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 4px 14px #24364116;
+}
+.canvas-tools button { border-color: transparent; padding: 0.32rem 0.65rem; font-variant-numeric: tabular-nums; }
+.canvas-tools button:nth-child(2) { min-width: 4.2rem; font-size: 0.875rem; }
+.canvas-tools button:disabled { cursor: default; }
+
+.canvas-document {
+  position: absolute;
+  z-index: 1;
+  inset: clamp(0.75rem, 4%, 1.75rem) max(4%, calc((100% - 800px) / 2));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #c0cde0;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 18px 55px #24364143;
+}
+
+.canvas-document[data-full-screen] { position: fixed; z-index: 10; inset: 0; border: 0; border-radius: 0; }
+.canvas-document-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem clamp(0.75rem, 3vw, 1.25rem);
+  border-bottom: 1px solid #e0e7f0;
+}
+.canvas-document-bar button, .document-title-form button { font-size: 0.875rem; }
+.canvas-document-page { flex: 1; overflow: auto; overscroll-behavior: contain; padding: clamp(0.75rem, 4vw, 2rem); }
+.canvas-document-page > * { max-width: 720px; margin-inline: auto; }
+.canvas-document-page h2 { margin-block: 0; }
+.document-title-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.document-title-form input {
+  flex: 1 1 13rem;
+  min-width: 0;
+  padding: 0.15rem 0;
+  border: 0;
+  border-radius: 0.25rem;
+  color: inherit;
+  font: inherit;
+  font-size: clamp(1.5rem, 4vw, 2.2rem);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
 .document-content { margin-top: 1rem; }
 .format-controls, .content-save { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
 .format-controls button[aria-pressed="true"] { background: #e2ebfc; border-color: #214eaa; }

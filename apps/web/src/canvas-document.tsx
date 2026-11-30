@@ -15,6 +15,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
   const [title, setTitle] = useState(card.title)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
+  const [fullScreen, setFullScreen] = useState(false)
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -51,24 +52,34 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
   }
 
   return (
-    <section className="state canvas-document" aria-label="Open document">
-      <button type="button" disabled={saving} onClick={onClose}>Close document</button>
-      {canEdit ? (
-        <form className="project-form-fields" onSubmit={save}>
-          <label>
-            Document title
-            <input autoFocus value={title} onChange={(event) => setTitle(event.target.value)}
+    <section className="canvas-document" role="dialog" aria-label={card.title} data-full-screen={fullScreen || undefined}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return
+        event.stopPropagation()
+        if (fullScreen) setFullScreen(false)
+        else if (!saving) onClose()
+      }}>
+      <header className="canvas-document-bar">
+        <button type="button" autoFocus={!canEdit} disabled={saving} onClick={onClose}>Zoom out</button>
+        <button type="button" onClick={() => setFullScreen((current) => !current)}>
+          {fullScreen ? 'Exit full screen' : 'Full screen'}
+        </button>
+      </header>
+      <div className="canvas-document-page">
+        {canEdit ? (
+          <form className="document-title-form" onSubmit={save}>
+            <input aria-label="Document title" autoFocus value={title} onChange={(event) => setTitle(event.target.value)}
               required maxLength={120} disabled={saving} />
-          </label>
-          <button type="submit" disabled={saving || title === card.title}>
-            {saving ? 'Saving…' : 'Save title'}
-          </button>
-        </form>
-      ) : <h2>{card.title}</h2>}
-      {message && <p role="alert">{message}</p>}
-      <Suspense fallback={<p role="status">Loading editor…</p>}>
-        <DocumentContent url={`${documentsUrl}/${card.id}/content`} canEdit={canEdit} onSessionExpired={onSessionExpired} />
-      </Suspense>
+            <button type="submit" disabled={saving || title === card.title}>
+              {saving ? 'Saving…' : 'Save title'}
+            </button>
+          </form>
+        ) : <h2>{card.title}</h2>}
+        {message && <p role="alert">{message}</p>}
+        <Suspense fallback={<p role="status">Loading editor…</p>}>
+          <DocumentContent url={`${documentsUrl}/${card.id}/content`} canEdit={canEdit} onSessionExpired={onSessionExpired} />
+        </Suspense>
+      </div>
     </section>
   )
 }

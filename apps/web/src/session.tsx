@@ -182,20 +182,25 @@ export function SessionGate() {
     }
   }
 
+  const showingProject = !!projectId && session.status === 'signed-in'
+  const accountControls = session.status === 'signed-in' && (
+    <div className="account">
+      <span>{session.user.name}</span>
+      <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
+    </div>
+  )
+
   return (
     <>
-      <header className="workspace-header">
-        <div className="container header-content">
-          <span>DocEnv</span>
-          {session.status === 'signed-in' && (
-            <div className="account">
-              <span>{session.user.name}</span>
-              <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
-            </div>
-          )}
-        </div>
-      </header>
-      <main className="container">
+      {!showingProject && (
+        <header className="workspace-header">
+          <div className="container header-content">
+            <span>DocEnv</span>
+            {accountControls}
+          </div>
+        </header>
+      )}
+      <main className={showingProject ? 'project-main' : 'container'}>
         {message && <p role="alert">{message}</p>}
         {session.status === 'loading' && <p role="status">Checking session…</p>}
         {session.status === 'error' && (
@@ -249,7 +254,7 @@ export function SessionGate() {
           <>
             {invite?.status === 'accepted' && <p role="status">Project invitation accepted.</p>}
             {projectId
-              ? <ProjectCanvas key={projectId} projectId={projectId} onSessionExpired={clearSession} />
+              ? <ProjectCanvas key={projectId} projectId={projectId} accountControls={accountControls} onSessionExpired={clearSession} />
               : <Workspace onSessionExpired={clearSession} />}
           </>
         )}

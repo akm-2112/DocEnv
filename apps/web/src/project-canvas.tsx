@@ -1,18 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { CanvasDocument, type DocumentCard } from './canvas-document'
+import { CanvasViewport } from './canvas-viewport'
 
 type Project = { name: string; role: 'view' | 'edit'; documents: DocumentCard[] }
 type CanvasState =
   | { status: 'loading' | 'unavailable' | 'error' }
   | ({ status: 'ready' } & Project)
 
-export function ProjectCanvas({ projectId, onSessionExpired }: {
+export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: {
   projectId: string
+  accountControls: ReactNode
   onSessionExpired: () => void
 }) {
   const [canvas, setCanvas] = useState<CanvasState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null)
+  const closeDocument = useCallback(() => setOpenDocumentId(null), [])
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
   const projectUrl = `/api/projects/${encodeURIComponent(projectId)}`
@@ -80,7 +83,20 @@ export function ProjectCanvas({ projectId, onSessionExpired }: {
 
   return (
     <section className="project-canvas-page" aria-label="Project">
-      <a href="/">Back to workspace</a>
+      <header className="project-canvas-heading">
+        <div className="project-identity">
+          <a href="/">← Workspace</a>
+          {canvas.status === 'ready' && <h1>{canvas.name}</h1>}
+        </div>
+        <div className="project-actions">
+          {canvas.status === 'ready' && (canvas.role === 'edit' ? (
+            <button className="create-document" type="button" disabled={creating || !!openDocument} onClick={createDocument}>
+              {creating ? 'Creating…' : 'Create document'}
+            </button>
+          ) : <span>View access</span>)}
+          {accountControls}
+        </div>
+      </header>
       {canvas.status === 'loading' && <p role="status">Opening project…</p>}
       {canvas.status === 'unavailable' && <p role="alert">This project is unavailable.</p>}
       {canvas.status === 'error' && (
@@ -94,34 +110,14 @@ export function ProjectCanvas({ projectId, onSessionExpired }: {
       )}
       {canvas.status === 'ready' && (
         <>
-          <div className="project-canvas-heading">
-            <h1>{canvas.name}</h1>
-            <span>{canvas.role === 'edit' ? 'Edit access' : 'View access'}</span>
-            {canvas.role === 'edit' && (
-              <button type="button" disabled={creating} onClick={createDocument}>
-                {creating ? 'Creating…' : 'Create document'}
-              </button>
-            )}
-          </div>
-          {createError && <p role="alert">{createError}</p>}
-          <section className="project-canvas" aria-label="Project canvas">
-            {canvas.documents.length === 0 ? <p className="canvas-empty">No documents yet.</p> : (
-              <ul className="document-cards" aria-label="Document cards">
-                {canvas.documents.map((card) => (
-                  <li key={card.id}>
-                    <button type="button" aria-expanded={openDocumentId === card.id} onClick={() => setOpenDocumentId(card.id)}>
-                      {card.title}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+          {createError && <p className="canvas-error" role="alert">{createError}</p>}
+          <CanvasViewport documents={canvas.documents} openId={openDocumentId} onOpen={setOpenDocumentId} onClose={closeDocument}>
             {openDocument && (
               <CanvasDocument key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
-                canEdit={canvas.role === 'edit'} onSaved={updateCard} onClose={() => setOpenDocumentId(null)}
+                canEdit={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}
                 onSessionExpired={onSessionExpired} />
             )}
-          </section>
+          </CanvasViewport>
         </>
       )}
     </section>
