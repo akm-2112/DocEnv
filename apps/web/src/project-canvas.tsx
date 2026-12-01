@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { CanvasDocument, type DocumentCard } from './canvas-document'
+import { connectionKey, type CanvasCard, type Connection, type Point } from './canvas-layout'
 import { CanvasViewport } from './canvas-viewport'
 
-type Project = { name: string; role: 'view' | 'edit'; documents: DocumentCard[] }
+type Project = { name: string; role: 'view' | 'edit'; documents: CanvasCard[]; connections: Connection[] }
 type CanvasState =
   | { status: 'loading' | 'unavailable' | 'error' }
   | ({ status: 'ready' } & Project)
@@ -18,6 +19,8 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
   const closeDocument = useCallback(() => setOpenDocumentId(null), [])
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
+  const [layoutBusy, setLayoutBusy] = useState(false)
+  const [layoutError, setLayoutError] = useState('')
   const projectUrl = `/api/projects/${encodeURIComponent(projectId)}`
   const documentsUrl = `${projectUrl}/documents`
   const openDocument = canvas.status === 'ready' && canvas.documents.find((card) => card.id === openDocumentId)
@@ -77,8 +80,48 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
 
   function updateCard(updated: DocumentCard) {
     setCanvas((current) => current.status === 'ready'
-      ? { ...current, documents: current.documents.map((card) => card.id === updated.id ? updated : card) }
+      ? { ...current, documents: current.documents.map((card) => card.id === updated.id ? { ...card, ...updated } : card) }
       : current)
+  }
+
+  async function saveLayout(url: string, options: RequestInit, update: (project: Project) => Project) {
+    setLayoutBusy(true)
+    setLayoutError('')
+    try {
+      const response = await fetch(url, options)
+      if (response.status === 401) {
+        onSessionExpired()
+        return
+      }
+      if (response.status === 403) {
+        setLayoutError('Edit access is required to change the canvas.')
+        return
+      }
+      if (!response.ok) throw new Error('Could not save canvas layout')
+      setCanvas((current) => current.status === 'ready' ? { ...update(current), status: 'ready' } : current)
+    } catch {
+      setLayoutError('Couldn’t save the canvas change. Try again.')
+    } finally {
+      setLayoutBusy(false)
+    }
+  }
+
+  function moveCard(id: string, position: Point) {
+    return saveLayout(`${documentsUrl}/${id}/position`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(position),
+    }, (current) => ({
+      ...current, documents: current.documents.map((card) => card.id === id ? { ...card, ...position } : card),
+    }))
+  }
+
+  function changeConnection(connection: Connection, remove: boolean) {
+    const key = connectionKey(connection)
+    return saveLayout(`${projectUrl}/connections/${key}`, { method: remove ? 'DELETE' : 'PUT' }, (current) => {
+      const remaining = current.connections.filter((entry) => connectionKey(entry) !== key)
+      return { ...current, connections: remove ? remaining : [...remaining, connection] }
+    })
   }
 
   return (
@@ -110,8 +153,10 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
       )}
       {canvas.status === 'ready' && (
         <>
-          {createError && <p className="canvas-error" role="alert">{createError}</p>}
-          <CanvasViewport documents={canvas.documents} openId={openDocumentId} onOpen={setOpenDocumentId} onClose={closeDocument}>
+          {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
+          <CanvasViewport documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
+            busy={layoutBusy} onMove={moveCard} onConnectionChange={changeConnection}
+            openId={openDocumentId} onOpen={setOpenDocumentId} onClose={closeDocument}>
             {openDocument && (
               <CanvasDocument key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
                 canEdit={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}

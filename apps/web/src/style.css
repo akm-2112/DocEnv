@@ -167,18 +167,17 @@ main.project-main { padding: 0; }
   pointer-events: none;
 }
 
-.document-cards {
+.canvas-plane {
   position: absolute;
   top: 50%;
   left: 50%;
   width: 0;
   height: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
   transform-origin: 0 0;
+  pointer-events: none;
 }
 
+.document-cards { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .document-cards li { position: absolute; width: 216px; transform: translate(-50%, -50%); }
 .canvas-card {
   display: flex;
@@ -195,8 +194,10 @@ main.project-main { padding: 0; }
   text-align: left;
   font-weight: 650;
   overflow-wrap: anywhere;
+  pointer-events: auto;
 }
 
+.canvas-card[data-movable="true"] { cursor: grab; }
 .canvas-card:hover { border-color: #8199c8; background: #f8fbff; }
 .canvas-card[data-selected="true"] { border-color: #325bb0; box-shadow: 0 0 0 2px #325bb030; }
 .canvas-card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
@@ -215,6 +216,29 @@ main.project-main { padding: 0; }
   border-block: 1px solid #7488ad;
 }
 
+.canvas-handle {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  padding: 0;
+  transform: translate(50%, -50%);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #325bb0;
+  box-shadow: 0 0 0 1px #325bb0;
+  cursor: crosshair;
+  pointer-events: auto;
+}
+.canvas-handle:hover, .canvas-handle[aria-pressed="true"] { background: #203f84; }
+.canvas-connections { position: absolute; inset: 0; overflow: visible; }
+.canvas-connection-hit { stroke: transparent; stroke-width: 14; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
+.canvas-connection-line { stroke: #627898; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.canvas-connection[data-selected="true"] .canvas-connection-line,
+.canvas-connection:focus-visible .canvas-connection-line { stroke: #325bb0; stroke-width: 3; }
+.canvas-connection-preview { stroke-dasharray: 5 4; }
+
 .canvas-tools {
   position: absolute;
   right: clamp(0.75rem, 3vw, 1.5rem);
@@ -227,7 +251,7 @@ main.project-main { padding: 0; }
   box-shadow: 0 4px 14px #24364116;
 }
 .canvas-tools button { border-color: transparent; padding: 0.32rem 0.65rem; font-variant-numeric: tabular-nums; }
-.canvas-tools button:nth-child(2) { min-width: 4.2rem; font-size: 0.875rem; }
+.canvas-tools .canvas-reset { min-width: 4.2rem; font-size: 0.875rem; }
 .canvas-tools button:disabled { cursor: default; }
 
 .canvas-document {
