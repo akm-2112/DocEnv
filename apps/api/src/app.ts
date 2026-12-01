@@ -15,6 +15,9 @@ const documentTitleSchema = z.string().trim().min(1).max(120).regex(/^[^\u0000]+
 const contentVersionSchema = z.number().int().min(0).max(2_147_483_647)
 type DocumentCard = { id: string; title: string }
 type DocumentParams = { projectId: string; documentId: string }
+type CanvasConnection = { firstId: string; secondId: string }
+const canvasCoordinate = z.number().int().min(-1_000_000).max(1_000_000)
+const canvasPosition = z.object({ x: canvasCoordinate, y: canvasCoordinate })
 const projectAccess = `FROM projects p
   JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = $1
   LEFT JOIN project_access_grants g ON g.project_id = p.id AND g.workspace_id = m.workspace_id AND g.user_id = m.user_id
@@ -97,10 +100,14 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       if (!projectIdSchema.safeParse(projectId).success) {
         return reply.code(404).send({ message: 'Project not found' })
       }
-      const result = await database.query<{ id: string; name: string; role: 'view' | 'edit'; documents: DocumentCard[] }>(
+      const result = await database.query<{ id: string; name: string; role: 'view' | 'edit'; documents: DocumentCard[]; connections: CanvasConnection[] }>(
         `SELECT p.id, p.name, COALESCE(g.role, 'view') AS role,
-           COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title) ORDER BY d.created_at, d.id)
-                     FROM documents d WHERE d.project_id = p.id), '[]'::json) AS documents
+           COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'x', d.canvas_x, 'y', d.canvas_y)
+                                    ORDER BY d.created_at, d.id)
+                     FROM documents d WHERE d.project_id = p.id), '[]'::json) AS documents,
+           COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id)
+                                    ORDER BY first_id, second_id)
+                     FROM canvas_connections WHERE project_id = p.id), '[]'::json) AS connections
          ${projectAccess} AND p.id = $2`,
         [session.user.id, projectId],
       )
@@ -121,6 +128,75 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     if (access.rows[0]?.role === 'view') return reply.code(403).send({ message: 'Edit access is required' })
     return reply.code(404).send({ message: 'Project or document not found' })
   }
+
+  app.put<{ Params: DocumentParams }>('/projects/:projectId/documents/:documentId/position', async (request, reply) => {
+    try {
+      if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+        return reply.code(403).send({ message: 'Origin is not allowed' })
+      }
+      const session = await requireSession(request, reply)
+      if (!session) return reply
+      const { projectId, documentId } = request.params
+      if (!projectIdSchema.safeParse(projectId).success || !projectIdSchema.safeParse(documentId).success) {
+        return reply.code(404).send({ message: 'Project or document not found' })
+      }
+      const position = canvasPosition.safeParse(request.body)
+      if (!position.success) return reply.code(400).send({ message: 'Invalid canvas position' })
+
+      const result = await database.query(
+        `UPDATE documents SET canvas_x = $4, canvas_y = $5 WHERE project_id = $2 AND id = $3
+         AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')`,
+        [session.user.id, projectId, documentId, position.data.x, position.data.y],
+      )
+      if (!result.rowCount) return await documentWriteUnavailable(session.user.id, projectId, reply)
+      return reply.code(204).send()
+    } catch (error) {
+      request.log.error(error, 'Could not move document card')
+      return reply.code(500).send({ message: 'Could not move document card' })
+    }
+  })
+
+  app.route<{ Params: { projectId: string; firstId: string; secondId: string } }>({
+    method: ['PUT', 'DELETE'],
+    url: '/projects/:projectId/connections/:firstId/:secondId',
+    async handler(request, reply) {
+      try {
+        if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+          return reply.code(403).send({ message: 'Origin is not allowed' })
+        }
+        const session = await requireSession(request, reply)
+        if (!session) return reply
+        const { projectId, firstId, secondId } = request.params
+        if (![projectId, firstId, secondId].every((value) => projectIdSchema.safeParse(value).success)) {
+          return reply.code(404).send({ message: 'Project or document not found' })
+        }
+        if (firstId.toLowerCase() === secondId.toLowerCase()) {
+          return reply.code(400).send({ message: 'Choose two different documents' })
+        }
+
+        const change = request.method === 'PUT'
+          ? `INSERT INTO canvas_connections (project_id, first_id, second_id)
+             SELECT project_id, first_id, second_id FROM eligible ON CONFLICT DO NOTHING`
+          : `DELETE FROM canvas_connections USING eligible
+             WHERE (canvas_connections.project_id, canvas_connections.first_id, canvas_connections.second_id) =
+                   (eligible.project_id, eligible.first_id, eligible.second_id)`
+        const result = await database.query<{ allowed: boolean }>(
+          `WITH eligible AS (
+             SELECT p.id AS project_id, LEAST($3::uuid, $4::uuid) AS first_id, GREATEST($3::uuid, $4::uuid) AS second_id
+             ${projectAccess} AND p.id = $2 AND g.role = 'edit'
+             AND (SELECT count(*) FROM documents WHERE project_id = p.id AND id IN ($3, $4)) = 2
+           ), changed AS (${change})
+           SELECT EXISTS (SELECT 1 FROM eligible) AS allowed`,
+          [session.user.id, projectId, firstId, secondId],
+        )
+        if (!result.rows[0].allowed) return await documentWriteUnavailable(session.user.id, projectId, reply)
+        return reply.code(204).send()
+      } catch (error) {
+        request.log.error(error, 'Could not update canvas connection')
+        return reply.code(500).send({ message: 'Could not update canvas connection' })
+      }
+    },
+  })
 
   app.post<{ Params: { projectId: string } }>('/projects/:projectId/documents', async (request, reply) => {
     try {
