@@ -4,6 +4,7 @@ import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
+import { createCanvasEvents } from './canvas-events.js'
 import { serializeDocumentContent } from './document-content.js'
 import { registerProjectInvites } from './project-invites.js'
 import { redeemInvite } from './redeem-invite.js'
@@ -32,11 +33,13 @@ const inviteRegistrationSchema = z.object({
 export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   const app = Fastify({ logger: true })
   const database = new Pool({ connectionString: databaseUrl })
+  const canvasEvents = createCanvasEvents()
 
   database.on('error', (error) => {
     app.log.error(error, 'Idle database connection failed')
   })
 
+  app.addHook('preClose', async () => canvasEvents.close())
   app.addHook('onClose', async () => {
     await database.end()
   })
@@ -120,12 +123,47 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     }
   })
 
-  async function documentWriteUnavailable(userId: string, projectId: string, reply: FastifyReply) {
+  async function readProjectRole(userId: string, projectId: string) {
     const access = await database.query<{ role: 'view' | 'edit' }>(
       `SELECT COALESCE(g.role, 'view') AS role ${projectAccess} AND p.id = $2`,
       [userId, projectId],
     )
-    if (access.rows[0]?.role === 'view') return reply.code(403).send({ message: 'Edit access is required' })
+    return access.rows[0]?.role
+  }
+
+  app.get<{ Params: { projectId: string } }>('/projects/:projectId/events', async (request, reply) => {
+    try {
+      if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+        return reply.code(403).send({ message: 'Origin is not allowed' })
+      }
+      const session = await requireSession(request, reply)
+      if (!session) return reply
+      const { projectId } = request.params
+      if (!projectIdSchema.safeParse(projectId).success || !await readProjectRole(session.user.id, projectId)) {
+        return reply.code(404).send({ message: 'Project not found' })
+      }
+      if (reply.raw.destroyed) return reply
+
+      reply.hijack()
+      reply.raw.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-store, no-transform',
+        'X-Accel-Buffering': 'no',
+      })
+      reply.raw.flushHeaders()
+      canvasEvents.subscribe(projectId, reply.raw, async () => {
+        const current = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) })
+        return !!current && !!await readProjectRole(current.user.id, projectId)
+      })
+    } catch (error) {
+      request.log.error(error, 'Could not open canvas update stream')
+      if (reply.sent) return reply.raw.end()
+      return reply.code(500).send({ message: 'Could not open canvas update stream' })
+    }
+  })
+
+  async function documentWriteUnavailable(userId: string, projectId: string, reply: FastifyReply) {
+    if (await readProjectRole(userId, projectId) === 'view') return reply.code(403).send({ message: 'Edit access is required' })
     return reply.code(404).send({ message: 'Project or document not found' })
   }
 
@@ -149,6 +187,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         [session.user.id, projectId, documentId, position.data.x, position.data.y],
       )
       if (!result.rowCount) return await documentWriteUnavailable(session.user.id, projectId, reply)
+      canvasEvents.publish(projectId)
       return reply.code(204).send()
     } catch (error) {
       request.log.error(error, 'Could not move document card')
@@ -190,6 +229,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           [session.user.id, projectId, firstId, secondId],
         )
         if (!result.rows[0].allowed) return await documentWriteUnavailable(session.user.id, projectId, reply)
+        canvasEvents.publish(projectId)
         return reply.code(204).send()
       } catch (error) {
         request.log.error(error, 'Could not update canvas connection')
@@ -215,6 +255,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         [session.user.id, projectId, randomUUID()],
       )
       if (!result.rows[0]) return await documentWriteUnavailable(session.user.id, projectId, reply)
+      canvasEvents.publish(projectId)
       return reply.code(201).send(result.rows[0])
     } catch (error) {
       request.log.error(error, 'Could not create document')
@@ -244,6 +285,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           [session.user.id, projectId, documentId, title.data],
         )
         if (!result.rows[0]) return await documentWriteUnavailable(session.user.id, projectId, reply)
+        canvasEvents.publish(projectId)
         return result.rows[0]
       } catch (error) {
         request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not rename document')
