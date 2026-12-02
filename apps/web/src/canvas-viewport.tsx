@@ -296,7 +296,7 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
       </div>
       {!openId && (
         <div className="canvas-tools" role="group" aria-label="Canvas controls">
-          {selectedLine && canEdit && (
+          {selectedLine && canEdit && connections.some((entry) => connectionKey(entry) === connectionKey(selectedLine)) && (
             <button type="button" disabled={busy} onClick={() => {
               void onConnectionChange(selectedLine, true)
               setSelectedLine(null)

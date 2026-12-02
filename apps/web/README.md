@@ -17,7 +17,7 @@ Open a project invite link in the browser. Sign in and choose **Accept invite**,
 
 Drag the canvas background to pan. Scroll, pinch on a trackpad, or use the zoom controls to change the view. Double-click a card or press Enter when it has keyboard focus to zoom into the document. On a touchscreen, editors tap to select and tap again to open. Viewers can open a card with one tap. **Zoom out** returns to your previous canvas view. **Full screen** expands the document while you work.
 
-Editors can drag cards to place them. Select a card and drag its connection handle onto another card to link them. Select a line and choose **Remove connection** to unlink the cards. Saved layouts are shared when teammates reopen or reload the project. Pan and zoom control only your own view.
+Editors can drag cards to place them. Select a card and drag its connection handle onto another card to link them. Select a line and choose **Remove connection** to unlink the cards. Teammates viewing the project see saved document cards, titles, positions, and connections update automatically. Card positions sync when you drop them. Pan and zoom control only your own view.
 
 On the canvas, choose **Create document** to add and open an Untitled card. Enter a title and choose **Save title**. Viewers can open cards. Creating and renaming documents requires Edit access. New project creators receive Edit access.
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CanvasDocument, type DocumentCard } from './canvas-document'
 import { connectionKey, type CanvasCard, type Connection, type Point } from './canvas-layout'
 import { CanvasViewport } from './canvas-viewport'
@@ -21,36 +21,73 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
   const [createError, setCreateError] = useState('')
   const [layoutBusy, setLayoutBusy] = useState(false)
   const [layoutError, setLayoutError] = useState('')
+  const refreshCanvas = useRef<() => void>(() => {})
   const projectUrl = `/api/projects/${encodeURIComponent(projectId)}`
   const documentsUrl = `${projectUrl}/documents`
   const openDocument = canvas.status === 'ready' && canvas.documents.find((card) => card.id === openDocumentId)
 
   useEffect(() => {
-    const request = new AbortController()
+    let request: AbortController | undefined
+    let stream: EventSource | undefined
+    let retryStream: number | undefined
 
-    async function loadProject() {
+    function closeStream() {
+      window.clearTimeout(retryStream)
+      stream?.close()
+      stream = undefined
+    }
+
+    function connectStream() {
+      const updates = new EventSource(`${projectUrl}/events`)
+      stream = updates
+      updates.addEventListener('canvas', refresh)
+      updates.onerror = () => {
+        refresh()
+        if (updates.readyState === EventSource.CLOSED) {
+          retryStream = window.setTimeout(connectStream, 3_000)
+        }
+      }
+    }
+
+    async function loadProject(initial = false) {
+      request?.abort()
+      const current = new AbortController()
+      request = current
       try {
-        const response = await fetch(projectUrl, { signal: request.signal })
-        if (request.signal.aborted) return
+        const response = await fetch(projectUrl, { signal: current.signal })
+        if (current.signal.aborted) return
         if (response.status === 401) {
+          closeStream()
           onSessionExpired()
           return
         }
         if (response.status === 404) {
+          closeStream()
           setCanvas({ status: 'unavailable' })
           return
         }
         if (!response.ok) throw new Error('Project request failed')
 
         const project: Project = await response.json()
-        if (!request.signal.aborted) setCanvas({ ...project, status: 'ready' })
+        if (current.signal.aborted) return
+        setCanvas({ ...project, status: 'ready' })
+        if (initial) connectStream()
       } catch {
-        if (!request.signal.aborted) setCanvas({ status: 'error' })
+        if (initial && !current.signal.aborted) setCanvas({ status: 'error' })
       }
     }
 
-    void loadProject()
-    return () => request.abort()
+    function refresh() {
+      void loadProject()
+    }
+
+    refreshCanvas.current = refresh
+    void loadProject(true)
+    return () => {
+      refreshCanvas.current = () => {}
+      closeStream()
+      request?.abort()
+    }
   }, [projectUrl, attempt, onSessionExpired])
 
   async function createDocument() {
@@ -69,7 +106,10 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
       if (!response.ok) throw new Error('Document creation failed')
 
       const card: DocumentCard = await response.json()
-      setCanvas((current) => current.status === 'ready' ? { ...current, documents: [...current.documents, card] } : current)
+      refreshCanvas.current()
+      setCanvas((current) => current.status === 'ready' && !current.documents.some(({ id }) => id === card.id)
+        ? { ...current, documents: [...current.documents, card] }
+        : current)
       setOpenDocumentId(card.id)
     } catch {
       setCreateError('Couldn’t create a document. Try again.')
@@ -79,6 +119,7 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
   }
 
   function updateCard(updated: DocumentCard) {
+    refreshCanvas.current()
     setCanvas((current) => current.status === 'ready'
       ? { ...current, documents: current.documents.map((card) => card.id === updated.id ? { ...card, ...updated } : card) }
       : current)
@@ -98,6 +139,7 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
         return
       }
       if (!response.ok) throw new Error('Could not save canvas layout')
+      refreshCanvas.current()
       setCanvas((current) => current.status === 'ready' ? { ...update(current), status: 'ready' } : current)
     } catch {
       setLayoutError('Couldn’t save the canvas change. Try again.')

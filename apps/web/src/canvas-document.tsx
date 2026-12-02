@@ -12,7 +12,8 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
   onClose: () => void
   onSessionExpired: () => void
 }) {
-  const [title, setTitle] = useState(card.title)
+  const [draftTitle, setDraftTitle] = useState<string | null>(null)
+  const title = draftTitle ?? card.title
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [fullScreen, setFullScreen] = useState(false)
@@ -42,7 +43,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
       if (!response.ok) throw new Error('Document title request failed')
 
       const updated: DocumentCard = await response.json()
-      setTitle(updated.title)
+      setDraftTitle(null)
       onSaved(updated)
     } catch {
       setMessage('Couldn’t save the title. Try again.')
@@ -68,7 +69,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
       <div className="canvas-document-page">
         {canEdit ? (
           <form className="document-title-form" onSubmit={save}>
-            <input aria-label="Document title" autoFocus value={title} onChange={(event) => setTitle(event.target.value)}
+            <input aria-label="Document title" autoFocus value={title} onChange={(event) => setDraftTitle(event.target.value)}
               required maxLength={120} disabled={saving} />
             <button type="submit" disabled={saving || title === card.title}>
               {saving ? 'Saving…' : 'Save title'}
