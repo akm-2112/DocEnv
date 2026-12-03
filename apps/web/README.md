@@ -21,6 +21,6 @@ Editors can drag cards to place them. Select a card and drag its connection hand
 
 On the canvas, choose **Create document** to add and open an Untitled card. Enter a title and choose **Save title**. Viewers can open cards. Creating and renaming documents requires Edit access. New project creators receive Edit access.
 
-Open a card, type in the editor, and try a heading, bold text, a list, or a code block. Choose **Save content**, refresh the page, and reopen the card to check that the formatting persists. A teammate using a View invite can read the saved content. An existing local database needs migration `007` before opening the editor.
+Open the same card in two Edit sessions and type in both. Body changes merge live and save automatically. Wait for **Saved**, then refresh and reopen the card to check persistence. A teammate using a View invite can follow the edits in read-only mode. Document titles still use **Save title**. Apply migration `009` to an existing local database before testing live editing.
 
 Run `npm run build --prefix apps/web` to check TypeScript and build the browser app.

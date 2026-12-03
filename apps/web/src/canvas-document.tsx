@@ -4,13 +4,14 @@ const DocumentContent = lazy(() => import('./document-content'))
 
 export type DocumentCard = { id: string; title: string }
 
-export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, onSessionExpired }: {
+export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, onSessionExpired, onUnsavedChange }: {
   card: DocumentCard
   documentsUrl: string
   canEdit: boolean
   onSaved: (card: DocumentCard) => void
   onClose: () => void
   onSessionExpired: () => void
+  onUnsavedChange: (unsaved: boolean) => void
 }) {
   const [draftTitle, setDraftTitle] = useState<string | null>(null)
   const title = draftTitle ?? card.title
@@ -78,7 +79,8 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         ) : <h2>{card.title}</h2>}
         {message && <p role="alert">{message}</p>}
         <Suspense fallback={<p role="status">Loading editor…</p>}>
-          <DocumentContent url={`${documentsUrl}/${card.id}/content`} canEdit={canEdit} onSessionExpired={onSessionExpired} />
+          <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} canEdit={canEdit}
+            onSessionExpired={onSessionExpired} onUnsavedChange={onUnsavedChange} />
         </Suspense>
       </div>
     </section>

@@ -1,0 +1,139 @@
+import * as Y from 'yjs'
+
+export type SaveStatus = 'saved' | 'saving' | 'retrying' | 'blocked'
+
+export function connectDocument(url: string, callbacks: {
+  onReady: (document: Y.Doc) => void
+  onStatus: (status: SaveStatus) => void
+  onUnavailable: () => void
+  onLoadError: () => void
+  onSessionExpired: () => void
+  canWrite: () => boolean
+}) {
+  const document = new Y.Doc()
+  const remote = Symbol('server update')
+  const requests = new AbortController()
+  let stream: EventSource | undefined
+  let retryStream: number | undefined
+  let retrySave: number | undefined
+  let retryPull: number | undefined
+  let pending: Uint8Array[] = []
+  let saving = false
+  let blocked = false
+  let pulling = false
+  let pullAgain = false
+  let loaded = false
+
+  async function pull() {
+    if (requests.signal.aborted) return
+    if (pulling) {
+      pullAgain = true
+      return
+    }
+    window.clearTimeout(retryPull)
+    pulling = true
+    try {
+      const response = await fetch(url, { signal: requests.signal })
+      if (requests.signal.aborted) return
+      if (response.status === 401) {
+        callbacks.onSessionExpired()
+        return
+      }
+      if (response.status === 404) {
+        blocked = true
+        callbacks.onUnavailable()
+        stream?.close()
+        window.clearTimeout(retryStream)
+        return
+      }
+      if (!response.ok) throw new Error('Document request failed')
+
+      const { state }: { state: string } = await response.json()
+      if (requests.signal.aborted) return
+      Y.applyUpdate(document, Uint8Array.from(atob(state), (character) => character.charCodeAt(0)), remote)
+      if (!loaded) {
+        loaded = true
+        callbacks.onReady(document)
+        startStream()
+      }
+    } catch {
+      if (requests.signal.aborted) return
+      if (loaded) retryPull = window.setTimeout(() => void pull(), 2_000)
+      else callbacks.onLoadError()
+    } finally {
+      pulling = false
+      if (pullAgain && !requests.signal.aborted) {
+        pullAgain = false
+        void pull()
+      }
+    }
+  }
+
+  function startStream() {
+    const events = new EventSource(url + '/events')
+    stream = events
+    events.addEventListener('document', () => void pull())
+    events.onerror = () => {
+      void pull()
+      if (events.readyState === EventSource.CLOSED) retryStream = window.setTimeout(startStream, 3_000)
+    }
+  }
+
+  async function save() {
+    if (saving || blocked || !pending.length || requests.signal.aborted) return
+    saving = true
+    const batch = pending
+    pending = []
+    callbacks.onStatus('saving')
+    try {
+      const bytes = Y.mergeUpdates(batch)
+      let binary = ''
+      for (const byte of bytes) binary += String.fromCharCode(byte)
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ update: btoa(binary) }),
+        signal: requests.signal,
+      })
+      if (requests.signal.aborted) return
+      if (response.status === 401) {
+        blocked = true
+        callbacks.onSessionExpired()
+        return
+      }
+      if (response.status >= 400 && response.status < 500) {
+        blocked = true
+        callbacks.onStatus('blocked')
+        return
+      }
+      if (!response.ok) throw new Error('Save failed')
+      if (!pending.length) callbacks.onStatus('saved')
+    } catch {
+      if (requests.signal.aborted) return
+      pending = [...batch, ...pending]
+      callbacks.onStatus('retrying')
+      retrySave = window.setTimeout(() => {
+        retrySave = undefined
+        void save()
+      }, 2_000)
+    } finally {
+      saving = false
+      if (retrySave === undefined && !requests.signal.aborted) void save()
+    }
+  }
+
+  document.on('update', (update, origin) => {
+    if (origin === remote || blocked || !callbacks.canWrite()) return
+    pending.push(update)
+    if (retrySave === undefined) void save()
+  })
+  void pull()
+  return () => {
+    requests.abort()
+    stream?.close()
+    window.clearTimeout(retryStream)
+    window.clearTimeout(retrySave)
+    window.clearTimeout(retryPull)
+    document.destroy()
+  }
+}

@@ -16,7 +16,18 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
   const [canvas, setCanvas] = useState<CanvasState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null)
-  const closeDocument = useCallback(() => setOpenDocumentId(null), [])
+  const [unsaved, setUnsaved] = useState(false)
+  const closeDocument = useCallback(() => {
+    if (unsaved && !window.confirm('Leave this document with unsaved changes?')) return
+    setOpenDocumentId(null)
+  }, [unsaved])
+
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
   const [layoutBusy, setLayoutBusy] = useState(false)
@@ -202,7 +213,7 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
             {openDocument && (
               <CanvasDocument key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
                 canEdit={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}
-                onSessionExpired={onSessionExpired} />
+                onSessionExpired={onSessionExpired} onUnsavedChange={setUnsaved} />
             )}
           </CanvasViewport>
         </>

@@ -1,48 +1,39 @@
-import { EditorContent, useEditor, useEditorState, type JSONContent } from '@tiptap/react'
+import Collaboration from '@tiptap/extension-collaboration'
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { Doc } from 'yjs'
+import { connectDocument, type SaveStatus } from './document-sync'
 
-// Keep these extensions aligned with API validation.
-const extensions = [StarterKit.configure({ link: false })]
-type Content = { content: JSONContent; version: number }
-type ContentState = { status: 'loading' | 'unavailable' | 'error' } | { status: 'ready'; data: Content }
-type Props = { url: string; canEdit: boolean; onSessionExpired: () => void }
+type State = { status: 'loading' | 'unavailable' | 'error' } | { status: 'ready'; document: Doc }
+type Props = { url: string; canEdit: boolean; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
 
-export default function DocumentContent({ url, canEdit, onSessionExpired }: Props) {
-  const [state, setState] = useState<ContentState>({ status: 'loading' })
+export default function DocumentContent({ url, canEdit, onSessionExpired, onUnsavedChange }: Props) {
+  const [state, setState] = useState<State>({ status: 'loading' })
+  const [status, setStatus] = useState<SaveStatus>('saved')
   const [attempt, setAttempt] = useState(0)
+  const editAccess = useRef(canEdit)
+  useEffect(() => { editAccess.current = canEdit }, [canEdit])
 
   useEffect(() => {
-    const request = new AbortController()
-
-    async function load() {
-      try {
-        const response = await fetch(url, { signal: request.signal })
-        if (request.signal.aborted) return
-        if (response.status === 401) {
-          onSessionExpired()
-          return
-        }
-        if (response.status === 404) {
-          setState({ status: 'unavailable' })
-          return
-        }
-        if (!response.ok) throw new Error('Document request failed')
-
-        const data: Content = await response.json()
-        if (!request.signal.aborted) setState({ status: 'ready', data })
-      } catch {
-        if (!request.signal.aborted) setState({ status: 'error' })
-      }
+    const disconnect = connectDocument(url, {
+      onReady: (document) => setState({ status: 'ready', document }),
+      onStatus: (next) => {
+        onUnsavedChange(next !== 'saved')
+        setStatus(next)
+      },
+      onUnavailable: () => setState({ status: 'unavailable' }),
+      onLoadError: () => setState({ status: 'error' }),
+      onSessionExpired,
+      canWrite: () => editAccess.current,
+    })
+    return () => {
+      disconnect()
+      onUnsavedChange(false)
     }
+  }, [url, attempt, onSessionExpired, onUnsavedChange])
 
-    void load()
-    return () => request.abort()
-  }, [url, attempt, onSessionExpired])
-
-  if (state.status === 'ready') {
-    return <ContentEditor url={url} initial={state.data} canEdit={canEdit} onSessionExpired={onSessionExpired} />
-  }
+  if (state.status === 'ready') return <ContentEditor document={state.document} canEdit={canEdit} status={status} />
   if (state.status === 'error') {
     return (
       <div>
@@ -58,22 +49,21 @@ export default function DocumentContent({ url, canEdit, onSessionExpired }: Prop
   return <p role="status">Loading document…</p>
 }
 
-function ContentEditor({ url, initial, canEdit, onSessionExpired }: Props & { initial: Content }) {
-  const [version, setVersion] = useState(initial.version)
-  const [dirty, setDirty] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+function ContentEditor({ document, canEdit, status }: { document: Doc; canEdit: boolean; status: SaveStatus }) {
+  const editable = canEdit && status !== 'blocked'
   const editor = useEditor({
-    extensions,
-    content: initial.content,
-    editable: canEdit,
+    extensions: [
+      StarterKit.configure({ link: false, undoRedo: false }),
+      Collaboration.configure({ document, field: 'body' }),
+    ],
+    editable,
     editorProps: {
       attributes: canEdit
         ? { class: 'rich-document', role: 'textbox', 'aria-label': 'Document content', 'aria-multiline': 'true' }
         : { class: 'rich-document', role: 'article', 'aria-label': 'Document content' },
     },
-    onUpdate: () => setDirty(true),
   })
+  useEffect(() => { editor?.setEditable(editable, false) }, [editor, editable])
   const formatting = useEditorState({ editor, selector: ({ editor }) => editor && ({
     heading: editor.isActive('heading', { level: 2 }),
     bold: editor.isActive('bold'),
@@ -82,42 +72,6 @@ function ContentEditor({ url, initial, canEdit, onSessionExpired }: Props & { in
     numbered: editor.isActive('orderedList'),
     codeBlock: editor.isActive('codeBlock'),
   }) })
-
-  async function saveContent() {
-    if (!editor || !dirty || saving) return
-
-    const snapshot = editor.state.doc
-    setSaving(true)
-    setError('')
-    try {
-      const response = await fetch(url, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: snapshot.toJSON(), version }),
-      })
-      if (response.status === 401) {
-        onSessionExpired()
-        return
-      }
-      if (response.status === 403) {
-        setError('Edit access is required.')
-        return
-      }
-      if (response.status === 409) {
-        setError('Someone saved a newer version. Copy your changes before reopening the document.')
-        return
-      }
-      if (!response.ok) throw new Error('Document save failed')
-
-      const result: { version: number } = await response.json()
-      setVersion(result.version)
-      setDirty(editor.state.doc !== snapshot)
-    } catch {
-      setError('Couldn’t save the document content. Try again.')
-    } finally {
-      setSaving(false)
-    }
-  }
 
   const controls = editor && formatting ? [
     { label: 'Heading', active: formatting.heading, run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
@@ -130,7 +84,7 @@ function ContentEditor({ url, initial, canEdit, onSessionExpired }: Props & { in
 
   return (
     <div className="document-content">
-      {canEdit && (
+      {editable && (
         <div className="format-controls" role="group" aria-label="Formatting">
           {controls.map(({ label, active, run }) => (
             <button key={label} type="button" aria-pressed={active} onClick={run}>{label}</button>
@@ -139,12 +93,13 @@ function ContentEditor({ url, initial, canEdit, onSessionExpired }: Props & { in
       )}
       <EditorContent editor={editor} />
       {canEdit && (
-        <div className="content-save">
-          <button type="button" disabled={!dirty || saving} onClick={saveContent}>Save content</button>
-          <span role="status">{saving ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}</span>
-        </div>
+        <p className="content-save" role={status === 'blocked' ? 'alert' : 'status'}>
+          {status === 'saved' && 'Saved'}
+          {status === 'saving' && 'Saving…'}
+          {status === 'retrying' && 'Connection interrupted. Retrying unsaved changes…'}
+          {status === 'blocked' && 'Changes could not be saved. Copy your changes before leaving.'}
+        </p>
       )}
-      {error && <p role="alert">{error}</p>}
     </div>
   )
 }
