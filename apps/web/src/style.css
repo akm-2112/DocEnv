@@ -296,6 +296,18 @@ main.project-main { padding: 0; }
 }
 
 .document-content { margin-top: 1rem; }
+.document-participants { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: 0 0 0.75rem; }
+.document-participants li {
+  display: flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.55rem;
+  border: 1px solid #dce3ed; border-radius: 999px; font-size: 0.82rem; overflow-wrap: anywhere; min-width: 0;
+}
+.document-participants li span { flex: 0 0 0.45rem; height: 0.45rem; border-radius: 50%; }
+.collaboration-carets__caret { position: relative; border-left: 2px solid; margin-inline: -1px; pointer-events: none; }
+.collaboration-carets__label {
+  position: absolute; left: -1px; bottom: 100%; z-index: 1; max-width: 12rem; overflow: hidden;
+  padding: 0.08rem 0.3rem; border-radius: 0.25rem 0.25rem 0.25rem 0;
+  color: #fff; font-size: 0.75rem; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; user-select: none;
+}
 .format-controls, .content-save { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
 .format-controls button[aria-pressed="true"] { background: #e2ebfc; border-color: #214eaa; }
 .rich-document {

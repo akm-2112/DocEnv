@@ -1,9 +1,12 @@
 import * as Y from 'yjs'
+import { Awareness } from 'y-protocols/awareness'
+import { connectPresence, type Participant } from './document-presence'
 
 export type SaveStatus = 'saved' | 'saving' | 'retrying' | 'blocked'
 
 export function connectDocument(url: string, callbacks: {
-  onReady: (document: Y.Doc) => void
+  onReady: (document: Y.Doc, awareness: Awareness) => void
+  onParticipants: (people: Participant[]) => void
   onStatus: (status: SaveStatus) => void
   onUnavailable: () => void
   onLoadError: () => void
@@ -11,6 +14,8 @@ export function connectDocument(url: string, callbacks: {
   canWrite: () => boolean
 }) {
   const document = new Y.Doc()
+  const awareness = new Awareness(document)
+  const presence = connectPresence(url, awareness, callbacks.onParticipants, callbacks.canWrite)
   const remote = Symbol('server update')
   const requests = new AbortController()
   let stream: EventSource | undefined
@@ -41,6 +46,7 @@ export function connectDocument(url: string, callbacks: {
       }
       if (response.status === 404) {
         blocked = true
+        presence.pause()
         callbacks.onUnavailable()
         stream?.close()
         window.clearTimeout(retryStream)
@@ -53,7 +59,7 @@ export function connectDocument(url: string, callbacks: {
       Y.applyUpdate(document, Uint8Array.from(atob(state), (character) => character.charCodeAt(0)), remote)
       if (!loaded) {
         loaded = true
-        callbacks.onReady(document)
+        callbacks.onReady(document, awareness)
         startStream()
       }
     } catch {
@@ -72,8 +78,11 @@ export function connectDocument(url: string, callbacks: {
   function startStream() {
     const events = new EventSource(url + '/events')
     stream = events
+    events.onopen = presence.join
     events.addEventListener('document', () => void pull())
+    events.addEventListener('presence', (event) => presence.receive(event as MessageEvent<string>))
     events.onerror = () => {
+      presence.pause()
       void pull()
       if (events.readyState === EventSource.CLOSED) retryStream = window.setTimeout(startStream, 3_000)
     }
@@ -130,6 +139,7 @@ export function connectDocument(url: string, callbacks: {
   void pull()
   return () => {
     requests.abort()
+    presence.close()
     stream?.close()
     window.clearTimeout(retryStream)
     window.clearTimeout(retrySave)

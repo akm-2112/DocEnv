@@ -1,23 +1,43 @@
 import Collaboration from '@tiptap/extension-collaboration'
+import CollaborationCaret from '@tiptap/extension-collaboration-caret'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useRef, useState } from 'react'
 import type { Doc } from 'yjs'
+import type { Awareness } from 'y-protocols/awareness'
+import type { Participant } from './document-presence'
 import { connectDocument, type SaveStatus } from './document-sync'
 
-type State = { status: 'loading' | 'unavailable' | 'error' } | { status: 'ready'; document: Doc }
+type State = { status: 'loading' | 'unavailable' | 'error' } | { status: 'ready'; document: Doc; awareness: Awareness }
 type Props = { url: string; canEdit: boolean; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
+
+function renderCaret(user: Record<string, unknown>) {
+  const caret = document.createElement('span')
+  caret.className = 'collaboration-carets__caret'
+  caret.setAttribute('aria-hidden', 'true')
+  const label = document.createElement('span')
+  label.className = 'collaboration-carets__label'
+  label.textContent = typeof user.name === 'string' ? user.name : ''
+  if (typeof user.color === 'string' && /^#[0-9a-f]{6}$/i.test(user.color)) {
+    caret.style.borderColor = user.color
+    label.style.backgroundColor = user.color
+  }
+  caret.append(label)
+  return caret
+}
 
 export default function DocumentContent({ url, canEdit, onSessionExpired, onUnsavedChange }: Props) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [attempt, setAttempt] = useState(0)
+  const [participants, setParticipants] = useState<Participant[]>([])
   const editAccess = useRef(canEdit)
   useEffect(() => { editAccess.current = canEdit }, [canEdit])
 
   useEffect(() => {
     const disconnect = connectDocument(url, {
-      onReady: (document) => setState({ status: 'ready', document }),
+      onReady: (document, awareness) => setState({ status: 'ready', document, awareness }),
+      onParticipants: setParticipants,
       onStatus: (next) => {
         onUnsavedChange(next !== 'saved')
         setStatus(next)
@@ -33,7 +53,8 @@ export default function DocumentContent({ url, canEdit, onSessionExpired, onUnsa
     }
   }, [url, attempt, onSessionExpired, onUnsavedChange])
 
-  if (state.status === 'ready') return <ContentEditor document={state.document} canEdit={canEdit} status={status} />
+  if (state.status === 'ready') return <ContentEditor document={state.document} awareness={state.awareness}
+    participants={participants} canEdit={canEdit} status={status} />
   if (state.status === 'error') {
     return (
       <div>
@@ -49,12 +70,15 @@ export default function DocumentContent({ url, canEdit, onSessionExpired, onUnsa
   return <p role="status">Loading document…</p>
 }
 
-function ContentEditor({ document, canEdit, status }: { document: Doc; canEdit: boolean; status: SaveStatus }) {
+function ContentEditor({ document, awareness, participants, canEdit, status }: {
+  document: Doc; awareness: Awareness; participants: Participant[]; canEdit: boolean; status: SaveStatus
+}) {
   const editable = canEdit && status !== 'blocked'
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ link: false, undoRedo: false }),
       Collaboration.configure({ document, field: 'body' }),
+      CollaborationCaret.configure({ provider: { awareness }, render: renderCaret }),
     ],
     editable,
     editorProps: {
@@ -84,6 +108,14 @@ function ContentEditor({ document, canEdit, status }: { document: Doc; canEdit: 
 
   return (
     <div className="document-content">
+      {participants.length > 0 && (
+        <ul className="document-participants" aria-label="In this document" role="list">
+          {participants.map(({ clientId, name, color }) => (
+            <li key={clientId}><span style={{ backgroundColor: color }} aria-hidden="true" />
+              {name}{clientId === awareness.clientID ? ' (you)' : ''}</li>
+          ))}
+        </ul>
+      )}
       {editable && (
         <div className="format-controls" role="group" aria-label="Formatting">
           {controls.map(({ label, active, run }) => (

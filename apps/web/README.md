@@ -23,4 +23,6 @@ On the canvas, choose **Create document** to add and open an Untitled card. Ente
 
 Open the same card in two Edit sessions and type in both. Body changes merge live and save automatically. Wait for **Saved**, then refresh and reopen the card to check persistence. A teammate using a View invite can follow the edits in read-only mode. Document titles still use **Save title**. Apply migration `009` to an existing local database before testing live editing.
 
+The participant list shows who has the document open. Click or type in an editable document to share your cursor and selection. Viewers appear in the list and can see editor cursors. Closing the document removes you from the list.
+
 Run `npm run build --prefix apps/web` to check TypeScript and build the browser app.
