@@ -1,16 +1,18 @@
 import type { ServerResponse } from 'node:http'
 
 export function createProjectEvents(eventName: 'canvas' | 'document') {
-  const projects = new Map<string, Set<() => void>>()
+  type Event = 'canvas' | 'document' | 'presence'
+  const projects = new Map<string, Set<(event: Event, data: unknown) => void>>()
   const streams = new Set<() => void>()
 
-  function subscribe(projectId: string, response: ServerResponse, canRead: () => Promise<boolean>) {
+  function subscribe(projectId: string, response: ServerResponse, canRead: () => Promise<boolean>, presence?: unknown) {
     const key = projectId.toLowerCase()
-    const listeners = projects.get(key) ?? new Set<() => void>()
+    const listeners = projects.get(key) ?? new Set<(event: Event, data: unknown) => void>()
     projects.set(key, listeners)
     let closed = false
     let checking = false
-    let changed = false
+    const pending = new Map<Event, unknown>([[eventName, {}]])
+    if (presence !== undefined) pending.set('presence', presence)
 
     function close() {
       if (closed) return
@@ -31,9 +33,9 @@ export function createProjectEvents(eventName: 'canvas' | 'document') {
           return
         }
         if (closed) return
-        const message = changed ? `event: ${eventName}\ndata: {}\n\n` : ': heartbeat\n\n'
-        changed = false
-        if (!response.write(message)) close()
+        const message = Array.from(pending, ([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`).join('')
+        pending.clear()
+        if (!response.write(message || ': heartbeat\n\n')) close()
       } catch {
         close()
       } finally {
@@ -41,8 +43,8 @@ export function createProjectEvents(eventName: 'canvas' | 'document') {
       }
     }
 
-    function invalidate() {
-      changed = true
+    function invalidate(event: Event, data: unknown) {
+      pending.set(event, data)
       void flush()
     }
 
@@ -50,13 +52,13 @@ export function createProjectEvents(eventName: 'canvas' | 'document') {
     listeners.add(invalidate)
     streams.add(close)
     response.once('close', close)
-    invalidate()
+    void flush()
   }
 
   return {
     subscribe,
-    publish(projectId: string) {
-      for (const listener of projects.get(projectId.toLowerCase()) ?? []) listener()
+    publish(projectId: string, event: Event = eventName, data: unknown = {}) {
+      for (const listener of projects.get(projectId.toLowerCase()) ?? []) listener(event, data)
     },
     close() {
       for (const close of streams) close()

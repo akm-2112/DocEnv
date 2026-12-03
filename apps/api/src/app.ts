@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
 import { syncDocument } from './document-collaboration.js'
 import { serializeDocumentContent } from './document-content.js'
+import { createDocumentPresence, presenceBody, presenceClientId } from './document-presence.js'
 import { registerProjectInvites } from './project-invites.js'
 import { createProjectEvents } from './project-events.js'
 import { redeemInvite } from './redeem-invite.js'
@@ -37,6 +38,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   const database = new Pool({ connectionString: databaseUrl })
   const canvasEvents = createProjectEvents('canvas')
   const documentEvents = createProjectEvents('document')
+  const presence = createDocumentPresence((id, participants) => documentEvents.publish(id, 'presence', participants))
 
   database.on('error', (error) => {
     app.log.error(error, 'Idle database connection failed')
@@ -45,6 +47,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   app.addHook('preClose', async () => {
     canvasEvents.close()
     documentEvents.close()
+    presence.close()
   })
   app.addHook('onClose', async () => {
     await database.end()
@@ -400,6 +403,15 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     },
   })
 
+  async function readDocumentRole(userId: string, projectId: string, documentId: string) {
+    const result = await database.query<{ role: 'view' | 'edit' }>(
+      `SELECT COALESCE(g.role, 'view') AS role ${projectAccess} AND p.id = $2
+       AND EXISTS (SELECT 1 FROM documents WHERE project_id = p.id AND id = $3)`,
+      [userId, projectId, documentId],
+    )
+    return result.rows[0]?.role
+  }
+
   app.get<{ Params: DocumentParams }>('/projects/:projectId/documents/:documentId/collaboration/events', async (request, reply) => {
     try {
       if (request.headers.origin && request.headers.origin !== authConfig.origin) {
@@ -408,15 +420,8 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       const session = await requireSession(request, reply)
       if (!session) return reply
       const { projectId, documentId } = request.params
-      async function canRead(userId: string) {
-        const result = await database.query(
-          `SELECT 1 FROM documents WHERE project_id = $2 AND id = $3
-           AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2)`,
-          [userId, projectId, documentId],
-        )
-        return !!result.rowCount
-      }
-      if (![projectId, documentId].every((id) => projectIdSchema.safeParse(id).success) || !await canRead(session.user.id)) {
+      if (![projectId, documentId].every((id) => projectIdSchema.safeParse(id).success) ||
+          !await readDocumentRole(session.user.id, projectId, documentId)) {
         return reply.code(404).send({ message: 'Project or document not found' })
       }
       if (reply.raw.destroyed) return reply
@@ -430,13 +435,52 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       reply.raw.flushHeaders()
       documentEvents.subscribe(documentId, reply.raw, async () => {
         const current = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) })
-        return !!current && await canRead(current.user.id)
-      })
+        return !!current && !!await readDocumentRole(current.user.id, projectId, documentId)
+      }, presence.list(documentId.toLowerCase()))
     } catch (error) {
       request.log.error(error, 'Could not open document update stream')
       if (reply.sent) return reply.raw.end()
       return reply.code(500).send({ message: 'Could not open document update stream' })
     }
+  })
+
+  app.route<{ Params: DocumentParams & { clientId: string } }>({
+    method: ['PUT', 'DELETE'],
+    url: '/projects/:projectId/documents/:documentId/collaboration/presence/:clientId',
+    bodyLimit: 2_048,
+    async handler(request, reply) {
+      try {
+        if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+          return reply.code(403).send({ message: 'Origin is not allowed' })
+        }
+        const session = await requireSession(request, reply)
+        if (!session) return reply
+        const { projectId, documentId } = request.params
+        const clientId = presenceClientId.safeParse(request.params.clientId)
+        if (!clientId.success) return reply.code(400).send({ message: 'Invalid presence client' })
+        if (![projectId, documentId].every((id) => projectIdSchema.safeParse(id).success)) {
+          return reply.code(404).send({ message: 'Project or document not found' })
+        }
+        const role = await readDocumentRole(session.user.id, projectId, documentId)
+        if (!role) return reply.code(404).send({ message: 'Project or document not found' })
+
+        const key = documentId.toLowerCase()
+        if (request.method === 'DELETE') {
+          presence.leave(key, clientId.data, session.session.id)
+        } else {
+          const body = presenceBody.safeParse(request.body)
+          if (!body.success) return reply.code(400).send({ message: 'Invalid presence state' })
+          const cursor = role === 'edit' ? body.data.cursor : null
+          if (!presence.update(key, clientId.data, session.session.id, session.user.name, cursor)) {
+            return reply.code(409).send({ message: 'Presence client is already in use' })
+          }
+        }
+        return reply.code(204).send()
+      } catch (error) {
+        request.log.error(error, 'Could not update document presence')
+        return reply.code(500).send({ message: 'Could not update document presence' })
+      }
+    },
   })
 
   app.post<{ Body: { name?: unknown } | null }>('/projects', async (request, reply) => {
