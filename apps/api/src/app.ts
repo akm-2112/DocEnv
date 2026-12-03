@@ -4,9 +4,10 @@ import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
-import { createCanvasEvents } from './canvas-events.js'
+import { syncDocument } from './document-collaboration.js'
 import { serializeDocumentContent } from './document-content.js'
 import { registerProjectInvites } from './project-invites.js'
+import { createProjectEvents } from './project-events.js'
 import { redeemInvite } from './redeem-invite.js'
 import { registerSetup } from './setup.js'
 
@@ -14,6 +15,7 @@ const inviteTokenSchema = z.string().regex(/^[a-zA-Z0-9_-]{43}$/)
 const projectIdSchema = z.uuid()
 const documentTitleSchema = z.string().trim().min(1).max(120).regex(/^[^\u0000]+$/)
 const contentVersionSchema = z.number().int().min(0).max(2_147_483_647)
+const documentUpdateSchema = z.base64().min(4)
 type DocumentCard = { id: string; title: string }
 type DocumentParams = { projectId: string; documentId: string }
 type CanvasConnection = { firstId: string; secondId: string }
@@ -33,13 +35,17 @@ const inviteRegistrationSchema = z.object({
 export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   const app = Fastify({ logger: true })
   const database = new Pool({ connectionString: databaseUrl })
-  const canvasEvents = createCanvasEvents()
+  const canvasEvents = createProjectEvents('canvas')
+  const documentEvents = createProjectEvents('document')
 
   database.on('error', (error) => {
     app.log.error(error, 'Idle database connection failed')
   })
 
-  app.addHook('preClose', async () => canvasEvents.close())
+  app.addHook('preClose', async () => {
+    canvasEvents.close()
+    documentEvents.close()
+  })
   app.addHook('onClose', async () => {
     await database.end()
   })
@@ -336,7 +342,8 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         const result = await database.query<{ version: number }>(
           `UPDATE documents SET content = $4::jsonb,
              content_version = CASE WHEN content = $4::jsonb THEN content_version ELSE content_version + 1 END
-           WHERE project_id = $2 AND id = $3 AND (content_version = $5 OR content = $4::jsonb)
+           WHERE project_id = $2 AND id = $3
+           AND ((collaboration_state IS NULL AND content_version = $5) OR content = $4::jsonb)
            AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')
            RETURNING content_version AS version`,
           [session.user.id, projectId, documentId, content, version.data],
@@ -356,6 +363,81 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       }
     },
   )
+
+  app.route<{ Params: DocumentParams; Body: { update?: unknown } | null }>({
+    method: ['GET', 'POST'],
+    url: '/projects/:projectId/documents/:documentId/collaboration',
+    async handler(request, reply) {
+      try {
+        if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+          return reply.code(403).send({ message: 'Origin is not allowed' })
+        }
+        const session = await requireSession(request, reply)
+        if (!session) return reply
+        const { projectId, documentId } = request.params
+        if (![projectId, documentId].every((id) => projectIdSchema.safeParse(id).success)) {
+          return reply.code(404).send({ message: 'Project or document not found' })
+        }
+
+        let update: Buffer | undefined
+        if (request.method === 'POST') {
+          const parsed = documentUpdateSchema.safeParse(request.body?.update)
+          if (!parsed.success) return reply.code(400).send({ message: 'Invalid document update' })
+          update = Buffer.from(parsed.data, 'base64')
+        }
+        const result = await syncDocument(database, projectAccess, session.user.id, projectId, documentId, update)
+        if (result.status === 'unavailable') return reply.code(404).send({ message: 'Project or document not found' })
+        if (result.status === 'forbidden') return reply.code(403).send({ message: 'Edit access is required' })
+        if (result.status === 'invalid') return reply.code(400).send({ message: 'Invalid document update' })
+        if (result.status !== 'ready') return reply.code(500).send({ message: 'Could not sync document' })
+        if (!update) return { state: result.state.toString('base64') }
+        documentEvents.publish(documentId)
+        return reply.code(204).send()
+      } catch (error) {
+        request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not sync document')
+        return reply.code(500).send({ message: 'Could not sync document' })
+      }
+    },
+  })
+
+  app.get<{ Params: DocumentParams }>('/projects/:projectId/documents/:documentId/collaboration/events', async (request, reply) => {
+    try {
+      if (request.headers.origin && request.headers.origin !== authConfig.origin) {
+        return reply.code(403).send({ message: 'Origin is not allowed' })
+      }
+      const session = await requireSession(request, reply)
+      if (!session) return reply
+      const { projectId, documentId } = request.params
+      async function canRead(userId: string) {
+        const result = await database.query(
+          `SELECT 1 FROM documents WHERE project_id = $2 AND id = $3
+           AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2)`,
+          [userId, projectId, documentId],
+        )
+        return !!result.rowCount
+      }
+      if (![projectId, documentId].every((id) => projectIdSchema.safeParse(id).success) || !await canRead(session.user.id)) {
+        return reply.code(404).send({ message: 'Project or document not found' })
+      }
+      if (reply.raw.destroyed) return reply
+
+      reply.hijack()
+      reply.raw.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-store, no-transform',
+        'X-Accel-Buffering': 'no',
+      })
+      reply.raw.flushHeaders()
+      documentEvents.subscribe(documentId, reply.raw, async () => {
+        const current = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) })
+        return !!current && await canRead(current.user.id)
+      })
+    } catch (error) {
+      request.log.error(error, 'Could not open document update stream')
+      if (reply.sent) return reply.raw.end()
+      return reply.code(500).send({ message: 'Could not open document update stream' })
+    }
+  })
 
   app.post<{ Body: { name?: unknown } | null }>('/projects', async (request, reply) => {
     try {

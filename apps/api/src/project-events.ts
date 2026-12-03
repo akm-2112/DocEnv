@@ -1,6 +1,6 @@
 import type { ServerResponse } from 'node:http'
 
-export function createCanvasEvents() {
+export function createProjectEvents(eventName: 'canvas' | 'document') {
   const projects = new Map<string, Set<() => void>>()
   const streams = new Set<() => void>()
 
@@ -31,7 +31,7 @@ export function createCanvasEvents() {
           return
         }
         if (closed) return
-        const message = changed ? 'event: canvas\ndata: {}\n\n' : ': heartbeat\n\n'
+        const message = changed ? `event: ${eventName}\ndata: {}\n\n` : ': heartbeat\n\n'
         changed = false
         if (!response.write(message)) close()
       } catch {

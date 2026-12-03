@@ -1,0 +1,82 @@
+import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from '@tiptap/y-tiptap'
+import type { Pool } from 'pg'
+import * as Y from 'yjs'
+import { documentSchema, serializeDocumentContent } from './document-content.js'
+
+const field = 'body'
+const maxStateBytes = 2 * 1024 * 1024
+
+function mergeUpdate(state: Buffer, update: Buffer) {
+  const document = new Y.Doc()
+  try {
+    document.getXmlFragment(field)
+    Y.applyUpdate(document, state)
+    Y.applyUpdate(document, update)
+    if (document.share.size !== 1 || document.store.pendingStructs || document.store.pendingDs) return null
+
+    const snapshot = yDocToProsemirrorJSON(document, field)
+    const content = serializeDocumentContent(snapshot.content.length ? snapshot : {
+      type: 'doc', content: [{ type: 'paragraph' }],
+    })
+    const merged = Buffer.from(Y.encodeStateAsUpdate(document))
+    if (!content || merged.length > maxStateBytes) return null
+    return { state: merged, content }
+  } catch {
+    return null
+  } finally {
+    document.destroy()
+  }
+}
+
+export async function syncDocument(database: Pool, accessSql: string, userId: string, projectId: string, documentId: string, update?: Buffer) {
+  const client = await database.connect()
+  try {
+    await client.query('BEGIN')
+    const { rows: [record] } = await client.query<{ content: unknown; collaboration_state: Buffer | null; role: 'view' | 'edit' }>(
+      `SELECT d.content, d.collaboration_state, access.role FROM documents d
+       JOIN LATERAL (SELECT COALESCE(g.role, 'view') AS role ${accessSql} AND p.id = $2) access ON true
+       WHERE d.project_id = $2 AND d.id = $3 FOR UPDATE OF d`,
+      [userId, projectId, documentId],
+    )
+    if (!record || (update && record.role !== 'edit')) {
+      await client.query('ROLLBACK')
+      return { status: record ? 'forbidden' : 'unavailable' } as const
+    }
+
+    let state = record.collaboration_state
+    if (!state) {
+      // Assign the original content one durable Yjs identity before clients edit it.
+      const seeded = prosemirrorJSONToYDoc(documentSchema, record.content, field)
+      try {
+        state = Buffer.from(Y.encodeStateAsUpdate(seeded))
+      } finally {
+        seeded.destroy()
+      }
+    }
+
+    if (update) {
+      const merged = mergeUpdate(state, update)
+      if (!merged) {
+        await client.query('ROLLBACK')
+        return { status: 'invalid' } as const
+      }
+      state = merged.state
+      await client.query(
+        `UPDATE documents SET collaboration_state = $2, content = $3::jsonb,
+         content_version = CASE WHEN content = $3::jsonb THEN content_version ELSE content_version + 1 END
+         WHERE id = $1`,
+        [documentId, state, merged.content],
+      )
+    } else if (!record.collaboration_state) {
+      await client.query('UPDATE documents SET collaboration_state = $2 WHERE id = $1', [documentId, state])
+    }
+
+    await client.query('COMMIT')
+    return { status: 'ready', state } as const
+  } catch (error) {
+    await client.query('ROLLBACK')
+    throw error
+  } finally {
+    client.release()
+  }
+}
