@@ -1,9 +1,19 @@
 import { getSchema } from '@tiptap/core'
+import Image from '@tiptap/extension-image'
 import StarterKit from '@tiptap/starter-kit'
 
 // Keep these extensions aligned with the web editor.
-export const documentSchema = getSchema([StarterKit.configure({ link: false })])
+export const documentSchema = getSchema([StarterKit, Image])
 const unsupportedCharacters = /[\u0000\uD800-\uDFFF]/u
+
+function isWebUrl(value: unknown, base?: string) {
+  if (typeof value !== 'string' || !value.trim()) return false
+  try {
+    return ['http:', 'https:'].includes(new URL(value, base).protocol)
+  } catch {
+    return false
+  }
+}
 
 export function serializeDocumentContent(input: unknown): string | null {
   try {
@@ -12,7 +22,14 @@ export function serializeDocumentContent(input: unknown): string | null {
     document.check()
     document.descendants((node) => {
       if (node.text && unsupportedCharacters.test(node.text)) throw new Error('Invalid document text')
-      for (const value of Object.values(node.attrs)) {
+      if (node.type.name === 'image' && !isWebUrl(node.attrs.src)) throw new Error('Invalid image URL')
+      for (const mark of node.marks) {
+        if (mark.type.name === 'link' && !isWebUrl(mark.attrs.href, 'https://docenv.invalid')) {
+          throw new Error('Invalid link URL')
+        }
+      }
+      const attributes = [node.attrs, ...node.marks.map((mark) => mark.attrs)]
+      for (const value of attributes.flatMap((attrs) => Object.values(attrs))) {
         if (value === null || Number.isFinite(value)) continue
         if (typeof value !== 'string' || unsupportedCharacters.test(value)) {
           throw new Error('Invalid document attribute')
