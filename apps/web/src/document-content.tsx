@@ -1,15 +1,25 @@
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCaret from '@tiptap/extension-collaboration-caret'
+import Image from '@tiptap/extension-image'
+import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useRef, useState } from 'react'
 import type { Doc } from 'yjs'
 import type { Awareness } from 'y-protocols/awareness'
 import type { Participant } from './document-presence'
+import { DocumentMarkdown, isDocumentLink, isWebUrl } from './document-markdown'
 import { connectDocument, type SaveStatus } from './document-sync'
 
 type State = { status: 'loading' | 'unavailable' | 'error' } | { status: 'ready'; document: Doc; awareness: Awareness }
-type Props = { url: string; canEdit: boolean; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
+type Props = { url: string; title: string; canEdit: boolean; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
+
+const WebImage = Image.extend({
+  parseHTML() {
+    return [{ tag: 'img[src]', getAttrs: (element) => isWebUrl(element.getAttribute('src')) ? null : false }]
+  },
+  addInputRules() { return [] },
+}).configure({ HTMLAttributes: { loading: 'lazy', referrerpolicy: 'no-referrer' } })
 
 function renderCaret(user: Record<string, unknown>) {
   const caret = document.createElement('span')
@@ -26,7 +36,7 @@ function renderCaret(user: Record<string, unknown>) {
   return caret
 }
 
-export default function DocumentContent({ url, canEdit, onSessionExpired, onUnsavedChange }: Props) {
+export default function DocumentContent({ url, title, canEdit, onSessionExpired, onUnsavedChange }: Props) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [attempt, setAttempt] = useState(0)
@@ -54,7 +64,7 @@ export default function DocumentContent({ url, canEdit, onSessionExpired, onUnsa
   }, [url, attempt, onSessionExpired, onUnsavedChange])
 
   if (state.status === 'ready') return <ContentEditor document={state.document} awareness={state.awareness}
-    participants={participants} canEdit={canEdit} status={status} />
+    participants={participants} title={title} canEdit={canEdit} status={status} />
   if (state.status === 'error') {
     return (
       <div>
@@ -70,13 +80,18 @@ export default function DocumentContent({ url, canEdit, onSessionExpired, onUnsa
   return <p role="status">Loading document…</p>
 }
 
-function ContentEditor({ document, awareness, participants, canEdit, status }: {
-  document: Doc; awareness: Awareness; participants: Participant[]; canEdit: boolean; status: SaveStatus
+function ContentEditor({ document, awareness, participants, title, canEdit, status }: {
+  document: Doc; awareness: Awareness; participants: Participant[]; title: string; canEdit: boolean; status: SaveStatus
 }) {
   const editable = canEdit && status !== 'blocked'
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ link: false, undoRedo: false }),
+      StarterKit.configure({
+        undoRedo: false,
+        link: { openOnClick: 'whenNotEditable', isAllowedUri: (url, context) => context.defaultValidate(url) && isDocumentLink(url) },
+      }),
+      WebImage,
+      Markdown.configure({ markedOptions: { gfm: true } }),
       Collaboration.configure({ document, field: 'body' }),
       CollaborationCaret.configure({ provider: { awareness }, render: renderCaret }),
     ],
@@ -123,6 +138,7 @@ function ContentEditor({ document, awareness, participants, canEdit, status }: {
           ))}
         </div>
       )}
+      {editor && <DocumentMarkdown editor={editor} title={title} canImport={editable} />}
       <EditorContent editor={editor} />
       {canEdit && (
         <p className="content-save" role={status === 'blocked' ? 'alert' : 'status'}>

@@ -25,4 +25,6 @@ Open the same card in two Edit sessions and type in both. Body changes merge liv
 
 The participant list shows who has the document open. Click or type in an editable document to share your cursor and selection. Viewers appear in the list and can see editor cursors. Closing the document removes you from the list.
 
+**Import Markdown** appends a UTF-8 `.md` or `.markdown` file up to 256 KiB to the shared document body. **Export Markdown** downloads the visible body as a `.md` file named after the card. Both View and Edit sessions can export. The import supports headings, text formatting, nested lists, quotes, code, web and relative links, and images with absolute HTTP or HTTPS URLs. Images stay as URL references. Tables, task lists, and embedded HTML other than simple underline tags are rejected before import.
+
 Run `npm run build --prefix apps/web` to check TypeScript and build the browser app.

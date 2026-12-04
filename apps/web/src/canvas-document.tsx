@@ -79,7 +79,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         ) : <h2>{card.title}</h2>}
         {message && <p role="alert">{message}</p>}
         <Suspense fallback={<p role="status">Loading editor…</p>}>
-          <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} canEdit={canEdit}
+          <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit}
             onSessionExpired={onSessionExpired} onUnsavedChange={onUnsavedChange} />
         </Suspense>
       </div>
