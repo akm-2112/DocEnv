@@ -273,7 +273,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     }
   })
 
-  app.patch<{ Params: DocumentParams; Body: { title?: unknown } | null }>(
+  app.patch<{ Params: DocumentParams; Body: { title?: unknown; previousTitle?: unknown } | null }>(
     '/projects/:projectId/documents/:documentId', async (request, reply) => {
       try {
         if (request.headers.origin && request.headers.origin !== authConfig.origin) {
@@ -287,14 +287,27 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         }
         const title = documentTitleSchema.safeParse(request.body?.title)
         if (!title.success) return reply.code(400).send({ message: 'Enter a title of 1–120 characters' })
+        const previousTitle = documentTitleSchema.optional().safeParse(request.body?.previousTitle)
+        if (!previousTitle.success) return reply.code(400).send({ message: 'Invalid previous title' })
 
         const result = await database.query<DocumentCard>(
           `UPDATE documents SET title = $4 WHERE id = $3 AND project_id = $2
+           AND ($5::text IS NULL OR title = $5 OR title = $4)
            AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')
            RETURNING id, title`,
-          [session.user.id, projectId, documentId, title.data],
+          [session.user.id, projectId, documentId, title.data, previousTitle.data ?? null],
         )
-        if (!result.rows[0]) return await documentWriteUnavailable(session.user.id, projectId, reply)
+        if (!result.rows[0]) {
+          if (previousTitle.data !== undefined) {
+            const { rows: [current] } = await database.query<{ title: string }>(
+              `SELECT title FROM documents WHERE project_id = $2 AND id = $3
+               AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')`,
+              [session.user.id, projectId, documentId],
+            )
+            if (current) return reply.code(409).send({ message: 'The title changed while you were editing', title: current.title })
+          }
+          return await documentWriteUnavailable(session.user.id, projectId, reply)
+        }
         canvasEvents.publish(projectId)
         return result.rows[0]
       } catch (error) {
