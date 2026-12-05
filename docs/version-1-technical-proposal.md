@@ -63,7 +63,6 @@ Run three focused checks to validate the proposed integrations:
 
 ## Remaining Version 1 work
 
-1. **Finish the editor workflow.** Add link and image insertion controls to the visual editor and autosave document titles. Check that content created with those controls survives Markdown export and reimport.
-2. **Run the full two-person acceptance trial.** Start from a fresh workspace and exercise invitations, View and Edit access, live canvas and document changes, cursors, reconnecting, and persistence across a restart.
-3. **Polish UI, UX, and animation.** Review the workspace, canvas, and editor together. Refine document zoom-in and zoom-out, full-screen transitions, keyboard focus, reduced-motion behavior, and layouts on smaller screens.
-4. **Prepare the first self-hosted release.** Package the app, document installation and upgrades, and verify a fresh setup and restart using the release artifacts.
+1. **Run the full two-person acceptance trial.** Start from a fresh workspace and exercise invitations, View and Edit access, live canvas and document changes, cursors, reconnecting, and persistence across a restart.
+2. **Polish UI, UX, and animation.** Review the workspace, canvas, and editor together. Refine document zoom-in and zoom-out, full-screen transitions, keyboard focus, reduced-motion behavior, and layouts on smaller screens.
+3. **Prepare the first self-hosted release.** Package the app, document installation and upgrades, and verify a fresh setup and restart using the release artifacts.

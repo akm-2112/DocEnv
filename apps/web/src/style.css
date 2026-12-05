@@ -283,6 +283,9 @@ main.project-main { padding: 0; }
 .canvas-document-page > * { max-width: 720px; margin-inline: auto; }
 .canvas-document-page h2 { margin-block: 0; }
 .document-title-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.document-title-status { color: #4b5c76; font-size: 0.82rem; }
+.document-title-feedback { flex-basis: 100%; }
+.document-title-feedback button + button { margin-left: 0.5rem; }
 .document-title-form input {
   flex: 1 1 13rem;
   min-width: 0;
@@ -315,6 +318,11 @@ main.project-main { padding: 0; }
 }
 .format-controls, .content-save { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
 .format-controls button[aria-pressed="true"] { background: #e2ebfc; border-color: #214eaa; }
+.document-insert { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.document-insert-form { display: flex; flex-wrap: wrap; flex-basis: 100%; align-items: end; gap: 0.5rem; }
+.document-insert-form label { display: grid; flex: 1 1 10rem; gap: 0.25rem; min-width: 0; }
+.document-insert-form input { min-width: 0; padding: 0.45rem; border: 1px solid #aab9cf; border-radius: 0.5rem; font: inherit; }
+.document-insert-form p { flex-basis: 100%; margin: 0; }
 .rich-document {
   min-height: 14rem;
   margin-block: 0.75rem;

@@ -16,7 +16,9 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
   const [canvas, setCanvas] = useState<CanvasState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null)
-  const [unsaved, setUnsaved] = useState(false)
+  const [unsavedBody, setUnsavedBody] = useState(false)
+  const [unsavedTitle, setUnsavedTitle] = useState(false)
+  const unsaved = unsavedBody || unsavedTitle
   const closeDocument = useCallback(() => {
     if (unsaved && !window.confirm('Leave this document with unsaved changes?')) return
     setOpenDocumentId(null)
@@ -129,12 +131,12 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
     }
   }
 
-  function updateCard(updated: DocumentCard) {
+  const updateCard = useCallback((updated: DocumentCard) => {
     refreshCanvas.current()
     setCanvas((current) => current.status === 'ready'
       ? { ...current, documents: current.documents.map((card) => card.id === updated.id ? { ...card, ...updated } : card) }
       : current)
-  }
+  }, [])
 
   async function saveLayout(url: string, options: RequestInit, update: (project: Project) => Project) {
     setLayoutBusy(true)
@@ -213,7 +215,7 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
             {openDocument && (
               <CanvasDocument key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
                 canEdit={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}
-                onSessionExpired={onSessionExpired} onUnsavedChange={setUnsaved} />
+                onSessionExpired={onSessionExpired} onUnsavedChange={setUnsavedBody} onTitleUnsavedChange={setUnsavedTitle} />
             )}
           </CanvasViewport>
         </>

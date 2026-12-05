@@ -7,6 +7,7 @@ import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useRef, useState } from 'react'
 import type { Doc } from 'yjs'
 import type { Awareness } from 'y-protocols/awareness'
+import { DocumentInsert } from './document-insert'
 import type { Participant } from './document-presence'
 import { DocumentMarkdown, isDocumentLink, isWebUrl } from './document-markdown'
 import { connectDocument, type SaveStatus } from './document-sync'
@@ -138,6 +139,7 @@ function ContentEditor({ document, awareness, participants, title, canEdit, stat
           ))}
         </div>
       )}
+      {editor && editable && <DocumentInsert editor={editor} />}
       {editor && <DocumentMarkdown editor={editor} title={title} canImport={editable} />}
       <EditorContent editor={editor} />
       {canEdit && (

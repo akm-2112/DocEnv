@@ -21,9 +21,11 @@ Editors can drag cards to place them. Select a card and drag its connection hand
 
 Cards show a short plain-text excerpt from the document body. The excerpt updates automatically after the body saves.
 
-On the canvas, choose **Create document** to add and open an Untitled card. Enter a title and choose **Save title**. Viewers can open cards. Creating and renaming documents requires Edit access. New project creators receive Edit access.
+On the canvas, choose **Create document** to add and open an Untitled card. Titles save automatically after a short pause. If another editor saves a different title first, you can keep the saved title or apply yours. Viewers can open cards. Creating and renaming documents requires Edit access. New project creators receive Edit access.
 
-Open the same card in two Edit sessions and type in both. Body changes merge live and save automatically. Wait for **Saved**, then refresh and reopen the card to check persistence. A teammate using a View invite can follow the edits in read-only mode. Document titles still use **Save title**. Apply migration `009` to an existing local database before testing live editing.
+Open the same card in two Edit sessions and type in both. Body changes merge live and save automatically. Wait for **Saved**, then refresh and reopen the card to check persistence. A teammate using a View invite can follow the edits in read-only mode. Apply migration `009` to an existing local database before testing live editing.
+
+Choose **Link** to link selected text or insert a link with a label. You can also update or remove an existing link. Choose **Image** to insert an image after the current block by its absolute HTTP or HTTPS URL and supply alternative text.
 
 The participant list shows who has the document open. Click or type in an editable document to share your cursor and selection. Viewers appear in the list and can see editor cursors. Closing the document removes you from the list.
 
