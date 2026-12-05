@@ -61,4 +61,9 @@ Run three focused checks to validate the proposed integrations:
 2. Redeem a single-use Edit or View invite. Verify that an Editor can co-edit, a Viewer can read, and the server blocks write attempts from a Viewer and connections from an uninvited account. Restart and verify persistent edits and canvas layout.
 3. Import representative Markdown with headings, nested lists, links, images, and code blocks, edit it visually, and export it. Compare content and formatting to define which features Version 1 preserves.
 
-The current two-session prototype proves live collaboration, cursor presence, and persistence in its own stack. These checks are for the proposed production wiring and have yet to run.
+## Remaining Version 1 work
+
+1. **Finish the editor workflow.** Add link and image insertion controls to the visual editor and autosave document titles. Check that content created with those controls survives Markdown export and reimport.
+2. **Run the full two-person acceptance trial.** Start from a fresh workspace and exercise invitations, View and Edit access, live canvas and document changes, cursors, reconnecting, and persistence across a restart.
+3. **Polish UI, UX, and animation.** Review the workspace, canvas, and editor together. Refine document zoom-in and zoom-out, full-screen transitions, keyboard focus, reduced-motion behavior, and layouts on smaller screens.
+4. **Prepare the first self-hosted release.** Package the app, document installation and upgrades, and verify a fresh setup and restart using the release artifacts.

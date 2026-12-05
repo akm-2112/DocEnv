@@ -200,7 +200,9 @@ main.project-main { padding: 0; }
 .canvas-card[data-movable="true"] { cursor: grab; }
 .canvas-card:hover { border-color: #8199c8; background: #f8fbff; }
 .canvas-card[data-selected="true"] { border-color: #325bb0; box-shadow: 0 0 0 2px #325bb030; }
-.canvas-card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.canvas-card-text { display: grid; gap: 0.2rem; min-width: 0; }
+.canvas-card-title, .canvas-card-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.canvas-card-preview { color: #4b5c76; font-size: 0.82rem; line-height: 1.35; font-weight: 400; }
 .canvas-card-icon {
   position: relative;
   flex: 0 0 15px;

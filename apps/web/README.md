@@ -19,6 +19,8 @@ Drag the canvas background to pan. Scroll, pinch on a trackpad, or use the zoom 
 
 Editors can drag cards to place them. Select a card and drag its connection handle onto another card to link them. Select a line and choose **Remove connection** to unlink the cards. Teammates viewing the project see saved document cards, titles, positions, and connections update automatically. Card positions sync when you drop them. Pan and zoom control only your own view.
 
+Cards show a short plain-text excerpt from the document body. The excerpt updates automatically after the body saves.
+
 On the canvas, choose **Create document** to add and open an Untitled card. Enter a title and choose **Save title**. Viewers can open cards. Creating and renaming documents requires Edit access. New project creators receive Edit access.
 
 Open the same card in two Edit sessions and type in both. Body changes merge live and save automatically. Wait for **Saved**, then refresh and reopen the card to check persistence. A teammate using a View invite can follow the edits in read-only mode. Document titles still use **Save title**. Apply migration `009` to an existing local database before testing live editing.

@@ -1,7 +1,7 @@
 import type { DocumentCard } from './canvas-document'
 
 export type Point = { x: number; y: number }
-export type CanvasCard = DocumentCard & { x?: number | null; y?: number | null }
+export type CanvasCard = DocumentCard & { x?: number | null; y?: number | null; preview?: string | null }
 export type Connection = { firstId: string; secondId: string }
 
 export function connectionBetween(from: string, to: string): Connection {

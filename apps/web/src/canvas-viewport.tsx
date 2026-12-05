@@ -259,7 +259,8 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
                   if (element) cards.current.set(card.id, element)
                   else cards.current.delete(card.id)
                 }} className="canvas-card" data-selected={selected === card.id || openId === card.id}
-                  data-document-id={card.id} data-movable={canEdit} aria-expanded={openId === card.id} title="Double-click to open"
+                  data-document-id={card.id} data-movable={canEdit} aria-expanded={openId === card.id}
+                  aria-label={card.title} aria-description={card.preview || undefined} title="Double-click to open"
                   onKeyDown={(event) => {
                     if (!canEdit || event.key !== ' ' || connectFrom) return
                     event.preventDefault()
@@ -282,7 +283,10 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
                   }}
                   onDoubleClick={() => onOpen(card.id)}>
                   <span className="canvas-card-icon" aria-hidden="true" />
-                  <span className="canvas-card-title">{card.title}</span>
+                  <span className="canvas-card-text">
+                    <span className="canvas-card-title">{card.title}</span>
+                    {card.preview && <span className="canvas-card-preview">{card.preview}</span>}
+                  </span>
                 </button>
                 {canEdit && selected === card.id && !openId && (
                   <button className="canvas-handle" type="button" data-connect-id={card.id} disabled={busy}
