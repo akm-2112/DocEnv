@@ -32,8 +32,8 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
   const client = await database.connect()
   try {
     await client.query('BEGIN')
-    const { rows: [record] } = await client.query<{ content: unknown; collaboration_state: Buffer | null; role: 'view' | 'edit' }>(
-      `SELECT d.content, d.collaboration_state, access.role FROM documents d
+    const { rows: [record] } = await client.query<{ content: unknown; collaboration_state: Buffer | null; content_preview: string | null; role: 'view' | 'edit' }>(
+      `SELECT d.content, d.collaboration_state, d.content_preview, access.role FROM documents d
        JOIN LATERAL (SELECT COALESCE(g.role, 'view') AS role ${accessSql} AND p.id = $2) access ON true
        WHERE d.project_id = $2 AND d.id = $3 FOR UPDATE OF d`,
       [userId, projectId, documentId],
@@ -54,6 +54,7 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
       }
     }
 
+    let previewChanged = false
     if (update) {
       const merged = mergeUpdate(state, update)
       if (!merged) {
@@ -61,18 +62,19 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
         return { status: 'invalid' } as const
       }
       state = merged.state
-      await client.query(
+      const { rows: [saved] } = await client.query<{ content_preview: string | null }>(
         `UPDATE documents SET collaboration_state = $2, content = $3::jsonb,
          content_version = CASE WHEN content = $3::jsonb THEN content_version ELSE content_version + 1 END
-         WHERE id = $1`,
+         WHERE id = $1 RETURNING content_preview`,
         [documentId, state, merged.content],
       )
+      previewChanged = saved.content_preview !== record.content_preview
     } else if (!record.collaboration_state) {
       await client.query('UPDATE documents SET collaboration_state = $2 WHERE id = $1', [documentId, state])
     }
 
     await client.query('COMMIT')
-    return { status: 'ready', state } as const
+    return { status: 'ready', state, previewChanged } as const
   } catch (error) {
     await client.query('ROLLBACK')
     throw error

@@ -18,6 +18,7 @@ const documentTitleSchema = z.string().trim().min(1).max(120).regex(/^[^\u0000]+
 const contentVersionSchema = z.number().int().min(0).max(2_147_483_647)
 const documentUpdateSchema = z.base64().min(4)
 type DocumentCard = { id: string; title: string }
+type CanvasDocumentCard = DocumentCard & { x: number | null; y: number | null; preview: string | null }
 type DocumentParams = { projectId: string; documentId: string }
 type CanvasConnection = { firstId: string; secondId: string }
 const canvasCoordinate = z.number().int().min(-1_000_000).max(1_000_000)
@@ -112,9 +113,9 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       if (!projectIdSchema.safeParse(projectId).success) {
         return reply.code(404).send({ message: 'Project not found' })
       }
-      const result = await database.query<{ id: string; name: string; role: 'view' | 'edit'; documents: DocumentCard[]; connections: CanvasConnection[] }>(
+      const result = await database.query<{ id: string; name: string; role: 'view' | 'edit'; documents: CanvasDocumentCard[]; connections: CanvasConnection[] }>(
         `SELECT p.id, p.name, COALESCE(g.role, 'view') AS role,
-           COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'x', d.canvas_x, 'y', d.canvas_y)
+           COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'preview', d.content_preview, 'x', d.canvas_x, 'y', d.canvas_y)
                                     ORDER BY d.created_at, d.id)
                      FROM documents d WHERE d.project_id = p.id), '[]'::json) AS documents,
            COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id)
@@ -351,7 +352,10 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
            RETURNING content_version AS version`,
           [session.user.id, projectId, documentId, content, version.data],
         )
-        if (result.rows[0]) return result.rows[0]
+        if (result.rows[0]) {
+          canvasEvents.publish(projectId)
+          return result.rows[0]
+        }
 
         const current = await database.query(
           `SELECT 1 FROM documents d WHERE d.project_id = $2 AND d.id = $3
@@ -395,6 +399,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         if (result.status !== 'ready') return reply.code(500).send({ message: 'Could not sync document' })
         if (!update) return { state: result.state.toString('base64') }
         documentEvents.publish(documentId)
+        if (result.previewChanged) canvasEvents.publish(projectId)
         return reply.code(204).send()
       } catch (error) {
         request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not sync document')

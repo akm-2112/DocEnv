@@ -16,6 +16,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/006_create_docume
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/007_add_document_content.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/008_add_canvas_layout.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/009_add_document_collaboration.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/010_add_document_card_previews.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -35,6 +36,7 @@ Open the [web app](../web/README.md) and sign in with the admin account. Keep th
 - `POST /projects/:projectId/documents` creates an Untitled document and returns its ID and title with HTTP 201. `PATCH /projects/:projectId/documents/:documentId` accepts a `title` of 1–120 characters after trimming and returns the updated card. Both require Edit access.
 - `GET /projects/:projectId/documents/:documentId/content` returns Tiptap JSON and its saved `version` to View and Edit users. `PUT` on the same route requires Edit access and accepts `content` and the last known `version`. It returns the saved `version` or HTTP 409 if a different edit was saved first.
 - Project details include saved card coordinates and connections. Editors use `PUT /projects/:projectId/documents/:documentId/position` with integer `x` and `y` coordinates. `PUT` and `DELETE /projects/:projectId/connections/:firstId/:secondId` add and remove an undirected connection between two documents in the project.
+- Each authorized document card includes a plain-text preview of up to 140 characters from the saved body. PostgreSQL generates the preview for existing documents and keeps it current as edits are saved. Live collaboration notifies the canvas when the saved preview changes.
 - `GET /projects/:projectId/events` streams canvas change notifications to authorized View and Edit sessions. On connection or notification the browser fetches the current canvas through the project details route. Notifications are scoped to one API process. Run one API process for live canvas sync.
 - `GET /projects/:projectId/documents/:documentId/collaboration` returns a base64 Yjs snapshot to View and Edit sessions. Opening an existing document initializes its snapshot from saved content. `POST` on the same route accepts a base64 Yjs `update` from an Editor and commits the merged snapshot and readable content together. The `/collaboration/events` stream notifies viewers and editors to refresh their snapshot. The legacy content endpoint remains readable. Once collaboration initializes, full-content replacements return HTTP 409 to protect shared edits. Run one API process for live editing notifications.
 - `PUT` and `DELETE /projects/:projectId/documents/:documentId/collaboration/presence/:clientId` register and remove an open editor tab. The server uses the signed-in account name. Editors can send a Yjs-relative `cursor`. Viewers appear in the roster with no cursor. The same collaboration stream carries `presence` snapshots. Presence expires after missed heartbeats and lives only in API memory.
