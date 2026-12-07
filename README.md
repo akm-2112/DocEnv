@@ -10,6 +10,7 @@ The product name is undecided. This repository contains the planning documents a
 
 - [Product vision](docs/product-vision.md): purpose, agreed direction, and proposed experiences.
 - [Decision log](docs/decisions.md): decisions confirmed during discussion.
+- [Version 1 UI and UX decisions](docs/version-1-ui-ux.md) for the workspace, canvas, editor, and motion.
 - [Open questions](docs/open-questions.md): proposals and questions still to explore.
 - [API documentation walkthrough](docs/workflow-api-handoff.md): one complete workflow and the gaps it exposes.
 - [Collaboration prototype](prototype/README.md): how to try the canvas and editor in two browser sessions.

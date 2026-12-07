@@ -1,0 +1,49 @@
+# DocEnv UI and UX decisions
+
+Agreed design direction as of 2026-12-07. Use this as the reference for the UI polish pass. The [decision log](decisions.md) and [Version 1 plan](version-1-technical-proposal.md) cover product scope and release work.
+
+## Appearance
+
+- Offer **Light**, **Dark**, and **System**, with System as the default. Apply the preference throughout DocEnv and remember it in the browser.
+- Use pure white (`#fff`) for the Light canvas and pure black (`#000`) for the Dark canvas. Keep the dotted texture visible in both. Use white cards with fine borders in Light mode and slightly lighter surfaces in Dark mode.
+- Use one accent for interactive states such as selection, connection handles, and active lines. Pair it with outlines or other visible cues. Use familiar icons with tooltips for zoom, fit, and full screen. Keep **Create document** labeled.
+
+## Workspace home
+
+- Open **Projects** by default. Place **Global documents** alongside Projects in the workspace navigation when that feature ships. It will house shared resources such as the company handbook and guides.
+- Show projects in a grid. Each card has a miniature of its canvas with dots, document shapes, and straight lines. The project name sits below the miniature. An empty project shows only the dotted grid.
+- Clicking a project card opens its canvas. Admins manage invitations from the card’s menu and start a new project from **Create project** in the top bar.
+- **Create project** opens a small dialog with one project-name field. Creating the project takes the user directly to its blank canvas.
+
+## Project canvas
+
+- Fit the board on the first visit to an existing project. Restore the person’s own pan and zoom on return. Keep **Fit to view** available whenever they want the overview again.
+- Start a new project with one **Create document** button centered on the empty dotted board. Creating the first document puts an **Untitled** card at the center and zooms into it. The creation button then moves to the top bar.
+- Place later cards automatically in the nearest available space in the current view, then zoom into the new document. The card remains at its assigned position after closing and can be moved afterward.
+- Keep the bottom-right zoom dock visible, including while a document is open in the canvas. It includes **Zoom out**, the zoom percentage, **Zoom in**, and **Fit to view**.
+- A card shows a small document icon, title, and up to two lines of preview. A restricted card shows its title and lock icon. Single-click selects a card and reveals its connection handle for editors. Double-click or keyboard **Enter** opens it. **Escape** clears selection.
+
+### Connections
+
+- Use thin straight lines in a muted color. Drag from the selected card’s handle to see a live line following the pointer. Highlight an eligible target and attach the line to its nearest edge. Dropping on the background cancels the connection.
+- Selecting a line highlights it in the accent color. Show **Add label** or the existing label, plus **Remove connection**, beside the line near its midpoint. Removing the line keeps both document cards.
+- Labels are optional shared free text, such as “depends on” or “explains.” Editors can click a label to rename it. Clearing its text removes the label and keeps the line.
+- **Show a label only when its line or either connected card is selected.** Clearing the selection hides the label. Zoom level does not determine label visibility.
+
+## Opening and reading a document
+
+- Use a pronounced zoom from the card into the editor. On desktop, the editor spans roughly 60% of the window so the dotted board and nearby cards stay visible. **Zoom out** reverses the motion toward the card. Use a short fade when reduced motion is enabled.
+- While the editor is open, dragging the visible board pans it and clicking the background leaves the editor open. Card moves and connection edits resume after zooming out. Preserve any pan the reader made while the document was open.
+- **Full screen** expands the same editor and keeps the reading position. Exiting full screen returns to the editor with the canvas visible around it.
+- In full screen, show a sticky **On this page** outline on the right. Generate it from the current document’s headings, indent subheadings, highlight the section being read, and let people jump to a heading. On smaller screens, put it behind a **Contents** control.
+
+## Editor controls
+
+- Keep the title at the top of a continuous writing surface. The main formatting tools are visible by default and fold into a slim row on demand.
+- Keep the toolbar sticky as the document scrolls. On desktop, center a translucent glass pill at approximately three-quarters of the editor’s width, with readable contrast in both themes.
+- Keep collaborator avatars and **Saved** or **Saving…** in the editor header, including when the toolbar is collapsed. Show a collaborator’s name on avatar hover or keyboard focus. Live cursors still show names in the document.
+
+## Details to settle during design
+
+- The placement and appearance of the theme switcher, the exact toolbar overflow menu, and the final motion timing.
+- Layout on narrow screens, including how much canvas remains visible and how the toolbar and outline collapse.

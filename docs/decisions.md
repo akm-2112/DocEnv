@@ -76,6 +76,10 @@ On 2026-11-22, D038–D042 record the local-first documentation workflow, and D0
 | D068 | Use React for the frontend, Tiptap for visual document editing, and Yjs for collaborative state. | Confirmed on 2026-11-24. D069 covers the backend direction. The canvas library remains open. |
 | D069 | Use TypeScript on Node.js with Fastify for the API and Vite to build the React app. Start with one self-hosted app and a PostgreSQL database. | Hocuspocus is the leading sync server candidate, pending checks for permissions, live editing, and persistence. |
 
+## UI and UX follow-up
+
+The [Version 1 UI and UX decisions](version-1-ui-ux.md) record the later discussion on themes, workspace navigation, canvas and connection behavior, document transitions, and editor controls. They refine D027–D028 and D059–D063.
+
 ## Not yet decided
 
 Markdown dialect and supported features; the detailed structured-document/canvas relationship beyond D012–D017; study sharing/collaboration details; AI integration protocols; optional Git integration; editor and diagram libraries; authentication; technology stack; product name; implementation scope.

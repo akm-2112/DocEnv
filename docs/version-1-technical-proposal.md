@@ -64,5 +64,5 @@ Run three focused checks to validate the proposed integrations:
 ## Remaining Version 1 work
 
 1. **Run the full two-person acceptance trial.** Start from a fresh workspace and exercise invitations, View and Edit access, live canvas and document changes, cursors, reconnecting, and persistence across a restart.
-2. **Polish UI, UX, and animation.** Review the workspace, canvas, and editor together. Refine document zoom-in and zoom-out, full-screen transitions, keyboard focus, reduced-motion behavior, and layouts on smaller screens.
+2. **Polish UI, UX, and animation.** Use the [agreed UI and UX decisions](version-1-ui-ux.md) for the workspace, canvas, and editor. Verify transitions, keyboard focus, reduced motion, and layouts on smaller screens.
 3. **Prepare the first self-hosted release.** Package the app, document installation and upgrades, and verify a fresh setup and restart using the release artifacts.
