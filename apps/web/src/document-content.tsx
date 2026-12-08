@@ -2,18 +2,19 @@ import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCaret from '@tiptap/extension-collaboration-caret'
 import Image from '@tiptap/extension-image'
 import { Markdown } from '@tiptap/markdown'
-import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
+import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Doc } from 'yjs'
 import type { Awareness } from 'y-protocols/awareness'
-import { DocumentInsert } from './document-insert'
 import type { Participant } from './document-presence'
-import { DocumentMarkdown, isDocumentLink, isWebUrl } from './document-markdown'
+import { isDocumentLink, isWebUrl } from './document-markdown'
 import { connectDocument, type SaveStatus } from './document-sync'
+import { DocumentToolbar } from './document-toolbar'
 
 type State = { status: 'loading' | 'unavailable' | 'error' } | { status: 'ready'; document: Doc; awareness: Awareness }
-type Props = { url: string; title: string; canEdit: boolean; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
+type Props = { url: string; title: string; canEdit: boolean; header: HTMLDivElement | null; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
 
 const WebImage = Image.extend({
   parseHTML() {
@@ -37,7 +38,7 @@ function renderCaret(user: Record<string, unknown>) {
   return caret
 }
 
-export default function DocumentContent({ url, title, canEdit, onSessionExpired, onUnsavedChange }: Props) {
+export default function DocumentContent({ url, title, canEdit, header, onSessionExpired, onUnsavedChange }: Props) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [attempt, setAttempt] = useState(0)
@@ -65,7 +66,7 @@ export default function DocumentContent({ url, title, canEdit, onSessionExpired,
   }, [url, attempt, onSessionExpired, onUnsavedChange])
 
   if (state.status === 'ready') return <ContentEditor document={state.document} awareness={state.awareness}
-    participants={participants} title={title} canEdit={canEdit} status={status} />
+    participants={participants} header={header} title={title} canEdit={canEdit} status={status} />
   if (state.status === 'error') {
     return (
       <div>
@@ -81,8 +82,8 @@ export default function DocumentContent({ url, title, canEdit, onSessionExpired,
   return <p role="status">Loading document…</p>
 }
 
-function ContentEditor({ document, awareness, participants, title, canEdit, status }: {
-  document: Doc; awareness: Awareness; participants: Participant[]; title: string; canEdit: boolean; status: SaveStatus
+function ContentEditor({ document, awareness, participants, header, title, canEdit, status }: {
+  document: Doc; awareness: Awareness; participants: Participant[]; header: HTMLDivElement | null; title: string; canEdit: boolean; status: SaveStatus
 }) {
   const editable = canEdit && status !== 'blocked'
   const editor = useEditor({
@@ -104,52 +105,38 @@ function ContentEditor({ document, awareness, participants, title, canEdit, stat
     },
   })
   useEffect(() => { editor?.setEditable(editable, false) }, [editor, editable])
-  const formatting = useEditorState({ editor, selector: ({ editor }) => editor && ({
-    heading: editor.isActive('heading', { level: 2 }),
-    bold: editor.isActive('bold'),
-    italic: editor.isActive('italic'),
-    bullets: editor.isActive('bulletList'),
-    numbered: editor.isActive('orderedList'),
-    codeBlock: editor.isActive('codeBlock'),
-  }) })
-
-  const controls = editor && formatting ? [
-    { label: 'Heading', active: formatting.heading, run: () => editor.chain().focus().toggleHeading({ level: 2 }).run() },
-    { label: 'Bold', active: formatting.bold, run: () => editor.chain().focus().toggleBold().run() },
-    { label: 'Italic', active: formatting.italic, run: () => editor.chain().focus().toggleItalic().run() },
-    { label: 'Bulleted list', active: formatting.bullets, run: () => editor.chain().focus().toggleBulletList().run() },
-    { label: 'Numbered list', active: formatting.numbered, run: () => editor.chain().focus().toggleOrderedList().run() },
-    { label: 'Code block', active: formatting.codeBlock, run: () => editor.chain().focus().toggleCodeBlock().run() },
-  ] : []
-
   return (
-    <div className="document-content">
-      {participants.length > 0 && (
-        <ul className="document-participants" aria-label="In this document" role="list">
-          {participants.map(({ clientId, name, color }) => (
-            <li key={clientId}><span style={{ backgroundColor: color }} aria-hidden="true" />
-              {name}{clientId === awareness.clientID ? ' (you)' : ''}</li>
-          ))}
-        </ul>
+    <>
+      {header && createPortal(
+        <>
+          {participants.length > 0 && (
+            <ul className="document-participants" aria-label="In this document" role="list">
+              {participants.map(({ clientId, name, color }) => {
+                const label = name + (clientId === awareness.clientID ? ' (you)' : '')
+                const initials = name.trim().split(/\s+/u).slice(0, 2).map(word => Array.from(word)[0]).join('').toUpperCase()
+                return (
+                  <li key={clientId}>
+                    <span className="document-avatar" tabIndex={0} aria-label={label} role="img"
+                      style={{ borderColor: color }}>{initials || '?'}</span>
+                    <span className="document-tooltip" aria-hidden="true">{label}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          {canEdit && (
+            <span className="content-save" role={status === 'blocked' ? 'alert' : 'status'}>
+              {status === 'saved' && 'Saved'}
+              {status === 'saving' && 'Saving…'}
+              {status === 'retrying' && 'Connection interrupted. Retrying unsaved changes…'}
+              {status === 'blocked' && 'Changes could not be saved. Copy your changes before leaving.'}
+            </span>
+          )}
+        </>,
+        header,
       )}
-      {editable && (
-        <div className="format-controls" role="group" aria-label="Formatting">
-          {controls.map(({ label, active, run }) => (
-            <button key={label} type="button" aria-pressed={active} onClick={run}>{label}</button>
-          ))}
-        </div>
-      )}
-      {editor && editable && <DocumentInsert editor={editor} />}
-      {editor && <DocumentMarkdown editor={editor} title={title} canImport={editable} />}
-      <EditorContent editor={editor} />
-      {canEdit && (
-        <p className="content-save" role={status === 'blocked' ? 'alert' : 'status'}>
-          {status === 'saved' && 'Saved'}
-          {status === 'saving' && 'Saving…'}
-          {status === 'retrying' && 'Connection interrupted. Retrying unsaved changes…'}
-          {status === 'blocked' && 'Changes could not be saved. Copy your changes before leaving.'}
-        </p>
-      )}
-    </div>
+      {editor && <DocumentToolbar editor={editor} title={title} editable={editable} />}
+      <EditorContent editor={editor} className="document-content" />
+    </>
   )
 }

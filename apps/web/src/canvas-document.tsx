@@ -19,6 +19,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
 }) {
   const [fullScreen, setFullScreen] = useState(false)
   const [onPhone, setOnPhone] = useState(() => window.matchMedia(phoneEditorQuery).matches)
+  const [header, setHeader] = useState<HTMLDivElement | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const expanded = onPhone || fullScreen
   const dialog = useRef<HTMLElement>(null)
@@ -87,6 +88,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         {!onPhone && <button type="button" onClick={toggleFullScreen}>
           {fullScreen ? 'Exit full screen' : 'Full screen'}
         </button>}
+        <div className="canvas-document-status" ref={setHeader} />
       </header>
       <div className="canvas-document-body">
         <div ref={page} className="canvas-document-page">
@@ -95,7 +97,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
               onSessionExpired={onSessionExpired} onUnsavedChange={onTitleUnsavedChange} />
           ) : <h2>{card.title}</h2>}
           <Suspense fallback={<p role="status">Loading editor…</p>}>
-            <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit}
+            <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} header={header}
               onSessionExpired={onSessionExpired} onUnsavedChange={onUnsavedChange} />
           </Suspense>
         </div>

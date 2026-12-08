@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 
 const headingSelector = '.rich-document :is(h1, h2, h3, h4, h5, h6)'
-const readingInset = 24
+function readingInset(scroller: HTMLElement) {
+  const toolbar = scroller.querySelector<HTMLElement>('.document-toolbar')
+  return (toolbar?.offsetHeight ?? 0) + 24
+}
 export const narrowOutlineQuery = '(max-width: 900px)'
 
 type Heading = { node: HTMLElement; title: string; level: number }
@@ -53,7 +56,7 @@ export function DocumentOutline({ page, sheetOpen, onSheetClose }: {
       }
 
       const bounds = scroller.getBoundingClientRect()
-      const top = bounds.top + readingInset * editorScale(scroller) + 2
+      const top = bounds.top + readingInset(scroller) * editorScale(scroller) + 2
       const atEnd = scroller.scrollTop > 0 && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 2
       let current: HTMLElement | null = (atEnd ? headings.at(-1) : headings[0])?.node ?? null
       if (!atEnd) {
@@ -99,7 +102,7 @@ export function DocumentOutline({ page, sheetOpen, onSheetClose }: {
     const bounds = scroller.getBoundingClientRect()
     const scale = editorScale(scroller)
     scroller.scrollTo({
-      top: scroller.scrollTop + (node.getBoundingClientRect().top - bounds.top) / scale - readingInset,
+      top: scroller.scrollTop + (node.getBoundingClientRect().top - bounds.top) / scale - readingInset(scroller),
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     })
   }
