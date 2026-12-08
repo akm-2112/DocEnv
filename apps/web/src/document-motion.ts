@@ -30,5 +30,5 @@ export function animateDocument(element: Element, motion: 'open' | 'close' | 're
   return element.animate([
     { transform: transformTo(layout, cardOrPrevious), opacity: motion === 'open' ? 0.25 : 1 },
     { transform: identity, opacity: 1 },
-  ], { duration: motion === 'open' ? 450 : 250, easing })
+  ], { duration: motion === 'open' ? 800 : 250, easing })
 }

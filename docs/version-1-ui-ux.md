@@ -34,7 +34,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 ## Opening and reading a document
 
 - Use a pronounced zoom from the card into the editor. On desktop, the editor spans roughly 60% of the window so the dotted board and nearby cards stay visible. **Zoom out** reverses the motion toward the card. Use a short fade when reduced motion is enabled.
-- Start with a 450 ms opening zoom, a 350 ms closing zoom, and a 250 ms transition in either direction for full screen.
+- Use an 800 ms opening zoom, a 350 ms closing zoom, and a 250 ms transition in either direction for full screen.
 - While the editor is open, dragging the visible board pans it and clicking the background leaves the editor open. Card moves and connection edits resume after zooming out. Preserve any pan the reader made while the document was open.
 - **Full screen** expands the same editor and keeps the reading position. Exiting full screen returns to the editor with the canvas visible around it.
 - On phones, opening a document zooms from the card into a full-screen editor by default. **Zoom out** returns directly to the same canvas view. Use **Contents** to open the document outline.
