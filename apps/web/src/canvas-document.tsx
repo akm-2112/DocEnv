@@ -1,4 +1,5 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { animateDocument, phoneEditorQuery } from './document-motion'
 import { DocumentTitle } from './document-title'
 
 const DocumentContent = lazy(() => import('./document-content'))
@@ -16,22 +17,67 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
   onTitleUnsavedChange: (unsaved: boolean) => void
 }) {
   const [fullScreen, setFullScreen] = useState(false)
+  const [onPhone, setOnPhone] = useState(() => window.matchMedia(phoneEditorQuery).matches)
+  const expanded = onPhone || fullScreen
+  const dialog = useRef<HTMLElement>(null)
+  const page = useRef<HTMLDivElement>(null)
+  const resizeFrom = useRef<{ rect: DOMRect; block?: Element; offset: number } | null>(null)
+
+  useEffect(() => {
+    const query = window.matchMedia(phoneEditorQuery)
+    const update = () => setOnPhone(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  useLayoutEffect(() => {
+    const previous = resizeFrom.current
+    const element = dialog.current
+    const scroller = page.current
+    if (!previous || !element || !scroller) return
+    resizeFrom.current = null
+
+    animateDocument(element, 'resize', previous.rect)
+    if (previous.block?.isConnected) {
+      const rect = scroller.getBoundingClientRect()
+      const scale = rect.height / scroller.offsetHeight || 1
+      const block = previous.block.getBoundingClientRect()
+      scroller.scrollTop += (block.top + block.height * previous.offset - rect.top) / scale
+    } else {
+      scroller.scrollTop = previous.offset
+    }
+  }, [expanded])
+
+  function toggleFullScreen() {
+    const element = dialog.current
+    const scroller = page.current
+    if (!element || !scroller || onPhone) return
+    const top = scroller.getBoundingClientRect().top
+    const block = scroller.scrollTop > 0
+      ? Array.from(scroller.querySelectorAll('.rich-document > *')).find((node) => node.getBoundingClientRect().bottom > top)
+      : undefined
+    const rect = block?.getBoundingClientRect()
+    const offset = rect ? (top - rect.top) / Math.max(1, rect.height) : scroller.scrollTop
+    resizeFrom.current = { rect: element.getBoundingClientRect(), block, offset }
+    setFullScreen(!fullScreen)
+  }
 
   return (
-    <section className="canvas-document" role="dialog" aria-label={card.title} data-full-screen={fullScreen || undefined}
+    <section ref={dialog} className="canvas-document" role="dialog" aria-label={card.title}
+      aria-modal={expanded || undefined} data-full-screen={expanded || undefined}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return
         event.stopPropagation()
-        if (fullScreen) setFullScreen(false)
+        if (fullScreen && !onPhone) toggleFullScreen()
         else onClose()
       }}>
       <header className="canvas-document-bar">
         <button type="button" autoFocus={!canEdit} onClick={onClose}>Zoom out</button>
-        <button type="button" onClick={() => setFullScreen((current) => !current)}>
+        {!onPhone && <button type="button" onClick={toggleFullScreen}>
           {fullScreen ? 'Exit full screen' : 'Full screen'}
-        </button>
+        </button>}
       </header>
-      <div className="canvas-document-page">
+      <div ref={page} className="canvas-document-page">
         {canEdit ? (
           <DocumentTitle card={card} url={`${documentsUrl}/${card.id}`} onSaved={onSaved}
             onSessionExpired={onSessionExpired} onUnsavedChange={onTitleUnsavedChange} />

@@ -16,13 +16,20 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
   const [canvas, setCanvas] = useState<CanvasState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null)
+  const [closingDocument, setClosingDocument] = useState(false)
   const [unsavedBody, setUnsavedBody] = useState(false)
   const [unsavedTitle, setUnsavedTitle] = useState(false)
   const unsaved = unsavedBody || unsavedTitle
   const closeDocument = useCallback(() => {
+    if (closingDocument) return
     if (unsaved && !window.confirm('Leave this document with unsaved changes?')) return
+    setClosingDocument(true)
+  }, [closingDocument, unsaved])
+
+  const finishClosingDocument = useCallback(() => {
     setOpenDocumentId(null)
-  }, [unsaved])
+    setClosingDocument(false)
+  }, [])
 
   useEffect(() => {
     if (!unsaved) return
@@ -211,7 +218,8 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
           {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
           <CanvasViewport documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
             busy={layoutBusy} onMove={moveCard} onConnectionChange={changeConnection}
-            openId={openDocumentId} onOpen={setOpenDocumentId} onClose={closeDocument}>
+            openId={openDocumentId} onOpen={setOpenDocumentId} onClose={closeDocument}
+            closing={closingDocument} onClosed={finishClosingDocument}>
             {openDocument && (
               <CanvasDocument key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
                 canEdit={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}

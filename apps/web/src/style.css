@@ -305,7 +305,7 @@ main.project-main { padding: 0; }
 .canvas-document {
   position: absolute;
   z-index: 1;
-  inset: clamp(0.75rem, 4%, 1.75rem) max(4%, calc((100% - 800px) / 2));
+  inset: clamp(0.75rem, 4%, 1.75rem) 20% max(4rem, 4%);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -316,6 +316,8 @@ main.project-main { padding: 0; }
 }
 
 .canvas-document[data-full-screen] { position: fixed; z-index: 10; inset: 0; border: 0; border-radius: 0; }
+.project-canvas-page:has(.canvas-document[data-full-screen]) > :not(.project-canvas),
+.project-canvas:has(.canvas-document[data-full-screen]) > .canvas-tools { visibility: hidden; }
 .canvas-document-bar {
   display: flex;
   flex-wrap: wrap;
@@ -325,7 +327,7 @@ main.project-main { padding: 0; }
   border-bottom: 1px solid var(--border-subtle);
 }
 .canvas-document-bar button, .document-title-form button { font-size: 0.875rem; }
-.canvas-document-page { flex: 1; overflow: auto; overscroll-behavior: contain; padding: clamp(0.75rem, 4vw, 2rem); }
+.canvas-document-page { flex: 1; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; padding: clamp(0.75rem, 4vw, 2rem); }
 .canvas-document-page > * { max-width: 720px; margin-inline: auto; }
 .canvas-document-page h2 { margin-block: 0; }
 .document-title-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }

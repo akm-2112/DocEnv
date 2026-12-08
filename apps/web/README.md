@@ -17,7 +17,7 @@ As a workspace admin, choose **Invite** on a project, select **View** or **Edit*
 
 Open a project invite link in the browser. Sign in and choose **Accept invite**, or choose **Create account** if you’re new. Both paths open the project canvas. You can also open authorized canvases by selecting the project name in the workspace. [API invite instructions](../api/README.md)
 
-Drag the canvas background to pan. Scroll, pinch on a trackpad, or use the zoom controls to change the view. Double-click a card or press Enter when it has keyboard focus to zoom into the document. On a touchscreen, editors tap to select and tap again to open. Viewers can open a card with one tap. **Zoom out** returns to your previous canvas view. **Full screen** expands the document while you work.
+Drag the canvas background to pan. Scroll, pinch on a trackpad, or use the zoom controls to change the view. Double-click a card or press Enter when it has keyboard focus to zoom into the document. On a touchscreen, editors tap to select and tap again to open. Viewers can open a card with one tap. The visible desktop canvas can still pan while you read. **Zoom out** returns to the canvas, and **Full screen** expands the document while you work. On phones, documents open full screen directly. Reduced motion uses a short fade.
 
 Editors can drag cards to place them. Select a card and drag its connection handle onto another card to link them. Select a line and choose **Remove connection** to unlink the cards. Teammates viewing the project see saved document cards, titles, positions, and connections update automatically. Card positions sync when you drop them. Pan and zoom control only your own view.
 

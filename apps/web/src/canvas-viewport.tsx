@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { connectionBetween, connectionKey, type CanvasCard, type Connection, type Point } from './canvas-layout'
+import { animateDocument, phoneEditorQuery } from './document-motion'
 
 const initialView = { x: 0, y: 0, scale: 1 }
 const minScale = 0.35
@@ -22,7 +23,7 @@ type Gesture = { pointerId: number } & (
   | { kind: 'connect'; id: string }
 )
 
-export function CanvasViewport({ documents, connections, canEdit, busy, onMove, onConnectionChange, openId, onOpen, onClose, children }: {
+export function CanvasViewport({ documents, connections, canEdit, busy, onMove, onConnectionChange, openId, onOpen, onClose, closing, onClosed, children }: {
   documents: CanvasCard[]
   connections: Connection[]
   canEdit: boolean
@@ -32,6 +33,8 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
   openId: string | null
   onOpen: (id: string) => void
   onClose: () => void
+  closing: boolean
+  onClosed: () => void
   children?: ReactNode
 }) {
   const viewport = useRef<HTMLElement>(null)
@@ -60,7 +63,7 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
       if (openId) {
         if (event.ctrlKey) {
           event.preventDefault()
-          if (event.deltaY > 0 && !panel.current?.querySelector('[data-full-screen]')) onClose()
+          if (event.deltaY > 0 && !window.matchMedia(phoneEditorQuery).matches && !panel.current?.querySelector('[data-full-screen]')) onClose()
         }
         return
       }
@@ -90,19 +93,22 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
 
     const source = cards.current.get(openId)
     const target = panel.current?.firstElementChild
-    if (!source || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!target) {
+      if (closing) onClosed()
+      return
+    }
+    const card = source?.getBoundingClientRect()
+    const bounds = viewport.current?.getBoundingClientRect()
+    const visibleCard = card && bounds && card.right > bounds.left && card.left < bounds.right &&
+      card.bottom > bounds.top && card.top < bounds.bottom ? card : undefined
 
-    const from = source.getBoundingClientRect()
-    const to = target.getBoundingClientRect()
-    const x = from.left + from.width / 2 - to.left - to.width / 2
-    const y = from.top + from.height / 2 - to.top - to.height / 2
-    const scale = Math.min(1, from.width / to.width)
-    const animation = target.animate([
-      { transform: `translate(${x}px, ${y}px) scale(${scale})`, opacity: 0.4 },
-      { transform: 'none', opacity: 1 },
-    ], { duration: 260, easing: 'cubic-bezier(.16, 1, .3, 1)' })
-    return () => animation.cancel()
-  }, [openId])
+    if (closing) {
+      const animation = animateDocument(target, 'close', visibleCard)
+      void animation.finished.then(onClosed, () => {})
+      return () => animation.cancel()
+    }
+    if (previous !== openId) animateDocument(target, 'open', visibleCard)
+  }, [openId, closing, onClosed])
 
   function screenPoint(event: PointerEvent): Point {
     return { x: event.clientX, y: event.clientY }
@@ -117,19 +123,19 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
   }
 
   function startGesture(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || pointer.current || openId) return
+    if (event.button !== 0 || pointer.current || closing) return
     const target = event.target as Element
     const handle = target.closest<HTMLElement>('[data-connect-id]')
     const button = target.closest<HTMLElement>('[data-document-id]')
     const position = button?.dataset.documentId && placed.get(button.dataset.documentId)
     const connectId = handle?.dataset.connectId
-    if (connectId && canEdit && !busy) {
+    if (connectId && canEdit && !busy && !openId) {
       pointer.current = { kind: 'connect', pointerId: event.pointerId, id: connectId }
       event.currentTarget.setPointerCapture(event.pointerId)
       setWire({ id: connectId, point: worldPoint(event) })
       return
     }
-    if (position && button?.dataset.documentId && canEdit && !busy && !connectFrom) {
+    if (position && button?.dataset.documentId && canEdit && !busy && !connectFrom && !openId) {
       pointer.current = { kind: 'move', pointerId: event.pointerId, id: button.dataset.documentId,
         start: screenPoint(event), origin: position.point, moved: false }
       return
@@ -309,22 +315,20 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
           </ul>
         </div>
       </div>
-      {!openId && (
-        <div className="canvas-tools" role="group" aria-label="Canvas controls">
-          {selectedLine && canEdit && connections.some((entry) => connectionKey(entry) === connectionKey(selectedLine)) && (
-            <button type="button" disabled={busy} onClick={() => {
-              void onConnectionChange(selectedLine, true)
-              setSelectedLine(null)
-            }}>Remove connection</button>
-          )}
-          <button type="button" aria-label="Zoom canvas out" disabled={view.scale <= minScale} onClick={() => zoom(0.8)}>−</button>
-          <button className="canvas-reset" type="button" aria-label={`Reset canvas view, ${Math.round(view.scale * 100)}%`} onClick={() => setView(initialView)}>
-            {Math.round(view.scale * 100)}%
-          </button>
-          <button type="button" aria-label="Zoom canvas in" disabled={view.scale >= maxScale} onClick={() => zoom(1.25)}>+</button>
-        </div>
-      )}
-      <div ref={panel}>{children}</div>
+      <div className="canvas-tools" role="group" aria-label="Canvas controls" inert={closing}>
+        {!openId && selectedLine && canEdit && connections.some((entry) => connectionKey(entry) === connectionKey(selectedLine)) && (
+          <button type="button" disabled={busy} onClick={() => {
+            void onConnectionChange(selectedLine, true)
+            setSelectedLine(null)
+          }}>Remove connection</button>
+        )}
+        <button type="button" aria-label="Zoom canvas out" disabled={view.scale <= minScale} onClick={() => zoom(0.8)}>−</button>
+        <button className="canvas-reset" type="button" aria-label={`Reset canvas view, ${Math.round(view.scale * 100)}%`} onClick={() => setView(initialView)}>
+          {Math.round(view.scale * 100)}%
+        </button>
+        <button type="button" aria-label="Zoom canvas in" disabled={view.scale >= maxScale} onClick={() => zoom(1.25)}>+</button>
+      </div>
+      <div ref={panel} inert={closing}>{children}</div>
     </section>
   )
 }
