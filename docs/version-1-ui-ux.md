@@ -35,6 +35,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 - Use a pronounced zoom from the card into the editor. On desktop, the editor spans roughly 60% of the window so the dotted board and nearby cards stay visible. **Zoom out** reverses the motion toward the card. Use a short fade when reduced motion is enabled.
 - While the editor is open, dragging the visible board pans it and clicking the background leaves the editor open. Card moves and connection edits resume after zooming out. Preserve any pan the reader made while the document was open.
 - **Full screen** expands the same editor and keeps the reading position. Exiting full screen returns to the editor with the canvas visible around it.
+- On phones, opening a document zooms from the card into a full-screen editor by default. **Zoom out** returns directly to the same canvas view. Use **Contents** to open the document outline.
 - In full screen, show a sticky **On this page** outline on the right. Generate it from the current document’s headings, indent subheadings, highlight the section being read, and let people jump to a heading. On smaller screens, put it behind a **Contents** control.
 
 ## Editor controls
@@ -48,4 +49,4 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 ## Details to settle during design
 
 - The theme switcher icon and the final motion timing.
-- Layout on narrow screens, including how much canvas remains visible and how the toolbar and outline collapse.
+- The toolbar arrangement and how **Contents** opens on narrow screens.
