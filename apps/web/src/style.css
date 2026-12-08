@@ -327,9 +327,56 @@ main.project-main { padding: 0; }
   border-bottom: 1px solid var(--border-subtle);
 }
 .canvas-document-bar button, .document-title-form button { font-size: 0.875rem; }
-.canvas-document-page { flex: 1; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; padding: clamp(0.75rem, 4vw, 2rem); }
+.canvas-document-body { display: flex; flex: 1; min-height: 0; }
+.canvas-document-page { flex: 1; min-width: 0; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; padding: clamp(0.75rem, 4vw, 2rem); }
 .canvas-document-page > * { max-width: 720px; margin-inline: auto; }
 .canvas-document-page h2 { margin-block: 0; }
+.document-outline { color: var(--text); background: var(--surface); }
+.document-outline h2 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+.document-outline ul { list-style: none; margin: 0; padding: 0; }
+.document-outline li + li { margin-top: 0.15rem; }
+.document-outline nav button {
+  width: 100%;
+  border: 0;
+  color: var(--muted);
+  text-align: start;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.document-outline nav button[aria-current] { background: var(--selected); color: var(--text); font-weight: 650; }
+.document-outline nav p { color: var(--muted); font-size: 0.875rem; }
+.document-outline-sidebar {
+  flex: 0 0 clamp(11rem, 20vw, 17rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-inline-start: 1px solid var(--border-subtle);
+  padding: 1.25rem 1rem;
+}
+.document-outline-trigger { display: none; }
+.document-outline-sheet {
+  box-sizing: border-box;
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 36rem);
+  max-width: none;
+  max-height: 65dvh;
+  padding: 1rem 1rem max(1rem, env(safe-area-inset-bottom));
+  border: 1px solid var(--border);
+  border-radius: 1rem 1rem 0 0;
+  overscroll-behavior: contain;
+}
+.document-outline-sheet::backdrop { background: #0007; }
+.document-outline-sheet header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+.document-outline-sheet header h2 { margin: 0; }
+.document-outline-sheet[open] { animation: outline-sheet-in 180ms ease-out; }
+@keyframes outline-sheet-in { from { transform: translateY(1.5rem); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .document-outline-sheet[open] { animation: none; }
+}
+@media (max-width: 900px) {
+  .document-outline-sidebar { display: none; }
+  .document-outline-trigger { display: inline-block; }
+}
 .document-title-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .document-title-status { color: var(--muted); font-size: 0.82rem; }
 .document-title-feedback { flex-basis: 100%; }

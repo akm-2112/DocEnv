@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { animateDocument, phoneEditorQuery } from './document-motion'
+import { DocumentOutline, narrowOutlineQuery } from './document-outline'
 import { DocumentTitle } from './document-title'
 
 const DocumentContent = lazy(() => import('./document-content'))
@@ -18,6 +19,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
 }) {
   const [fullScreen, setFullScreen] = useState(false)
   const [onPhone, setOnPhone] = useState(() => window.matchMedia(phoneEditorQuery).matches)
+  const [sheetOpen, setSheetOpen] = useState(false)
   const expanded = onPhone || fullScreen
   const dialog = useRef<HTMLElement>(null)
   const page = useRef<HTMLDivElement>(null)
@@ -25,9 +27,15 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
 
   useEffect(() => {
     const query = window.matchMedia(phoneEditorQuery)
+    const outlineQuery = window.matchMedia(narrowOutlineQuery)
     const update = () => setOnPhone(query.matches)
+    const closeWideSheet = () => { if (!outlineQuery.matches) setSheetOpen(false) }
     query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
+    outlineQuery.addEventListener('change', closeWideSheet)
+    return () => {
+      query.removeEventListener('change', update)
+      outlineQuery.removeEventListener('change', closeWideSheet)
+    }
   }, [])
 
   useLayoutEffect(() => {
@@ -59,6 +67,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
     const rect = block?.getBoundingClientRect()
     const offset = rect ? (top - rect.top) / Math.max(1, rect.height) : scroller.scrollTop
     resizeFrom.current = { rect: element.getBoundingClientRect(), block, offset }
+    setSheetOpen(false)
     setFullScreen(!fullScreen)
   }
 
@@ -73,19 +82,24 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
       }}>
       <header className="canvas-document-bar">
         <button type="button" autoFocus={!canEdit} onClick={onClose}>Zoom out</button>
+        {expanded && <button className="document-outline-trigger" type="button" aria-haspopup="dialog"
+          aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>Contents</button>}
         {!onPhone && <button type="button" onClick={toggleFullScreen}>
           {fullScreen ? 'Exit full screen' : 'Full screen'}
         </button>}
       </header>
-      <div ref={page} className="canvas-document-page">
-        {canEdit ? (
-          <DocumentTitle card={card} url={`${documentsUrl}/${card.id}`} onSaved={onSaved}
-            onSessionExpired={onSessionExpired} onUnsavedChange={onTitleUnsavedChange} />
-        ) : <h2>{card.title}</h2>}
-        <Suspense fallback={<p role="status">Loading editor…</p>}>
-          <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit}
-            onSessionExpired={onSessionExpired} onUnsavedChange={onUnsavedChange} />
-        </Suspense>
+      <div className="canvas-document-body">
+        <div ref={page} className="canvas-document-page">
+          {canEdit ? (
+            <DocumentTitle card={card} url={`${documentsUrl}/${card.id}`} onSaved={onSaved}
+              onSessionExpired={onSessionExpired} onUnsavedChange={onTitleUnsavedChange} />
+          ) : <h2>{card.title}</h2>}
+          <Suspense fallback={<p role="status">Loading editor…</p>}>
+            <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit}
+              onSessionExpired={onSessionExpired} onUnsavedChange={onUnsavedChange} />
+          </Suspense>
+        </div>
+        {expanded && <DocumentOutline page={page} sheetOpen={sheetOpen} onSheetClose={() => setSheetOpen(false)} />}
       </div>
     </section>
   )
