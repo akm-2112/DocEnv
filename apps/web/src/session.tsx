@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ProjectCanvas } from './project-canvas'
+import { AppearanceControl } from './appearance'
 import { Workspace } from './workspace'
 
 type User = { name: string }
@@ -183,10 +184,15 @@ export function SessionGate() {
   }
 
   const showingProject = !!projectId && session.status === 'signed-in'
-  const accountControls = session.status === 'signed-in' && (
+  const accountControls = (
     <div className="account">
-      <span>{session.user.name}</span>
-      <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
+      <AppearanceControl />
+      {session.status === 'signed-in' && (
+        <>
+          <span>{session.user.name}</span>
+          <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
+        </>
+      )}
     </div>
   )
 
