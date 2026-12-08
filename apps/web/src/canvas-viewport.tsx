@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { connectionBetween, connectionKey, type CanvasCard, type Connection, type Point } from './canvas-layout'
 
 const initialView = { x: 0, y: 0, scale: 1 }
@@ -6,6 +6,9 @@ const minScale = 0.35
 const maxScale = 2.5
 const gridSpacing = 24
 const minGridSpacing = 18
+const gridFadeStart = 0.55
+const gridFadeEnd = 0.9
+const maxGridOpacity = 0.42
 const columns = [0, 1, -1]
 
 function cardPosition(card: CanvasCard, index: number): Point {
@@ -200,6 +203,7 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
 
   const pendingStart = wire && placed.get(wire.id)?.point
   const dotSpacing = Math.max(minGridSpacing, gridSpacing * view.scale)
+  const gridVisibility = Math.min(1, Math.max(0, (view.scale - gridFadeStart) / (gridFadeEnd - gridFadeStart)))
 
   function zoom(factor: number) {
     setView((current) => {
@@ -223,9 +227,10 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
           }
         }}
         style={{
+          '--canvas-grid-opacity': gridVisibility * maxGridOpacity,
           backgroundSize: `${dotSpacing}px ${dotSpacing}px`,
           backgroundPosition: `calc(50% + ${view.x}px) calc(50% + ${view.y}px)`,
-        }}>
+        } as CSSProperties}>
         {documents.length === 0 && <p className="canvas-empty">No documents yet.</p>}
         <div className="canvas-plane" inert={!!openId}
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>

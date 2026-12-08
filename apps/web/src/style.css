@@ -187,10 +187,20 @@ main.project-main { padding: 0; }
 .canvas-surface {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle, var(--canvas-dot) 0.9px, transparent 1px);
   cursor: grab;
   touch-action: none;
   user-select: none;
+}
+
+.canvas-surface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--canvas-dot) 0.9px, transparent 1px);
+  background-position: inherit;
+  background-size: inherit;
+  opacity: var(--canvas-grid-opacity);
 }
 
 .canvas-surface[data-panning="true"] { cursor: grabbing; }
