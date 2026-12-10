@@ -145,24 +145,26 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
       : current)
   }, [])
 
-  async function saveLayout(url: string, options: RequestInit, update: (project: Project) => Project) {
+  async function saveLayout(url: string, options: RequestInit, update?: (project: Project) => Project) {
     setLayoutBusy(true)
     setLayoutError('')
     try {
       const response = await fetch(url, options)
       if (response.status === 401) {
         onSessionExpired()
-        return
+        return false
       }
       if (response.status === 403) {
         setLayoutError('Edit access is required to change the canvas.')
-        return
+        return false
       }
       if (!response.ok) throw new Error('Could not save canvas layout')
       refreshCanvas.current()
-      setCanvas((current) => current.status === 'ready' ? { ...update(current), status: 'ready' } : current)
+      if (update) setCanvas((current) => current.status === 'ready' ? { ...update(current), status: 'ready' } : current)
+      return true
     } catch {
       setLayoutError('Couldn’t save the canvas change. Try again.')
+      return false
     } finally {
       setLayoutBusy(false)
     }
@@ -181,8 +183,17 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
   function changeConnection(connection: Connection, remove: boolean) {
     const key = connectionKey(connection)
     return saveLayout(`${projectUrl}/connections/${key}`, { method: remove ? 'DELETE' : 'PUT' }, (current) => {
-      const remaining = current.connections.filter((entry) => connectionKey(entry) !== key)
-      return { ...current, connections: remove ? remaining : [...remaining, connection] }
+      if (remove) return { ...current, connections: current.connections.filter((entry) => connectionKey(entry) !== key) }
+      if (current.connections.some((entry) => connectionKey(entry) === key)) return current
+      return { ...current, connections: [...current.connections, connection] }
+    })
+  }
+
+  function labelConnection(connection: Connection, label: string) {
+    return saveLayout(`${projectUrl}/connections/${connectionKey(connection)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label }),
     })
   }
 
@@ -217,7 +228,7 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
         <>
           {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
           <CanvasViewport documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
-            busy={layoutBusy} onMove={moveCard} onConnectionChange={changeConnection}
+            busy={layoutBusy} onMove={moveCard} onConnectionChange={changeConnection} onConnectionLabel={labelConnection}
             openId={openDocumentId} onOpen={setOpenDocumentId} onClose={closeDocument}
             closing={closingDocument} onClosed={finishClosingDocument}>
             {openDocument && (

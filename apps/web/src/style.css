@@ -187,6 +187,7 @@ main.project-main { padding: 0; }
 
 .canvas-surface {
   position: absolute;
+  isolation: isolate;
   inset: 0;
   cursor: grab;
   touch-action: none;
@@ -287,6 +288,55 @@ main.project-main { padding: 0; }
 .canvas-connection[data-selected="true"] .canvas-connection-line,
 .canvas-connection:focus-visible .canvas-connection-line { stroke: var(--accent); stroke-width: 3; }
 .canvas-connection-preview { stroke-dasharray: 5 4; }
+.canvas-connection-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  transform: translate(-50%, calc(-100% - 0.45rem));
+  cursor: default;
+  user-select: text;
+  font-size: 0.8rem;
+}
+.canvas-connection-label:focus-within { z-index: 1; }
+.canvas-connection-label button, .canvas-label-text {
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--dock-border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  box-shadow: 0 2px 8px var(--dock-shadow);
+  white-space: nowrap;
+}
+.canvas-connection-label button:hover { background: var(--hover); }
+.canvas-connection-label .canvas-label-text {
+  max-width: min(11rem, 38vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.canvas-label-form {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.35rem;
+  width: min(21rem, calc(100vw - 1.5rem));
+  box-sizing: border-box;
+  padding: 0.45rem;
+  border: 1px solid var(--dock-border);
+  border-radius: 0.65rem;
+  background: var(--surface);
+  box-shadow: 0 4px 14px var(--dock-shadow);
+}
+.canvas-label-form input {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 0.45rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.35rem;
+  font: inherit;
+  user-select: text;
+}
 
 .canvas-tools {
   position: absolute;

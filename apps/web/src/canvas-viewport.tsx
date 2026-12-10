@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { CanvasConnectionLabel } from './canvas-connection-label'
 import { connectionBetween, connectionKey, type CanvasCard, type Connection, type Point } from './canvas-layout'
 import { animateDocument, phoneEditorQuery } from './document-motion'
 
@@ -23,13 +24,14 @@ type Gesture = { pointerId: number } & (
   | { kind: 'connect'; id: string }
 )
 
-export function CanvasViewport({ documents, connections, canEdit, busy, onMove, onConnectionChange, openId, onOpen, onClose, closing, onClosed, children }: {
+export function CanvasViewport({ documents, connections, canEdit, busy, onMove, onConnectionChange, onConnectionLabel, openId, onOpen, onClose, closing, onClosed, children }: {
   documents: CanvasCard[]
   connections: Connection[]
   canEdit: boolean
   busy: boolean
-  onMove: (id: string, point: Point) => Promise<void>
-  onConnectionChange: (connection: Connection, remove: boolean) => Promise<void>
+  onMove: (id: string, point: Point) => Promise<boolean>
+  onConnectionChange: (connection: Connection, remove: boolean) => Promise<boolean>
+  onConnectionLabel: (connection: Connection, label: string) => Promise<boolean>
   openId: string | null
   onOpen: (id: string) => void
   onClose: () => void
@@ -44,7 +46,7 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
   const [view, setView] = useState(initialView)
   const [panning, setPanning] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
-  const [selectedLine, setSelectedLine] = useState<Connection | null>(null)
+  const [selectedLine, setSelectedLine] = useState<string | null>(null)
   const [dragged, setDragged] = useState<{ id: string; point: Point } | null>(null)
   const [wire, setWire] = useState<{ id: string; point: Point } | null>(null)
   const [connectFrom, setConnectFrom] = useState<string | null>(null)
@@ -109,6 +111,12 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
     }
     if (previous !== openId) animateDocument(target, 'open', visibleCard)
   }, [openId, closing, onClosed])
+
+  function selectLine(key: string) {
+    setSelectedLine(key)
+    setSelected(null)
+    setConnectFrom(null)
+  }
 
   function screenPoint(event: PointerEvent): Point {
     return { x: event.clientX, y: event.clientY }
@@ -229,6 +237,7 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             setConnectFrom(null)
+            setSelected(null)
             setSelectedLine(null)
           }
         }}
@@ -247,19 +256,14 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
               if (!from || !to) return null
               const key = connectionKey(connection)
               const line = { x1: from.point.x, y1: from.point.y, x2: to.point.x, y2: to.point.y }
-              const active = !!selectedLine && connectionKey(selectedLine) === key
-              const selectLine = () => {
-                setSelectedLine(connection)
-                setSelected(null)
-                setConnectFrom(null)
-              }
+              const active = selectedLine === key
               return (
                 <g key={key} data-connection="" className="canvas-connection" data-selected={active} role="button" tabIndex={0}
-                  aria-label={`Connection between ${from.title} and ${to.title}`} aria-pressed={active} onClick={selectLine}
+                  aria-label={`Connection between ${from.title} and ${to.title}`} aria-pressed={active} onClick={() => selectLine(key)}
                   onKeyDown={(event) => {
                     if (event.key !== 'Enter' && event.key !== ' ') return
                     event.preventDefault()
-                    selectLine()
+                    selectLine(key)
                   }}>
                   <line {...line} className="canvas-connection-hit" />
                   <line {...line} className="canvas-connection-line" />
@@ -279,7 +283,7 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
                   data-document-id={card.id} data-movable={canEdit} aria-expanded={openId === card.id}
                   aria-label={card.title} aria-description={card.preview || undefined} title="Double-click to open"
                   onKeyDown={(event) => {
-                    if (!canEdit || event.key !== ' ' || connectFrom) return
+                    if (event.key !== ' ' || connectFrom) return
                     event.preventDefault()
                     setSelected(card.id)
                     setSelectedLine(null)
@@ -292,7 +296,7 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
                       return
                     }
                     const tapped = event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === 'touch'
-                    if (event.detail === 0 || (tapped && (!canEdit || selected === card.id))) {
+                    if (event.detail === 0 || (tapped && selected === card.id)) {
                       onOpen(card.id)
                     } else {
                       setSelected(card.id)
@@ -314,14 +318,27 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
             ))}
           </ul>
         </div>
+        {!openId && connections.map((connection) => {
+          const key = connectionKey(connection)
+          const active = selectedLine === key
+          const related = selected === connection.firstId || selected === connection.secondId
+          if (!active && (!related || !connection.label)) return null
+          const from = placed.get(connection.firstId)?.point
+          const to = placed.get(connection.secondId)?.point
+          if (!from || !to) return null
+          const x = view.x + (from.x + to.x) * view.scale / 2
+          const y = view.y + (from.y + to.y) * view.scale / 2
+          return <CanvasConnectionLabel key={key} label={connection.label} active={active} canEdit={canEdit}
+            busy={busy} style={{ left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)` }}
+            onSelect={() => selectLine(key)} onSave={(label) => onConnectionLabel(connection, label)}
+            onRemove={() => {
+              void onConnectionChange(connection, true).then((saved) => {
+                if (saved) setSelectedLine((current) => current === key ? null : current)
+              })
+            }} />
+        })}
       </div>
       <div className="canvas-tools" role="group" aria-label="Canvas controls" inert={closing}>
-        {!openId && selectedLine && canEdit && connections.some((entry) => connectionKey(entry) === connectionKey(selectedLine)) && (
-          <button type="button" disabled={busy} onClick={() => {
-            void onConnectionChange(selectedLine, true)
-            setSelectedLine(null)
-          }}>Remove connection</button>
-        )}
         <button type="button" aria-label="Zoom canvas out" disabled={view.scale <= minScale} onClick={() => zoom(0.8)}>−</button>
         <button className="canvas-reset" type="button" aria-label={`Reset canvas view, ${Math.round(view.scale * 100)}%`} onClick={() => setView(initialView)}>
           {Math.round(view.scale * 100)}%

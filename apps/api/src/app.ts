@@ -20,7 +20,8 @@ const documentUpdateSchema = z.base64().min(4)
 type DocumentCard = { id: string; title: string }
 type CanvasDocumentCard = DocumentCard & { x: number | null; y: number | null; preview: string | null }
 type DocumentParams = { projectId: string; documentId: string }
-type CanvasConnection = { firstId: string; secondId: string }
+type CanvasConnection = { firstId: string; secondId: string; label: string | null }
+const connectionLabel = z.object({ label: z.string().trim().max(120).regex(/^[^\u0000\r\n]*$/).nullable() })
 const canvasCoordinate = z.number().int().min(-1_000_000).max(1_000_000)
 const canvasPosition = z.object({ x: canvasCoordinate, y: canvasCoordinate })
 const projectAccess = `FROM projects p
@@ -118,7 +119,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
            COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'preview', d.content_preview, 'x', d.canvas_x, 'y', d.canvas_y)
                                     ORDER BY d.created_at, d.id)
                      FROM documents d WHERE d.project_id = p.id), '[]'::json) AS documents,
-           COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id)
+           COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id, 'label', label)
                                     ORDER BY first_id, second_id)
                      FROM canvas_connections WHERE project_id = p.id), '[]'::json) AS connections
          ${projectAccess} AND p.id = $2`,
@@ -205,8 +206,8 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     }
   })
 
-  app.route<{ Params: { projectId: string; firstId: string; secondId: string } }>({
-    method: ['PUT', 'DELETE'],
+  app.route<{ Params: { projectId: string; firstId: string; secondId: string }; Body: unknown }>({
+    method: ['PUT', 'DELETE', 'PATCH'],
     url: '/projects/:projectId/connections/:firstId/:secondId',
     async handler(request, reply) {
       try {
@@ -223,22 +224,38 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           return reply.code(400).send({ message: 'Choose two different documents' })
         }
 
-        const change = request.method === 'PUT'
-          ? `INSERT INTO canvas_connections (project_id, first_id, second_id)
-             SELECT project_id, first_id, second_id FROM eligible ON CONFLICT DO NOTHING`
-          : `DELETE FROM canvas_connections USING eligible
-             WHERE (canvas_connections.project_id, canvas_connections.first_id, canvas_connections.second_id) =
-                   (eligible.project_id, eligible.first_id, eligible.second_id)`
-        const result = await database.query<{ allowed: boolean }>(
+        const keyMatch = `(connection.project_id, connection.first_id, connection.second_id) =
+                          (eligible.project_id, eligible.first_id, eligible.second_id)`
+        const parameters = [session.user.id, projectId, firstId, secondId]
+        let change: string
+        if (request.method === 'PATCH') {
+          const body = connectionLabel.safeParse(request.body)
+          if (!body.success) {
+            return reply.code(400).send({ message: 'Enter a single-line label of up to 120 characters' })
+          }
+          parameters.push(body.data.label || '')
+          change = `UPDATE canvas_connections AS connection SET label = NULLIF($5::text, '')
+                    FROM eligible WHERE ${keyMatch}`
+        } else if (request.method === 'PUT') {
+          change = `INSERT INTO canvas_connections (project_id, first_id, second_id)
+                    SELECT project_id, first_id, second_id FROM eligible ON CONFLICT DO NOTHING`
+        } else {
+          change = `DELETE FROM canvas_connections AS connection USING eligible WHERE ${keyMatch}`
+        }
+        const result = await database.query<{ allowed: boolean; changed: boolean }>(
           `WITH eligible AS (
              SELECT p.id AS project_id, LEAST($3::uuid, $4::uuid) AS first_id, GREATEST($3::uuid, $4::uuid) AS second_id
              ${projectAccess} AND p.id = $2 AND g.role = 'edit'
              AND (SELECT count(*) FROM documents WHERE project_id = p.id AND id IN ($3, $4)) = 2
-           ), changed AS (${change})
-           SELECT EXISTS (SELECT 1 FROM eligible) AS allowed`,
-          [session.user.id, projectId, firstId, secondId],
+           ), changed AS (${change} RETURNING 1)
+           SELECT EXISTS (SELECT 1 FROM eligible) AS allowed,
+                  EXISTS (SELECT 1 FROM changed) AS changed`,
+          parameters,
         )
         if (!result.rows[0].allowed) return await documentWriteUnavailable(session.user.id, projectId, reply)
+        if (request.method === 'PATCH' && !result.rows[0].changed) {
+          return reply.code(404).send({ message: 'Connection not found' })
+        }
         canvasEvents.publish(projectId)
         return reply.code(204).send()
       } catch (error) {
@@ -463,7 +480,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   })
 
   app.route<{ Params: DocumentParams & { clientId: string } }>({
-    method: ['PUT', 'DELETE'],
+    method: ['PUT', 'DELETE', 'PATCH'],
     url: '/projects/:projectId/documents/:documentId/collaboration/presence/:clientId',
     bodyLimit: 2_048,
     async handler(request, reply) {
