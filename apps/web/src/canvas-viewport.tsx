@@ -18,7 +18,7 @@ function cardPosition(card: CanvasCard, index: number): Point {
 }
 
 type Gesture = { pointerId: number } & (
-  | { kind: 'pan'; point: Point }
+  | { kind: 'pan'; point: Point; moved: boolean }
   | { kind: 'move'; id: string; start: Point; origin: Point; moved: boolean }
   | { kind: 'connect'; id: string }
 )
@@ -192,8 +192,7 @@ export function CanvasViewport({ viewKey, documents, connections, canEdit, busy,
     }
     if (target.closest('button, [data-connection]')) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    pointer.current = { kind: 'pan', pointerId: event.pointerId, point: screenPoint(event) }
-    setPanning(true)
+    pointer.current = { kind: 'pan', pointerId: event.pointerId, point: screenPoint(event), moved: false }
     setSelected(null)
     setSelectedLine(null)
     setConnectFrom(null)
@@ -226,6 +225,11 @@ export function CanvasViewport({ viewKey, documents, connections, canEdit, busy,
     } else {
       const dx = event.clientX - gesture.point.x
       const dy = event.clientY - gesture.point.y
+      if (!gesture.moved) {
+        if (Math.hypot(dx, dy) < 4) return
+        gesture.moved = true
+        setPanning(true)
+      }
       gesture.point = screenPoint(event)
       setView((previous) => {
         const current = previous ?? initialView
@@ -256,6 +260,10 @@ export function CanvasViewport({ viewKey, documents, connections, canEdit, busy,
     if (gesture.kind === 'connect') {
       const destination = connectionTarget(event, gesture.id)
       if (destination) void onConnectionChange(connectionBetween(gesture.id, destination), false)
+    }
+    if (gesture.kind === 'pan' && !gesture.moved && openId && !panel.current?.querySelector('[data-full-screen]')) {
+      const target = document.elementFromPoint(event.clientX, event.clientY)
+      if (event.currentTarget.contains(target)) onClose()
     }
   }
 

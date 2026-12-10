@@ -83,7 +83,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         else onClose()
       }}>
       <header className="canvas-document-bar">
-        <CanvasAction icon="zoom-out" label="Zoom out" autoFocus={!canEdit} onClick={onClose} />
+        <CanvasAction icon="close" label="Close document" autoFocus={!canEdit} onClick={onClose} />
         {expanded && <button className="document-outline-trigger" type="button" aria-haspopup="dialog"
           aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>Contents</button>}
         {!onPhone && <CanvasAction icon={fullScreen ? 'exit-full-screen' : 'full-screen'}
