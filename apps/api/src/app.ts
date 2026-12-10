@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
 import { syncDocument } from './document-collaboration.js'
 import { serializeDocumentContent } from './document-content.js'
+import { canvasCoordinateLimit, findDocumentPosition } from './document-placement.js'
 import { createDocumentPresence, presenceBody, presenceClientId } from './document-presence.js'
 import { registerProjectInvites } from './project-invites.js'
 import { createProjectEvents } from './project-events.js'
@@ -26,8 +27,12 @@ type ProjectPreview = {
   connections: Pick<CanvasConnection, 'firstId' | 'secondId'>[]
 }
 const connectionLabel = z.object({ label: z.string().trim().max(120).regex(/^[^\u0000\r\n]*$/).nullable() })
-const canvasCoordinate = z.number().int().min(-1_000_000).max(1_000_000)
+const canvasCoordinate = z.number().int().min(-canvasCoordinateLimit).max(canvasCoordinateLimit)
 const canvasPosition = z.object({ x: canvasCoordinate, y: canvasCoordinate })
+const viewportDimension = z.number().int().min(1).max(canvasCoordinateLimit * 4)
+const documentCreation = z.object({
+  viewport: canvasPosition.extend({ width: viewportDimension, height: viewportDimension }).optional(),
+})
 const projectAccess = `FROM projects p
   JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = $1
   LEFT JOIN project_access_grants g ON g.project_id = p.id AND g.workspace_id = m.workspace_id AND g.user_id = m.user_id
@@ -278,7 +283,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     },
   })
 
-  app.post<{ Params: { projectId: string } }>('/projects/:projectId/documents', async (request, reply) => {
+  app.post<{ Params: { projectId: string }; Body: unknown }>('/projects/:projectId/documents', async (request, reply) => {
     try {
       if (request.headers.origin && request.headers.origin !== authConfig.origin) {
         return reply.code(403).send({ message: 'Origin is not allowed' })
@@ -288,15 +293,50 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       const { projectId } = request.params
       if (!projectIdSchema.safeParse(projectId).success) return reply.code(404).send({ message: 'Project not found' })
 
-      const result = await database.query<DocumentCard>(
-        `INSERT INTO documents (id, project_id)
-         SELECT $3, p.id ${projectAccess} AND p.id = $2 AND g.role = 'edit'
-         RETURNING id, title`,
-        [session.user.id, projectId, randomUUID()],
-      )
-      if (!result.rows[0]) return await documentWriteUnavailable(session.user.id, projectId, reply)
+      const creation = documentCreation.safeParse(request.body ?? {})
+      if (!creation.success) return reply.code(400).send({ message: 'Invalid canvas viewport' })
+
+      const client = await database.connect()
+      let card: CanvasDocumentCard | undefined
+      try {
+        await client.query('BEGIN')
+        // Serialize placement for simultaneous creates in the same project.
+        const access = await client.query(
+          `SELECT p.id ${projectAccess} AND p.id = $2 AND g.role = 'edit' FOR UPDATE OF p`,
+          [session.user.id, projectId],
+        )
+        if (access.rowCount) {
+          let position
+          if (creation.data.viewport) {
+            const cards = await client.query<Pick<CanvasDocumentCard, 'x' | 'y'>>(
+              `SELECT canvas_x AS x, canvas_y AS y FROM documents
+               WHERE project_id = $1 ORDER BY created_at, id`,
+              [projectId],
+            )
+            position = findDocumentPosition(cards.rows, creation.data.viewport)
+            if (!position) {
+              await client.query('ROLLBACK')
+              return reply.code(409).send({ message: 'No room for a new card on this canvas' })
+            }
+          }
+          const result = await client.query<CanvasDocumentCard>(
+            `INSERT INTO documents (id, project_id, canvas_x, canvas_y)
+             SELECT $3, p.id, $4, $5 ${projectAccess} AND p.id = $2 AND g.role = 'edit'
+             RETURNING id, title, canvas_x AS x, canvas_y AS y, content_preview AS preview`,
+            [session.user.id, projectId, randomUUID(), position?.x ?? null, position?.y ?? null],
+          )
+          card = result.rows[0]
+        }
+        await client.query('COMMIT')
+      } catch (error) {
+        await client.query('ROLLBACK')
+        throw error
+      } finally {
+        client.release()
+      }
+      if (!card) return await documentWriteUnavailable(session.user.id, projectId, reply)
       canvasEvents.publish(projectId)
-      return reply.code(201).send(result.rows[0])
+      return reply.code(201).send(card)
     } catch (error) {
       request.log.error(error, 'Could not create document')
       return reply.code(500).send({ message: 'Could not create document' })
