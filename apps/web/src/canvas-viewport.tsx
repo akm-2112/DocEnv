@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { CanvasConnectionLabel } from './canvas-connection-label'
-import { connectionBetween, connectionKey, type CanvasCard, type Connection, type Point } from './canvas-layout'
+import { cardEdgeToward, connectionBetween, connectionKey, type CanvasCard, type CardSize, type Connection, type Point } from './canvas-layout'
 import { animateDocument, phoneEditorQuery } from './document-motion'
 
 const initialView = { x: 0, y: 0, scale: 1 }
@@ -11,6 +11,7 @@ const minGridSpacing = 18
 const gridFadeStart = 0.55
 const gridFadeEnd = 0.9
 const maxGridOpacity = 0.42
+const defaultCardSize = { width: 216, height: 78 }
 const columns = [0, 1, -1]
 
 function cardPosition(card: CanvasCard, index: number): Point {
@@ -43,18 +44,45 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
   const panel = useRef<HTMLDivElement>(null)
   const cards = useRef(new Map<string, HTMLButtonElement>())
   const pointer = useRef<Gesture | null>(null)
+  const [cardSizes, setCardSizes] = useState(new Map<string, CardSize>())
   const [view, setView] = useState(initialView)
   const [panning, setPanning] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [selectedLine, setSelectedLine] = useState<string | null>(null)
   const [dragged, setDragged] = useState<{ id: string; point: Point } | null>(null)
-  const [wire, setWire] = useState<{ id: string; point: Point } | null>(null)
+  const [wire, setWire] = useState<{ id: string; point: Point; targetId?: string } | null>(null)
   const [connectFrom, setConnectFrom] = useState<string | null>(null)
   const presentedDocument = useRef<string | null>(null)
   const placed = new Map(documents.map((card, index) => [card.id, {
     title: card.title,
+    size: cardSizes.get(card.id) ?? defaultCardSize,
     point: dragged?.id === card.id ? dragged.point : cardPosition(card, index),
   }]))
+
+  const lines = connections.flatMap((connection) => {
+    const from = placed.get(connection.firstId)
+    const to = placed.get(connection.secondId)
+    if (!from || !to) return []
+    const start = cardEdgeToward(from, to.point)
+    const end = cardEdgeToward(to, from.point)
+    return [{ connection, from, to, start, end }]
+  })
+
+  useLayoutEffect(() => {
+    function measureCards() {
+      const next = new Map<string, CardSize>()
+      for (const [id, button] of cards.current) {
+        next.set(id, { width: button.offsetWidth, height: button.offsetHeight })
+      }
+      setCardSizes((previous) => previous.size === next.size && [...next].every(([id, size]) =>
+        previous.get(id)?.width === size.width && previous.get(id)?.height === size.height) ? previous : next)
+    }
+
+    const observer = new ResizeObserver(measureCards)
+    for (const button of cards.current.values()) observer.observe(button)
+    measureCards()
+    return () => observer.disconnect()
+  }, [documents])
 
   useEffect(() => {
     const element = viewport.current
@@ -157,11 +185,19 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
     setConnectFrom(null)
   }
 
+  function connectionTarget(event: PointerEvent, source: string) {
+    const id = document.elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('[data-document-id]')?.dataset.documentId
+    if (!canEdit || busy || openId || !id || id === source || !placed.has(id)) return
+    const key = connectionKey(connectionBetween(source, id))
+    if (!connections.some((connection) => connectionKey(connection) === key)) return id
+  }
+
   function moveGesture(event: PointerEvent<HTMLDivElement>) {
     const gesture = pointer.current
     if (gesture?.pointerId !== event.pointerId) return
     if (gesture.kind === 'connect') {
-      setWire({ id: gesture.id, point: worldPoint(event) })
+      setWire({ id: gesture.id, point: worldPoint(event), targetId: connectionTarget(event, gesture.id) })
     } else if (gesture.kind === 'move') {
       const dx = event.clientX - gesture.start.x
       const dy = event.clientY - gesture.start.y
@@ -201,9 +237,8 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
       void onMove(gesture.id, point).finally(() => setDragged(null))
     }
     if (gesture.kind === 'connect') {
-      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-document-id]')
-      const destination = target?.dataset.documentId
-      if (destination && destination !== gesture.id) void onConnectionChange(connectionBetween(gesture.id, destination), false)
+      const destination = connectionTarget(event, gesture.id)
+      if (destination) void onConnectionChange(connectionBetween(gesture.id, destination), false)
     }
   }
 
@@ -215,7 +250,9 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
     setWire(null)
   }
 
-  const pendingStart = wire && placed.get(wire.id)?.point
+  const pendingStart = wire && placed.get(wire.id)
+  const pendingTarget = wire?.targetId ? placed.get(wire.targetId) : undefined
+  const pendingEnd = pendingStart && pendingTarget ? cardEdgeToward(pendingTarget, pendingStart.point) : wire?.point
   const dotSpacing = Math.max(minGridSpacing, gridSpacing * view.scale)
   const gridVisibility = Math.min(1, Math.max(0, (view.scale - gridFadeStart) / (gridFadeEnd - gridFadeStart)))
 
@@ -236,6 +273,12 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
         }}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
+            if (pointer.current?.kind === 'connect') {
+              const { pointerId } = pointer.current
+              pointer.current = null
+              setWire(null)
+              if (event.currentTarget.hasPointerCapture(pointerId)) event.currentTarget.releasePointerCapture(pointerId)
+            }
             setConnectFrom(null)
             setSelected(null)
             setSelectedLine(null)
@@ -250,12 +293,9 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
         <div className="canvas-plane" inert={!!openId}
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
           <svg className="canvas-connections" width="1" height="1" aria-label="Document connections">
-            {connections.map((connection) => {
-              const from = placed.get(connection.firstId)
-              const to = placed.get(connection.secondId)
-              if (!from || !to) return null
+            {lines.map(({ connection, from, to, start, end }) => {
               const key = connectionKey(connection)
-              const line = { x1: from.point.x, y1: from.point.y, x2: to.point.x, y2: to.point.y }
+              const line = { x1: start.x, y1: start.y, x2: end.x, y2: end.y }
               const active = selectedLine === key
               return (
                 <g key={key} data-connection="" className="canvas-connection" data-selected={active} role="button" tabIndex={0}
@@ -270,8 +310,9 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
                 </g>
               )
             })}
-            {wire && pendingStart && <line className="canvas-connection-line canvas-connection-preview"
-              x1={pendingStart.x + 108} y1={pendingStart.y} x2={wire.point.x} y2={wire.point.y} />}
+            {pendingStart && pendingEnd && <line className="canvas-connection-line canvas-connection-preview"
+              data-snapped={!!pendingTarget} x1={pendingStart.point.x + pendingStart.size.width / 2} y1={pendingStart.point.y}
+              x2={pendingEnd.x} y2={pendingEnd.y} />}
           </svg>
           <ul className="document-cards" role="list" aria-label="Document cards">
             {documents.map((card) => (
@@ -280,6 +321,7 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
                   if (element) cards.current.set(card.id, element)
                   else cards.current.delete(card.id)
                 }} className="canvas-card" data-selected={selected === card.id || openId === card.id}
+                  data-connect-target={wire?.targetId === card.id || undefined}
                   data-document-id={card.id} data-movable={canEdit} aria-expanded={openId === card.id}
                   aria-label={card.title} aria-description={card.preview || undefined} title="Double-click to open"
                   onKeyDown={(event) => {
@@ -318,16 +360,13 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
             ))}
           </ul>
         </div>
-        {!openId && connections.map((connection) => {
+        {!openId && !wire && lines.map(({ connection, start, end }) => {
           const key = connectionKey(connection)
           const active = selectedLine === key
           const related = selected === connection.firstId || selected === connection.secondId
           if (!active && (!related || !connection.label)) return null
-          const from = placed.get(connection.firstId)?.point
-          const to = placed.get(connection.secondId)?.point
-          if (!from || !to) return null
-          const x = view.x + (from.x + to.x) * view.scale / 2
-          const y = view.y + (from.y + to.y) * view.scale / 2
+          const x = view.x + (start.x + end.x) * view.scale / 2
+          const y = view.y + (start.y + end.y) * view.scale / 2
           return <CanvasConnectionLabel key={key} label={connection.label} active={active} canEdit={canEdit}
             busy={busy} style={{ left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)` }}
             onSelect={() => selectLine(key)} onSave={(label) => onConnectionLabel(connection, label)}
