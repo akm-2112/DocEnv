@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CanvasDocument, type DocumentCard } from './canvas-document'
 import { connectionKey, type CanvasCard, type Connection, type Point } from './canvas-layout'
-import { CanvasViewport } from './canvas-viewport'
+import { CanvasViewport, type CanvasViewportHandle } from './canvas-viewport'
 
 type Project = { name: string; role: 'view' | 'edit'; documents: CanvasCard[]; connections: Connection[] }
 type CanvasState =
@@ -17,6 +17,8 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   const [canvas, setCanvas] = useState<CanvasState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null)
+  const [createdDocumentId, setCreatedDocumentId] = useState<string | null>(null)
+  const viewport = useRef<CanvasViewportHandle>(null)
   const [closingDocument, setClosingDocument] = useState(false)
   const [unsavedBody, setUnsavedBody] = useState(false)
   const [unsavedTitle, setUnsavedTitle] = useState(false)
@@ -29,6 +31,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
 
   const finishClosingDocument = useCallback(() => {
     setOpenDocumentId(null)
+    setCreatedDocumentId(null)
     setClosingDocument(false)
   }, [])
 
@@ -61,6 +64,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     function connectStream() {
       const updates = new EventSource(`${projectUrl}/events`)
       stream = updates
+      updates.onopen = refresh
       updates.addEventListener('canvas', refresh)
       updates.onerror = () => {
         refresh()
@@ -112,10 +116,18 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   }, [projectUrl, attempt, onSessionExpired])
 
   async function createDocument() {
+    if (creating || openDocumentId) return
     setCreating(true)
     setCreateError('')
     try {
-      const response = await fetch(documentsUrl, { method: 'POST' })
+      const placement = viewport.current?.getCreationViewport()
+      const response = await fetch(documentsUrl, {
+        method: 'POST',
+        ...(placement && {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ viewport: placement }),
+        }),
+      })
       if (response.status === 401) {
         onSessionExpired()
         return
@@ -126,11 +138,12 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       }
       if (!response.ok) throw new Error('Document creation failed')
 
-      const card: DocumentCard = await response.json()
+      const card: CanvasCard = await response.json()
       refreshCanvas.current()
       setCanvas((current) => current.status === 'ready' && !current.documents.some(({ id }) => id === card.id)
         ? { ...current, documents: [...current.documents, card] }
         : current)
+      setCreatedDocumentId(card.id)
       setOpenDocumentId(card.id)
     } catch {
       setCreateError('Couldn’t create a document. Try again.')
@@ -198,6 +211,12 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     })
   }
 
+  const createButton = canvas.status === 'ready' && canvas.role === 'edit' && (
+    <button className="primary-action" type="button" disabled={creating || !!openDocument} onClick={createDocument}>
+      {creating ? 'Creating…' : 'Create document'}
+    </button>
+  )
+
   return (
     <section className="project-canvas-page" aria-label="Project">
       <header className="project-canvas-heading">
@@ -206,11 +225,8 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
           {canvas.status === 'ready' && <h1>{canvas.name}</h1>}
         </div>
         <div className="project-actions">
-          {canvas.status === 'ready' && (canvas.role === 'edit' ? (
-            <button className="create-document" type="button" disabled={creating || !!openDocument} onClick={createDocument}>
-              {creating ? 'Creating…' : 'Create document'}
-            </button>
-          ) : <span>View access</span>)}
+          {canvas.status === 'ready' && (canvas.role === 'view' ? <span>View access</span> :
+            canvas.documents.length > 0 && createButton)}
           {accountControls}
         </div>
       </header>
@@ -228,10 +244,12 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       {canvas.status === 'ready' && (
         <>
           {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
-          <CanvasViewport viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
+          <CanvasViewport ref={viewport} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
             busy={layoutBusy} onMove={moveCard} onConnectionChange={changeConnection} onConnectionLabel={labelConnection}
-            openId={openDocumentId} onOpen={setOpenDocumentId} onClose={closeDocument}
-            closing={closingDocument} onClosed={finishClosingDocument}>
+            openId={openDocumentId} revealId={createdDocumentId} onOpen={(id) => {
+              if (!creating) setOpenDocumentId(id)
+            }} onClose={closeDocument}
+            closing={closingDocument} onClosed={finishClosingDocument} emptyAction={createButton || undefined}>
             {openDocument && (
               <CanvasDocument key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
                 canEdit={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}

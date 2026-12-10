@@ -248,13 +248,13 @@ main.project-main { padding: 0; }
 
 .project-canvas-heading span { color: var(--muted); font-size: 0.875rem; }
 .project-actions button { padding: 0.4rem 0.7rem; font-size: 0.875rem; }
-.primary-action, .project-canvas-heading .create-document {
+.primary-action {
   background: var(--primary);
   border-color: var(--primary);
   color: var(--on-primary);
   font-weight: 600;
 }
-.primary-action:hover, .project-canvas-heading .create-document:hover { background: var(--primary-hover); }
+.primary-action:hover { background: var(--primary-hover); }
 
 .project-canvas {
   position: relative;
@@ -291,6 +291,8 @@ main.project-main { padding: 0; }
   color: var(--empty-text);
   pointer-events: none;
 }
+
+.canvas-empty button { pointer-events: auto; }
 
 .canvas-plane {
   position: absolute;

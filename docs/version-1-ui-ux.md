@@ -20,7 +20,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 
 - Fit the board on the first visit to an existing project. Restore the person’s own pan and zoom on return. Keep **Fit to view** available whenever they want the overview again.
 - Start a new project with one **Create document** button centered on the empty dotted board. Creating the first document puts an **Untitled** card at the center and zooms into it. The creation button then moves to the top bar.
-- Place later cards automatically in the nearest available space in the current view, then zoom into the new document. The card remains at its assigned position after closing and can be moved afterward.
+- Place later cards automatically in the nearest available space in the current view, then zoom into the new document. If the view is full, place the card in the nearest free space outside the view and pan to it before opening. The card remains at its assigned position after closing and can be moved afterward.
 - Keep the bottom-right zoom dock visible, including while a document is open in the canvas. It includes **Zoom out**, the zoom percentage, **Zoom in**, and **Fit to view**.
 - A card shows a small document icon, title, and up to two lines of preview. A restricted card shows its title and lock icon. Single-click selects a card and reveals its connection handle for editors. Double-click or keyboard **Enter** opens it. **Escape** clears selection.
 

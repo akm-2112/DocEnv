@@ -1,8 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { CanvasConnectionLabel } from './canvas-connection-label'
 import { cardEdgeToward, cardPosition, connectionBetween, connectionKey, defaultCardSize, type CanvasCard, type CardSize, type Connection, type Point } from './canvas-layout'
 import { fitCards, initialView, maxScale, minScale, readCanvasView, saveCanvasView, zoomCanvasView } from './canvas-view'
 import { animateDocument, phoneEditorQuery } from './document-motion'
+
+const canvasCoordinateLimit = 1_000_000
+function canvasCoordinate(value: number) {
+  return Math.max(-canvasCoordinateLimit, Math.min(canvasCoordinateLimit, Math.round(value)))
+}
+
+export type CanvasViewportHandle = {
+  getCreationViewport: () => (Point & CardSize) | undefined
+}
 
 type Gesture = { pointerId: number } & (
   | { kind: 'pan'; point: Point; moved: boolean }
@@ -10,7 +19,9 @@ type Gesture = { pointerId: number } & (
   | { kind: 'connect'; id: string }
 )
 
-export function CanvasViewport({ viewKey, documents, connections, canEdit, busy, onMove, onConnectionChange, onConnectionLabel, openId, onOpen, onClose, closing, onClosed, children }: {
+export function CanvasViewport({ ref, viewKey, documents, connections, canEdit, busy, onMove, onConnectionChange,
+  onConnectionLabel, openId, revealId, onOpen, onClose, closing, onClosed, emptyAction, children }: {
+  ref: Ref<CanvasViewportHandle>
   viewKey: string
   documents: CanvasCard[]
   connections: Connection[]
@@ -20,10 +31,12 @@ export function CanvasViewport({ viewKey, documents, connections, canEdit, busy,
   onConnectionChange: (connection: Connection, remove: boolean) => Promise<boolean>
   onConnectionLabel: (connection: Connection, label: string) => Promise<boolean>
   openId: string | null
+  revealId: string | null
   onOpen: (id: string) => void
   onClose: () => void
   closing: boolean
   onClosed: () => void
+  emptyAction?: ReactNode
   children?: ReactNode
 }) {
   const viewport = useRef<HTMLElement>(null)
@@ -45,6 +58,19 @@ export function CanvasViewport({ viewKey, documents, connections, canEdit, busy,
     size: cardSizes.get(card.id) ?? defaultCardSize,
     point: dragged?.id === card.id ? dragged.point : cardPosition(card, index),
   }]))
+
+  useImperativeHandle(ref, () => ({
+    getCreationViewport() {
+      const element = viewport.current
+      if (!element?.clientWidth || !element.clientHeight) return
+      return {
+        x: canvasCoordinate(-view.x / view.scale),
+        y: canvasCoordinate(-view.y / view.scale),
+        width: Math.max(1, Math.min(canvasCoordinateLimit * 4, Math.round(element.clientWidth / view.scale))),
+        height: Math.max(1, Math.min(canvasCoordinateLimit * 4, Math.round(element.clientHeight / view.scale))),
+      }
+    },
+  }), [view])
 
   const lines = connections.flatMap((connection) => {
     const from = placed.get(connection.firstId)
@@ -116,8 +142,8 @@ export function CanvasViewport({ viewKey, documents, connections, canEdit, busy,
 
   useLayoutEffect(() => {
     const previous = presentedDocument.current
-    presentedDocument.current = openId
     if (!openId) {
+      presentedDocument.current = null
       if (previous) cards.current.get(previous)?.focus({ preventScroll: true })
       return
     }
@@ -133,13 +159,23 @@ export function CanvasViewport({ viewKey, documents, connections, canEdit, busy,
     const visibleCard = card && bounds && card.right > bounds.left && card.left < bounds.right &&
       card.bottom > bounds.top && card.top < bounds.bottom ? card : undefined
 
+    if (!closing && previous !== openId && revealId === openId && card && bounds &&
+      (card.left < bounds.left || card.top < bounds.top || card.right > bounds.right || card.bottom > bounds.bottom)) {
+      const dx = bounds.left + bounds.width / 2 - (card.left + card.width / 2)
+      const dy = bounds.top + bounds.height / 2 - (card.top + card.height / 2)
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        setView({ ...view, x: view.x + dx, y: view.y + dy })
+        return
+      }
+    }
+    presentedDocument.current = openId
     if (closing) {
       const animation = animateDocument(target, 'close', visibleCard)
       void animation.finished.then(onClosed, () => {})
       return () => animation.cancel()
     }
     if (previous !== openId) animateDocument(target, 'open', visibleCard)
-  }, [openId, closing, onClosed])
+  }, [openId, revealId, closing, onClosed, view])
 
   function selectLine(key: string) {
     setSelectedLine(key)
@@ -226,10 +262,9 @@ export function CanvasViewport({ viewKey, documents, connections, canEdit, busy,
   }
 
   function movedPosition(gesture: Extract<Gesture, { kind: 'move' }>, event: PointerEvent): Point {
-    const limit = (value: number) => Math.max(-1_000_000, Math.min(1_000_000, Math.round(value)))
     return {
-      x: limit(gesture.origin.x + (event.clientX - gesture.start.x) / view.scale),
-      y: limit(gesture.origin.y + (event.clientY - gesture.start.y) / view.scale),
+      x: canvasCoordinate(gesture.origin.x + (event.clientX - gesture.start.x) / view.scale),
+      y: canvasCoordinate(gesture.origin.y + (event.clientY - gesture.start.y) / view.scale),
     }
   }
 
@@ -292,7 +327,9 @@ export function CanvasViewport({ viewKey, documents, connections, canEdit, busy,
             setSelectedLine(null)
           }
         }}>
-        {documents.length === 0 && <p className="canvas-empty">No documents yet.</p>}
+        {documents.length === 0 && (
+          <div className="canvas-empty">{emptyAction ?? 'No documents yet.'}</div>
+        )}
         <div className="canvas-plane" inert={!!openId}
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
           <svg className="canvas-connections" width="1" height="1" aria-label="Document connections">
