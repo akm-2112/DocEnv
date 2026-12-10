@@ -1,6 +1,6 @@
 import { yUndoPluginKey } from '@tiptap/y-tiptap'
 import { type Editor, useEditorState } from '@tiptap/react'
-import { useEffect, useRef, useState, type ButtonHTMLAttributes } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes } from 'react'
 import { DocumentInsert, type InsertKind } from './document-insert'
 import { DocumentMarkdown } from './document-markdown'
 
@@ -8,12 +8,15 @@ const icons = {
   Undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   Redo: 'm15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3',
   Heading: 'M5 5v14M19 5v14M5 12h14',
+  Paragraph: 'M15 4v16m4-16v16m-4-16h6M15 4h-4a5 5 0 0 0 0 10h4',
   Bold: 'M6 12h8a4 4 0 0 1 0 8H6V4h7a4 4 0 0 1 0 8',
   Italic: 'M11 4h8M5 20h8m2-16L9 20',
   'Bulleted list': 'M9 6h12M9 12h12M9 18h12M3 6h.1M3 12h.1M3 18h.1',
   'Numbered list': 'M10 6h11M10 12h11M10 18h11M3 5l2-1v4m-2 7a2 2 0 1 1 3 1.7L3 20h4',
   Link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
   Image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M16 9h.1',
+  'Inline code': 'm8 7-5 5 5 5m8-10 5 5-5 5',
+  'Block quote': 'M10 7H4v6h6c0 3-1 4-3 5M20 7h-6v6h6c0 3-1 4-3 5',
   'Code block': 'm8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18',
   'Collapse formatting': 'm6 15 6-6 6 6',
   'Expand formatting': 'm6 9 6 6 6-6',
@@ -29,40 +32,77 @@ function ToolIcon({ label }: { label: keyof typeof icons }) {
   )
 }
 
-function ToolButton({ label, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: keyof typeof icons }) {
+type Icon = keyof typeof icons
+type Dropdown = 'Heading' | 'Text style' | 'Lists'
+type Panel = Dropdown | InsertKind | 'more'
+const headingLevels = [1, 2, 3, 4, 5, 6] as const
+
+function ToolButton({ icon, label = icon, dropdown = false, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
+  icon: Icon
+  label?: string
+  dropdown?: boolean
+}) {
   return (
     <button {...props} type="button" className={`document-tool-button ${className}`} aria-label={label} data-tooltip={label}>
-      <ToolIcon label={label} />
+      <ToolIcon label={icon} />
+      {dropdown && (
+        <svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor"
+          strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="m2.5 4.5 3.5 3 3.5-3" />
+        </svg>
+      )}
+    </button>
+  )
+}
+
+function ToolOption({ label, icon, active, onClick }: {
+  label: string
+  icon: Icon
+  active?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button type="button" aria-pressed={active} onClick={onClick}>
+      <ToolIcon label={icon} />
+      {label}
     </button>
   )
 }
 
 const formats = {
-  Heading: { active: (editor: Editor) => editor.isActive('heading', { level: 2 }), run: (editor: Editor) => editor.chain().focus().toggleHeading({ level: 2 }).run() },
-  Bold: { active: (editor: Editor) => editor.isActive('bold'), run: (editor: Editor) => editor.chain().focus().toggleBold().run() },
-  Italic: { active: (editor: Editor) => editor.isActive('italic'), run: (editor: Editor) => editor.chain().focus().toggleItalic().run() },
-  'Bulleted list': { active: (editor: Editor) => editor.isActive('bulletList'), run: (editor: Editor) => editor.chain().focus().toggleBulletList().run() },
-  'Numbered list': { active: (editor: Editor) => editor.isActive('orderedList'), run: (editor: Editor) => editor.chain().focus().toggleOrderedList().run() },
-  'Code block': { active: (editor: Editor) => editor.isActive('codeBlock'), run: (editor: Editor) => editor.chain().focus().toggleCodeBlock().run() },
+  Bold: { type: 'bold', run: (editor: Editor) => editor.chain().focus().toggleBold().run() },
+  Italic: { type: 'italic', run: (editor: Editor) => editor.chain().focus().toggleItalic().run() },
+  'Bulleted list': { type: 'bulletList', run: (editor: Editor) => editor.chain().focus().toggleBulletList().run() },
+  'Numbered list': { type: 'orderedList', run: (editor: Editor) => editor.chain().focus().toggleOrderedList().run() },
+  'Inline code': { type: 'code', run: (editor: Editor) => editor.chain().focus().toggleCode().run() },
+  'Block quote': { type: 'blockquote', run: (editor: Editor) => editor.chain().focus().toggleBlockquote().run() },
+  'Code block': { type: 'codeBlock', run: (editor: Editor) => editor.chain().focus().toggleCodeBlock().run() },
 }
-const textFormats = ['Heading', 'Bold', 'Italic', 'Bulleted list', 'Numbered list'] as const
+type Format = keyof typeof formats
+const textStyles = ['Bold', 'Italic'] as const
+const listStyles = ['Bulleted list', 'Numbered list'] as const
+
+function isDropdown(panel: Panel | null): panel is Dropdown {
+  return panel === 'Heading' || panel === 'Text style' || panel === 'Lists'
+}
 
 export function DocumentToolbar({ editor, title, editable }: { editor: Editor; title: string; editable: boolean }) {
   const [collapsed, setCollapsed] = useState(false)
-  const [panel, setPanel] = useState<InsertKind | 'more' | null>(null)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [dropdownOffset, setDropdownOffset] = useState(0)
+  const dropdownPanel = useRef<HTMLDivElement>(null)
+  const dropdownTrigger = useRef<HTMLButtonElement>(null)
   const [tooltip, setTooltip] = useState('')
   const [history, setHistory] = useState({ undo: false, redo: false })
   const toolbar = useRef<HTMLDivElement>(null)
   const active = useEditorState({ editor, selector: ({ editor }) => ({
-    Heading: formats.Heading.active(editor),
-    Bold: formats.Bold.active(editor),
-    Italic: formats.Italic.active(editor),
-    'Bulleted list': formats['Bulleted list'].active(editor),
-    'Numbered list': formats['Numbered list'].active(editor),
-    'Code block': formats['Code block'].active(editor),
+    heading: headingLevels.find(level => editor.isActive('heading', { level })),
+    paragraph: editor.isActive('paragraph'),
+    formats: Object.fromEntries(Object.entries(formats).map(([label, { type }]) => [label, editor.isActive(type)])),
   }) })
   const moreOpen = panel === 'more'
   const showTools = editable && !collapsed
+  const dropdownOpen = showTools && isDropdown(panel) ? panel : null
 
   useEffect(() => {
     const manager = yUndoPluginKey.getState(editor.state)?.undoManager
@@ -90,30 +130,55 @@ export function DocumentToolbar({ editor, title, editable }: { editor: Editor; t
     return () => document.removeEventListener('pointerdown', dismiss)
   }, [panel])
 
+  useLayoutEffect(() => {
+    if (dropdownOpen) dropdownPanel.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+  }, [dropdownOpen])
+
   function closeMore() {
     setPanel(null)
     toolbar.current?.querySelector<HTMLButtonElement>('[aria-label="More"]')?.focus({ preventScroll: true })
   }
 
-  function runFormat(label: keyof typeof formats) {
+  function runFormat(label: Format) {
     setPanel(null)
     formats[label].run(editor)
   }
 
-  function format(label: keyof typeof formats) {
-    return <ToolButton key={label} label={label} aria-pressed={active?.[label] ?? false}
-      className={label === 'Code block' ? 'document-wide-tool' : undefined} onClick={() => runFormat(label)} />
+  function formatOption(label: Format) {
+    return <ToolOption key={label} label={label} icon={label} active={active?.formats[label] ?? false}
+      onClick={() => runFormat(label)} />
+  }
+
+  function dropdown(label: Dropdown, icon: Icon, selected: boolean) {
+    return <ToolButton label={label} icon={icon} dropdown className="document-dropdown-trigger"
+      aria-expanded={panel === label} data-active={selected || undefined} onClick={(event) => {
+        if (panel === label) {
+          setPanel(null)
+          return
+        }
+        const element = toolbar.current
+        if (!element) return
+        const bounds = element.getBoundingClientRect()
+        const offset = event.currentTarget.getBoundingClientRect().left - bounds.left
+        if (bounds.width) setDropdownOffset(offset * element.offsetWidth / bounds.width)
+        dropdownTrigger.current = event.currentTarget
+        setPanel(label)
+      }} />
   }
 
   return (
     <div className="document-toolbar" data-compact={!showTools || undefined} ref={toolbar}
       onBlur={(event) => {
-        if (moreOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setPanel(null)
+        if ((moreOpen || dropdownOpen) && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setPanel(null)
       }}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !moreOpen) return
+        if (event.key !== 'Escape' || (!moreOpen && !dropdownOpen)) return
         event.stopPropagation()
-        closeMore()
+        if (moreOpen) closeMore()
+        else {
+          setPanel(null)
+          dropdownTrigger.current?.focus({ preventScroll: true })
+        }
       }}>
       <div className="document-tool-row" role="group" aria-label="Document tools"
         onPointerOver={(event) => {
@@ -125,35 +190,63 @@ export function DocumentToolbar({ editor, title, editable }: { editor: Editor; t
         onFocus={(event) => setTooltip(event.target.matches(':focus-visible') ? event.target.dataset.tooltip ?? '' : '')}
         onBlur={() => setTooltip('')}
         onClick={() => setTooltip('')}>
-        {editable && <ToolButton label={collapsed ? 'Expand formatting' : 'Collapse formatting'}
+        {editable && <ToolButton icon={collapsed ? 'Expand formatting' : 'Collapse formatting'}
           aria-expanded={!collapsed} onClick={() => {
             setCollapsed(!collapsed)
             setPanel(null)
           }} />}
         {showTools && (
           <div className="document-tool-scroll">
-            <ToolButton label="Undo" disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()} />
-            <ToolButton label="Redo" disabled={!history.redo} onClick={() => editor.chain().focus().redo().run()} />
-            {textFormats.map(format)}
-            <ToolButton label="Link" aria-expanded={panel === 'link'} onClick={() => setPanel(panel === 'link' ? null : 'link')} />
-            <ToolButton label="Image" className="document-wide-tool" aria-expanded={panel === 'image'} onClick={() => setPanel(panel === 'image' ? null : 'image')} />
-            {format('Code block')}
+            <ToolButton icon="Undo" disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()} />
+            <ToolButton icon="Redo" disabled={!history.redo} onClick={() => editor.chain().focus().redo().run()} />
+            {dropdown('Heading', 'Heading', active?.heading !== undefined)}
+            {dropdown('Text style', 'Bold', textStyles.some(label => active?.formats[label]))}
+            {dropdown('Lists', 'Bulleted list', listStyles.some(label => active?.formats[label]))}
+            <ToolButton icon="Link" aria-expanded={panel === 'link'} onClick={() => setPanel(panel === 'link' ? null : 'link')} />
+            <ToolButton icon="Image" className="document-wide-tool" aria-expanded={panel === 'image'} onClick={() => setPanel(panel === 'image' ? null : 'image')} />
+            <ToolButton icon="Code block" className="document-wide-tool" aria-pressed={active?.formats['Code block'] ?? false}
+              onClick={() => runFormat('Code block')} />
           </div>
         )}
-        <ToolButton label="More" aria-expanded={moreOpen} onClick={() => setPanel(moreOpen ? null : 'more')} />
+        <ToolButton icon="More" aria-expanded={moreOpen} onClick={() => setPanel(moreOpen ? null : 'more')} />
       </div>
       {tooltip && !panel && <span className="document-tooltip" aria-hidden="true">{tooltip}</span>}
-      <div className="document-more document-tool-panel" role="group" aria-label="More document tools" hidden={!moreOpen}>
+      {dropdownOpen && (
+        <div ref={dropdownPanel} className="document-format-panel document-tool-options document-tool-panel"
+          role="group" aria-label={dropdownOpen === 'Heading' ? 'Heading levels' : dropdownOpen}
+          style={{ left: `clamp(0px, ${dropdownOffset}px, max(0px, 100% - 12rem))` }}>
+          {dropdownOpen === 'Heading' ? (
+            <>
+              <ToolOption label="Paragraph" icon="Paragraph" active={active?.paragraph && active.heading === undefined}
+                onClick={() => {
+                  setPanel(null)
+                  editor.chain().focus().setParagraph().run()
+                }} />
+              {headingLevels.map(level => (
+                <ToolOption key={level} label={`Heading ${level}`} icon="Heading" active={active?.heading === level}
+                  onClick={() => {
+                    setPanel(null)
+                    editor.chain().focus().setHeading({ level }).run()
+                  }} />
+              ))}
+            </>
+          ) : (dropdownOpen === 'Text style' ? textStyles : listStyles).map(formatOption)}
+        </div>
+      )}
+      <div className="document-more document-tool-options document-tool-panel" role="group" aria-label="More document tools" hidden={!moreOpen}>
         {editable && (
-          <div className="document-more-format" role="group" aria-label="Formatting">
-            <button type="button" onClick={() => setPanel('image')}><ToolIcon label="Image" />Image</button>
-            <button type="button" aria-pressed={active?.['Code block'] ?? false}
-              onClick={() => runFormat('Code block')}><ToolIcon label="Code block" />Code block</button>
+          <div role="group" aria-label="Formatting">
+            {formatOption('Inline code')}
+            {formatOption('Block quote')}
+            <div className="document-more-format">
+              <ToolOption label="Image" icon="Image" onClick={() => setPanel('image')} />
+              {formatOption('Code block')}
+            </div>
           </div>
         )}
         <DocumentMarkdown editor={editor} title={title} canImport={editable} onExport={closeMore} />
       </div>
-      {editable && panel && panel !== 'more' &&
+      {editable && (panel === 'link' || panel === 'image') &&
         <DocumentInsert key={panel} editor={editor} kind={panel} onClose={() => setPanel(null)} />}
     </div>
   )

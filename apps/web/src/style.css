@@ -508,7 +508,7 @@ main.project-main { padding: 0; }
   position: sticky;
   z-index: 2;
   top: 0.5rem;
-  width: min(100%, max(75%, 31rem));
+  width: min(100%, max(75%, 26rem));
   margin: 1rem auto 0;
   transition: width 180ms ease-out;
 }
@@ -547,10 +547,17 @@ main.project-main { padding: 0; }
   border-radius: 50%;
   background: transparent;
 }
+.document-tool-row .document-dropdown-trigger {
+  display: flex;
+  flex-basis: 2.8rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+}
 .document-tool-button:last-child { margin-inline-start: auto; }
 .document-tool-scroll .document-tool-button:last-child { margin-inline-start: 0; }
 .document-tool-row .document-tool-button:is(:hover, :focus-visible) { background: var(--hover); }
-.document-tool-row .document-tool-button:is([aria-pressed="true"], [aria-expanded="true"]:not(:first-child)) {
+.document-tool-row .document-tool-button:is([aria-pressed="true"], [data-active], [aria-expanded="true"]:not(:first-child)) {
   color: var(--focus);
   background: var(--selected);
 }
@@ -606,8 +613,16 @@ main.project-main { padding: 0; }
   box-shadow: 0 6px 20px var(--dock-shadow);
 }
 .document-more { width: 12rem; }
+.document-format-panel {
+  inset-inline-end: auto;
+  width: min(12rem, 100%);
+  box-sizing: border-box;
+  max-height: min(21rem, 50dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
 .document-toolbar[data-compact] .document-more { inset-inline-end: -3rem; }
-.document-more button {
+.document-tool-options button {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -615,7 +630,7 @@ main.project-main { padding: 0; }
   border-color: transparent;
   text-align: start;
 }
-.document-more button[aria-pressed="true"] { background: var(--selected); }
+.document-tool-options button[aria-pressed="true"] { background: var(--selected); }
 .document-more-format { display: none; }
 .document-toolbar[data-compact] .document-more-format { display: block; }
 .document-toolbar button:disabled { cursor: default; }
@@ -641,6 +656,11 @@ main.project-main { padding: 0; }
 }
 .rich-document:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
 .rich-document pre { padding: 0.75rem; overflow-x: auto; border-radius: 0.375rem; background: var(--hover); }
+.rich-document :not(pre) > code {
+  padding: 0.08em 0.25em;
+  border-radius: 0.25rem;
+  background: var(--hover);
+}
 .rich-document blockquote { padding-left: 0.75rem; border-left: 2px solid var(--control-border); }
 
 button {
