@@ -1,9 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { CanvasAction } from './canvas-action'
 import { ProjectInviteForm } from './project-invite'
+import { ProjectPreview, type ProjectPreviewLayout } from './project-preview'
 
 type Project = {
   id: string
   name: string
+  preview?: ProjectPreviewLayout
+  canManageInvites: boolean
 }
 
 type ProjectListData = {
@@ -17,14 +21,89 @@ type ProjectList =
   | ({ status: 'ready' } & ProjectListData)
   | { status: 'error' }
 
+type ActiveDialog = { kind: 'create' } | { kind: 'invites'; project: Project }
+
+function ProjectActions({ project, onInvite }: { project: Project; onInvite: () => void }) {
+  const [open, setOpen] = useState(false)
+  const actions = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menuId = useId()
+
+  useEffect(() => {
+    if (!open) return
+    function dismiss(event: PointerEvent) {
+      if (event.target instanceof Node && !actions.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', dismiss)
+    return () => document.removeEventListener('pointerdown', dismiss)
+  }, [open])
+
+  function closeMenu() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
+  return (
+    <div className="project-actions-menu" ref={actions} onKeyDown={(event) => {
+      if (event.key !== 'Escape' || !open) return
+      event.stopPropagation()
+      closeMenu()
+    }} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+    }}>
+      <CanvasAction icon="more" label={`Actions for ${project.name}`} ref={trigger}
+        aria-expanded={open} aria-controls={open ? menuId : undefined} onClick={() => setOpen(!open)} />
+      {open && (
+        <div className="project-action-options" id={menuId} role="group" aria-label="Project actions">
+          <button type="button" onClick={() => {
+            closeMenu()
+            onInvite()
+          }}>Manage invitations</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function WorkspaceDialog({ title, context, busy = false, onClose, children }: {
+  title: string
+  context?: string
+  busy?: boolean
+  onClose: () => void
+  children: ReactNode
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const headingId = useId()
+  const contextId = useId()
+
+  useLayoutEffect(() => {
+    const element = dialog.current
+    if (!element || element.open) return
+    element.showModal()
+    element.querySelector<HTMLElement>('[data-initial-focus]')?.focus({ preventScroll: true })
+  }, [])
+
+  return (
+    <dialog className="workspace-dialog" ref={dialog} aria-labelledby={headingId}
+      aria-describedby={context ? contextId : undefined} onClose={onClose}
+      onCancel={(event) => { if (busy) event.preventDefault() }}>
+      <header className="workspace-dialog-heading">
+        <h2 id={headingId}>{title}</h2>
+        <CanvasAction icon="close" label={`Close ${title.toLowerCase()}`} disabled={busy} onClick={() => dialog.current?.close()} />
+      </header>
+      {context && <p id={contextId} className="workspace-dialog-context">{context}</p>}
+      {children}
+    </dialog>
+  )
+}
+
 export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [list, setList] = useState<ProjectList>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
-  const [createdMessage, setCreatedMessage] = useState('')
-  const [inviteProjectId, setInviteProjectId] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<ActiveDialog | null>(null)
 
   useEffect(() => {
     const request = new AbortController()
@@ -54,10 +133,16 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
     setAttempt((current) => current + 1)
   }
 
+  function openCreate() {
+    setName('')
+    setCreateError('')
+    setDialog({ kind: 'create' })
+  }
+
   async function createProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (creating) return
     setCreateError('')
-    setCreatedMessage('')
 
     const projectName = name.trim()
     if (!projectName) {
@@ -78,10 +163,8 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
       }
       if (!response.ok) throw new Error('Project creation failed')
 
-      const project: Project = await response.json()
-      setName('')
-      setCreatedMessage(`Created ${project.name}.`)
-      setAttempt((current) => current + 1)
+      const project: Pick<Project, 'id'> = await response.json()
+      window.location.assign(`/projects/${encodeURIComponent(project.id)}`)
     } catch {
       setCreateError('Couldn’t create the project. Try again.')
     } finally {
@@ -91,32 +174,12 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
 
   return (
     <section aria-labelledby="projects-heading">
-      <h1 id="projects-heading">Projects</h1>
-      {list.status === 'ready' && list.canCreateProject && (
-        <form className="state project-form" onSubmit={createProject}>
-          <div className="project-form-fields">
-            <label>
-              Project name
-              <input
-                name="name"
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value)
-                  setCreateError('')
-                }}
-                aria-invalid={!!createError && !name.trim() ? true : undefined}
-                disabled={creating}
-                required
-              />
-            </label>
-            <button type="submit" disabled={creating}>
-              {creating ? 'Creating…' : 'Create project'}
-            </button>
-          </div>
-          {createError && <p role="alert">{createError}</p>}
-        </form>
-      )}
-      {createdMessage && <p role="status">{createdMessage}</p>}
+      <header className="workspace-projects-heading">
+        <h1 id="projects-heading">Projects</h1>
+        {list.status === 'ready' && list.canCreateProject && (
+          <button className="primary-action" type="button" aria-haspopup="dialog" onClick={openCreate}>Create project</button>
+        )}
+      </header>
       {list.status === 'loading' && <p role="status">Loading projects…</p>}
       {list.status === 'error' && (
         <div className="state">
@@ -129,28 +192,44 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
           ? <p className="state">No projects yet.</p>
           : (
             <ul className="project-list" role="list" aria-label="Saved projects">
-              {list.projects.map((project) => (
-                <li key={project.id}>
-                  <div className="project-card-heading">
-                    <a href={`/projects/${project.id}`}>{project.name}</a>
-                    {list.canInviteToProjects && (
-                      <button
-                        type="button"
-                        aria-label={`Invite to ${project.name}`}
-                        aria-expanded={inviteProjectId === project.id}
-                        onClick={() => setInviteProjectId((current) => current === project.id ? null : project.id)}
-                      >
-                        Invite
-                      </button>
-                    )}
-                  </div>
-                  {list.canInviteToProjects && inviteProjectId === project.id && (
-                    <ProjectInviteForm projectId={project.id} onSessionExpired={onSessionExpired} />
-                  )}
-                </li>
-              ))}
+              {list.projects.map((project) => {
+                const canInvite = list.canInviteToProjects && project.canManageInvites
+                return (
+                  <li className="project-card" key={project.id} data-has-actions={canInvite || undefined}>
+                    <a className="project-card-link" href={`/projects/${encodeURIComponent(project.id)}`}>
+                      <ProjectPreview layout={project.preview} />
+                      <span className="project-card-name">{project.name}</span>
+                    </a>
+                    {canInvite && <ProjectActions project={project} onInvite={() => setDialog({ kind: 'invites', project })} />}
+                  </li>
+                )
+              })}
             </ul>
           )
+      )}
+      {dialog?.kind === 'create' && (
+        <WorkspaceDialog title="Create project" busy={creating} onClose={() => setDialog(null)}>
+          <form className="project-form" onSubmit={createProject}>
+            <label>
+              Project name
+              <input name="name" value={name} data-initial-focus required readOnly={creating}
+                aria-invalid={!!createError && !name.trim() || undefined}
+                onChange={(event) => {
+                  setName(event.target.value)
+                  setCreateError('')
+                }} />
+            </label>
+            {createError && <p role="alert">{createError}</p>}
+            <button className="primary-action" type="submit" disabled={creating}>
+              {creating ? 'Creating…' : 'Create project'}
+            </button>
+          </form>
+        </WorkspaceDialog>
+      )}
+      {dialog?.kind === 'invites' && (
+        <WorkspaceDialog title="Manage invitations" context={dialog.project.name} onClose={() => setDialog(null)}>
+          <ProjectInviteForm projectId={dialog.project.id} onSessionExpired={onSessionExpired} />
+        </WorkspaceDialog>
       )}
     </section>
   )

@@ -62,7 +62,9 @@ input, select { color: inherit; background: var(--surface); }
 }
 
 .header-content { justify-content: space-between; }
-.account { font-weight: 400; }
+.account { min-width: 0; font-weight: 400; }
+.account > span { min-width: 0; overflow-wrap: anywhere; }
+.account > button { white-space: nowrap; }
 
 .sign-in { max-width: 24rem; }
 .sign-in label { display: grid; gap: 0.25rem; margin-bottom: 1rem; }
@@ -77,16 +79,25 @@ input, select { color: inherit; background: var(--surface); }
 main { padding-block: clamp(2rem, 6vw, 4rem); }
 h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.75rem); }
 
+.workspace-projects-heading, .workspace-dialog-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.workspace-projects-heading { margin-bottom: 1.4rem; }
+.workspace-projects-heading h1, .workspace-dialog-heading h2 { margin: 0; }
 .project-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
   padding: 0;
   margin: 0;
   list-style: none;
 }
 
-.project-list > li, .state {
+.state {
   margin: 0;
   padding: 1rem 1.25rem;
   overflow-wrap: anywhere;
@@ -94,17 +105,87 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.75rem); }
   border-radius: 0.75rem;
   background: var(--surface);
 }
-
-.project-card-heading {
+.project-card {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-weight: 600;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+.project-card:is(:hover, :focus-within) {
+  border-color: var(--hover-border);
+  box-shadow: 0 5px 18px var(--card-shadow);
+}
+.project-card:has(.project-action-options) { z-index: 1; }
+.project-card-link {
+  display: block;
+  width: 100%;
+  border-radius: inherit;
+  text-decoration: none;
+  color: var(--text);
+}
+.project-card-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.project-preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 940 / 500;
+  border-radius: 0.75rem 0.75rem 0 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: radial-gradient(circle, color-mix(in srgb, var(--canvas-dot) 50%, transparent) 0.75px, transparent 1px)
+    center / 13px 13px var(--canvas);
+}
+.project-preview line { stroke: var(--connection); stroke-width: 1; }
+.project-preview rect { fill: var(--surface); stroke: var(--canvas-border); stroke-width: 1; }
+.project-card-name {
+  display: block;
+  padding: 0.95rem 1rem;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.project-card[data-has-actions] .project-card-name { padding-inline-end: 3.5rem; }
+.project-actions-menu {
+  position: absolute;
+  inset-inline-end: 0.5rem;
+  bottom: 0.4rem;
+}
+.project-actions-menu .canvas-action-icon { border-color: transparent; }
+.project-actions-menu .canvas-action .document-tooltip { inset-inline: auto 0; }
+.project-action-options {
+  position: absolute;
+  top: calc(100% + 0.3rem);
+  inset-inline-end: 0;
+  width: max-content;
+  padding: 0.2rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--surface);
+  box-shadow: 0 6px 20px var(--dock-shadow);
+}
+.project-action-options button { border-color: transparent; }
+.workspace-dialog {
+  box-sizing: border-box;
+  width: min(100% - 1.5rem, 32rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 1rem 1.15rem 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: 0.85rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 15px 45px var(--editor-shadow);
+}
+.workspace-dialog::backdrop { background: #0006; }
+.workspace-dialog-heading h2 { font-size: 1.25rem; }
+.workspace-dialog .canvas-action .document-tooltip { inset-inline: auto 0; }
+.workspace-dialog-context { color: var(--muted); overflow-wrap: anywhere; margin: 0.25rem 0 1rem; }
+.workspace-dialog .project-form { display: grid; gap: 0.85rem; margin: 1rem 0 0; }
+.workspace-dialog .project-form button { justify-self: end; }
+@media (prefers-reduced-motion: reduce) {
+  .project-card { transition: none; }
 }
 
-.project-card-heading a { min-width: 0; }
 .project-invite { margin-top: 1rem; }
 .project-invite p { margin: 0.75rem 0 0; }
 .project-invite-result { display: grid; gap: 0.5rem; }
@@ -114,7 +195,6 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.75rem); }
 .project-invite-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
 .state p { margin: 0 0 0.75rem; }
 
-.project-form { margin-bottom: 1.25rem; }
 .project-form-fields {
   display: flex;
   flex-wrap: wrap;
@@ -122,7 +202,6 @@ h1 { margin: 0 0 1.25rem; font-size: clamp(2rem, 5vw, 2.75rem); }
   gap: 0.75rem;
 }
 .project-form label, .project-invite-field { display: grid; gap: 0.25rem; min-width: 0; }
-.project-form label { flex: 1 1 16rem; }
 .project-invite-field { flex: 1 1 12rem; }
 .project-form p { margin: 0.75rem 0 0; }
 input[aria-invalid="true"] { border-color: var(--invalid); }
@@ -169,13 +248,13 @@ main.project-main { padding: 0; }
 
 .project-canvas-heading span { color: var(--muted); font-size: 0.875rem; }
 .project-actions button { padding: 0.4rem 0.7rem; font-size: 0.875rem; }
-.project-canvas-heading .create-document {
+.primary-action, .project-canvas-heading .create-document {
   background: var(--primary);
   border-color: var(--primary);
   color: var(--on-primary);
   font-weight: 600;
 }
-.project-canvas-heading .create-document:hover { background: var(--primary-hover); }
+.primary-action:hover, .project-canvas-heading .create-document:hover { background: var(--primary-hover); }
 
 .project-canvas {
   position: relative;

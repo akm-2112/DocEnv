@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { CanvasConnectionLabel } from './canvas-connection-label'
-import { cardEdgeToward, connectionBetween, connectionKey, type CanvasCard, type CardSize, type Connection, type Point } from './canvas-layout'
+import { cardEdgeToward, cardPosition, connectionBetween, connectionKey, defaultCardSize, type CanvasCard, type CardSize, type Connection, type Point } from './canvas-layout'
 import { fitCards, initialView, maxScale, minScale, readCanvasView, saveCanvasView, zoomCanvasView } from './canvas-view'
 import { animateDocument, phoneEditorQuery } from './document-motion'
 
@@ -9,13 +9,6 @@ const minGridSpacing = 18
 const gridFadeStart = 0.55
 const gridFadeEnd = 0.9
 const maxGridOpacity = 0.42
-const defaultCardSize = { width: 216, height: 78 }
-const columns = [0, 1, -1]
-
-function cardPosition(card: CanvasCard, index: number): Point {
-  const row = Math.floor(index / columns.length)
-  return { x: card.x ?? 270 * columns[index % columns.length], y: card.y ?? 142 * row }
-}
 
 type Gesture = { pointerId: number } & (
   | { kind: 'pan'; point: Point; moved: boolean }
