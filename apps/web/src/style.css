@@ -278,7 +278,7 @@ main.project-main { padding: 0; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle, var(--canvas-dot) 0.9px, transparent 1px) center / 28px 28px;
+  background: radial-gradient(circle, var(--canvas-dot) 0.9px, transparent 1px) center / 22px 22px;
   opacity: 0.34;
 }
 
