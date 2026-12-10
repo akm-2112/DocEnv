@@ -1,14 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { CanvasConnectionLabel } from './canvas-connection-label'
 import { cardEdgeToward, cardPosition, connectionBetween, connectionKey, defaultCardSize, type CanvasCard, type CardSize, type Connection, type Point } from './canvas-layout'
 import { fitCards, initialView, maxScale, minScale, readCanvasView, saveCanvasView, zoomCanvasView } from './canvas-view'
 import { animateDocument, phoneEditorQuery } from './document-motion'
-
-const gridSpacing = 24
-const minGridSpacing = 18
-const gridFadeStart = 0.55
-const gridFadeEnd = 0.9
-const maxGridOpacity = 0.42
 
 type Gesture = { pointerId: number } & (
   | { kind: 'pan'; point: Point; moved: boolean }
@@ -271,8 +265,6 @@ export function CanvasViewport({ viewKey, documents, connections, canEdit, busy,
   const pendingStart = wire && placed.get(wire.id)
   const pendingTarget = wire?.targetId ? placed.get(wire.targetId) : undefined
   const pendingEnd = pendingStart && pendingTarget ? cardEdgeToward(pendingTarget, pendingStart.point) : wire?.point
-  const dotSpacing = Math.max(minGridSpacing, gridSpacing * view.scale)
-  const gridVisibility = Math.min(1, Math.max(0, (view.scale - gridFadeStart) / (gridFadeEnd - gridFadeStart)))
 
   function zoom(factor: number) {
     setView((current) => zoomCanvasView(current ?? initialView, factor, initialView))
@@ -299,12 +291,7 @@ export function CanvasViewport({ viewKey, documents, connections, canEdit, busy,
             setSelected(null)
             setSelectedLine(null)
           }
-        }}
-        style={{
-          '--canvas-grid-opacity': gridVisibility * maxGridOpacity,
-          backgroundSize: `${dotSpacing}px ${dotSpacing}px`,
-          backgroundPosition: `calc(50% + ${view.x}px) calc(50% + ${view.y}px)`,
-        } as CSSProperties}>
+        }}>
         {documents.length === 0 && <p className="canvas-empty">No documents yet.</p>}
         <div className="canvas-plane" inert={!!openId}
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>

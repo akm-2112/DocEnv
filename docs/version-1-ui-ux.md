@@ -6,7 +6,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 
 - Put the theme switcher in the top bar on the workspace home and project canvas. Offer **Light**, **Dark**, and **System**, with System as the default. Apply changes immediately throughout DocEnv and remember the preference in the browser.
 - Show a sun for Light, a moon for Dark, and a monitor for System. Opening the button shows all three choices and marks the current preference with a checkmark.
-- Use pure white (`#fff`) for the Light canvas and pure black (`#000`) for the Dark canvas. Keep the dotted texture faint in both themes at normal zoom and fade it away as the user zooms out for an overview. Use white cards with fine borders in Light mode and slightly lighter surfaces in Dark mode.
+- Use pure white (`#fff`) for the Light canvas and pure black (`#000`) for the Dark canvas. Keep the dotted texture faint in both themes. Its spacing, position, and opacity stay fixed in the viewport while cards and connections pan or zoom. Use white cards with fine borders in Light mode and slightly lighter surfaces in Dark mode.
 - Use one accent for interactive states such as selection, connection handles, and active lines. Pair it with outlines or other visible cues. Prefer recognizable icons for compact controls, with accessible names and tooltips on hover or keyboard focus. Use icons for zoom, fit, full screen, and connection actions. Keep **Create document** labeled.
 
 ## Workspace home

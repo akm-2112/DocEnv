@@ -278,10 +278,8 @@ main.project-main { padding: 0; }
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: radial-gradient(circle, var(--canvas-dot) 0.9px, transparent 1px);
-  background-position: inherit;
-  background-size: inherit;
-  opacity: var(--canvas-grid-opacity);
+  background: radial-gradient(circle, var(--canvas-dot) 0.9px, transparent 1px) center / 28px 28px;
+  opacity: 0.34;
 }
 
 .canvas-surface[data-panning="true"] { cursor: grabbing; }
