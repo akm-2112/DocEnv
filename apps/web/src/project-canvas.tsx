@@ -8,8 +8,9 @@ type CanvasState =
   | { status: 'loading' | 'unavailable' | 'error' }
   | ({ status: 'ready' } & Project)
 
-export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: {
+export function ProjectCanvas({ projectId, userId, accountControls, onSessionExpired }: {
   projectId: string
+  userId: string
   accountControls: ReactNode
   onSessionExpired: () => void
 }) {
@@ -227,7 +228,7 @@ export function ProjectCanvas({ projectId, accountControls, onSessionExpired }: 
       {canvas.status === 'ready' && (
         <>
           {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
-          <CanvasViewport documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
+          <CanvasViewport viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
             busy={layoutBusy} onMove={moveCard} onConnectionChange={changeConnection} onConnectionLabel={labelConnection}
             openId={openDocumentId} onOpen={setOpenDocumentId} onClose={closeDocument}
             closing={closingDocument} onClosed={finishClosingDocument}>

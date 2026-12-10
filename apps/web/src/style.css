@@ -352,6 +352,7 @@ main.project-main { padding: 0; }
   box-shadow: 0 4px 14px var(--dock-shadow);
 }
 .canvas-tools button { border-color: transparent; padding: 0.32rem 0.65rem; font-variant-numeric: tabular-nums; }
+.canvas-tools .canvas-fit { display: grid; place-items: center; }
 .canvas-tools .canvas-reset { min-width: 4.2rem; font-size: 0.875rem; }
 .canvas-tools button:disabled { cursor: default; }
 

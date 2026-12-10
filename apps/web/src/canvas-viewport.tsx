@@ -1,11 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
 import { CanvasConnectionLabel } from './canvas-connection-label'
 import { cardEdgeToward, connectionBetween, connectionKey, type CanvasCard, type CardSize, type Connection, type Point } from './canvas-layout'
+import { fitCards, initialView, maxScale, minScale, readCanvasView, saveCanvasView, zoomCanvasView } from './canvas-view'
 import { animateDocument, phoneEditorQuery } from './document-motion'
 
-const initialView = { x: 0, y: 0, scale: 1 }
-const minScale = 0.35
-const maxScale = 2.5
 const gridSpacing = 24
 const minGridSpacing = 18
 const gridFadeStart = 0.55
@@ -25,7 +23,8 @@ type Gesture = { pointerId: number } & (
   | { kind: 'connect'; id: string }
 )
 
-export function CanvasViewport({ documents, connections, canEdit, busy, onMove, onConnectionChange, onConnectionLabel, openId, onOpen, onClose, closing, onClosed, children }: {
+export function CanvasViewport({ viewKey, documents, connections, canEdit, busy, onMove, onConnectionChange, onConnectionLabel, openId, onOpen, onClose, closing, onClosed, children }: {
+  viewKey: string
   documents: CanvasCard[]
   connections: Connection[]
   canEdit: boolean
@@ -45,7 +44,8 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
   const cards = useRef(new Map<string, HTMLButtonElement>())
   const pointer = useRef<Gesture | null>(null)
   const [cardSizes, setCardSizes] = useState(new Map<string, CardSize>())
-  const [view, setView] = useState(initialView)
+  const [storedView, setView] = useState(() => readCanvasView(viewKey))
+  const view = storedView ?? initialView
   const [panning, setPanning] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [selectedLine, setSelectedLine] = useState<string | null>(null)
@@ -84,6 +84,24 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
     return () => observer.disconnect()
   }, [documents])
 
+  function fitToView() {
+    const element = viewport.current
+    if (!element) return
+    const bounds = [...placed].map(([id, card]) => {
+      const button = cards.current.get(id)
+      return button ? { point: card.point, size: { width: button.offsetWidth, height: button.offsetHeight } } : card
+    })
+    setView(fitCards(bounds, { width: element.clientWidth, height: element.clientHeight }))
+  }
+
+  useLayoutEffect(() => {
+    if (!storedView && placed.size) fitToView()
+  })
+
+  useEffect(() => {
+    if (storedView && !panning) saveCanvasView(viewKey, storedView)
+  }, [viewKey, storedView, panning])
+
   useEffect(() => {
     const element = viewport.current
     if (!element) return
@@ -102,11 +120,7 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
       const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.032 : 0.002))
       const x = event.clientX - bounds.left - bounds.width / 2
       const y = event.clientY - bounds.top - bounds.height / 2
-      setView((current) => {
-        const scale = Math.max(minScale, Math.min(maxScale, current.scale * factor))
-        const ratio = scale / current.scale
-        return { scale, x: x - (x - current.x) * ratio, y: y - (y - current.y) * ratio }
-      })
+      setView((current) => zoomCanvasView(current ?? initialView, factor, { x, y }))
     }
 
     element.addEventListener('wheel', onWheel, { passive: false })
@@ -213,7 +227,10 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
       const dx = event.clientX - gesture.point.x
       const dy = event.clientY - gesture.point.y
       gesture.point = screenPoint(event)
-      setView((current) => ({ ...current, x: current.x + dx, y: current.y + dy }))
+      setView((previous) => {
+        const current = previous ?? initialView
+        return { ...current, x: current.x + dx, y: current.y + dy }
+      })
     }
   }
 
@@ -257,12 +274,10 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
   const gridVisibility = Math.min(1, Math.max(0, (view.scale - gridFadeStart) / (gridFadeEnd - gridFadeStart)))
 
   function zoom(factor: number) {
-    setView((current) => {
-      const scale = Math.max(minScale, Math.min(maxScale, current.scale * factor))
-      const ratio = scale / current.scale
-      return { scale, x: current.x * ratio, y: current.y * ratio }
-    })
+    setView((current) => zoomCanvasView(current ?? initialView, factor, initialView))
   }
+
+  const zoomPercent = view.scale < 0.01 ? '<1%' : `${Math.round(view.scale * 100)}%`
 
   return (
     <section ref={viewport} className="project-canvas" aria-label="Project canvas">
@@ -378,11 +393,19 @@ export function CanvasViewport({ documents, connections, canEdit, busy, onMove, 
         })}
       </div>
       <div className="canvas-tools" role="group" aria-label="Canvas controls" inert={closing}>
-        <button type="button" aria-label="Zoom canvas out" disabled={view.scale <= minScale} onClick={() => zoom(0.8)}>−</button>
-        <button className="canvas-reset" type="button" aria-label={`Reset canvas view, ${Math.round(view.scale * 100)}%`} onClick={() => setView(initialView)}>
-          {Math.round(view.scale * 100)}%
+        <button type="button" aria-label="Zoom canvas out" title="Zoom out" disabled={view.scale <= minScale} onClick={() => zoom(0.8)}>−</button>
+        <button className="canvas-reset" type="button" aria-label={`Reset canvas view, ${zoomPercent}`}
+          title="Reset canvas view" onClick={() => setView(initialView)}>
+          {zoomPercent}
         </button>
-        <button type="button" aria-label="Zoom canvas in" disabled={view.scale >= maxScale} onClick={() => zoom(1.25)}>+</button>
+        <button type="button" aria-label="Zoom canvas in" title="Zoom in" disabled={view.scale >= maxScale} onClick={() => zoom(1.25)}>+</button>
+        <button className="canvas-fit" type="button" aria-label="Fit to view" title="Fit to view"
+          disabled={!documents.length} onClick={fitToView}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />
+          </svg>
+        </button>
       </div>
       <div ref={panel} inert={closing}>{children}</div>
     </section>

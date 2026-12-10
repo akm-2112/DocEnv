@@ -3,7 +3,7 @@ import { ProjectCanvas } from './project-canvas'
 import { AppearanceControl } from './appearance'
 import { Workspace } from './workspace'
 
-type User = { name: string }
+type User = { id: string; name: string }
 type SessionState =
   | { status: 'loading' | 'error' | 'signed-out' }
   | { status: 'signed-in'; user: User }
@@ -260,7 +260,8 @@ export function SessionGate() {
           <>
             {invite?.status === 'accepted' && <p role="status">Project invitation accepted.</p>}
             {projectId
-              ? <ProjectCanvas key={projectId} projectId={projectId} accountControls={accountControls} onSessionExpired={clearSession} />
+              ? <ProjectCanvas key={`${session.user.id}/${projectId}`} projectId={projectId} userId={session.user.id}
+                  accountControls={accountControls} onSessionExpired={clearSession} />
               : <Workspace onSessionExpired={clearSession} />}
           </>
         )}
