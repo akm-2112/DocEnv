@@ -21,6 +21,10 @@ type DocumentCard = { id: string; title: string }
 type CanvasDocumentCard = DocumentCard & { x: number | null; y: number | null; preview: string | null }
 type DocumentParams = { projectId: string; documentId: string }
 type CanvasConnection = { firstId: string; secondId: string; label: string | null }
+type ProjectPreview = {
+  cards: Pick<CanvasDocumentCard, 'id' | 'x' | 'y'>[]
+  connections: Pick<CanvasConnection, 'firstId' | 'secondId'>[]
+}
 const connectionLabel = z.object({ label: z.string().trim().max(120).regex(/^[^\u0000\r\n]*$/).nullable() })
 const canvasCoordinate = z.number().int().min(-1_000_000).max(1_000_000)
 const canvasPosition = z.object({ x: canvasCoordinate, y: canvasCoordinate })
@@ -92,8 +96,17 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     try {
       const session = await requireSession(request, reply)
       if (!session) return reply
-      const result = await database.query<{ id: string; name: string }>(
-        `SELECT p.id, p.name ${projectAccess} ORDER BY p.name, p.id`,
+      const result = await database.query<{ id: string; name: string; canManageInvites: boolean; preview: ProjectPreview }>(
+        `SELECT p.id, p.name, (m.role = 'admin') AS "canManageInvites",
+           json_build_object(
+             'cards', COALESCE((SELECT json_agg(json_build_object('id', d.id, 'x', d.canvas_x, 'y', d.canvas_y)
+                                               ORDER BY d.created_at, d.id)
+                                FROM documents d WHERE d.project_id = p.id), '[]'::json),
+             'connections', COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id)
+                                                     ORDER BY first_id, second_id)
+                                      FROM canvas_connections WHERE project_id = p.id), '[]'::json)
+           ) AS preview
+         ${projectAccess} ORDER BY p.name, p.id`,
         [session.user.id],
       )
       const workspaces = await findAdminWorkspaces(session.user.id)
