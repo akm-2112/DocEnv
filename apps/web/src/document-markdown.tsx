@@ -53,8 +53,8 @@ function importMarkdown(editor: Editor, source: string) {
   }
 }
 
-export function DocumentMarkdown({ editor, title, canImport, open, onExport }: {
-  editor: Editor; title: string; canImport: boolean; open: boolean; onExport: () => void
+export function DocumentMarkdown({ editor, title, canImport, onExport }: {
+  editor: Editor; title: string; canImport: boolean; onExport: () => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -92,7 +92,7 @@ export function DocumentMarkdown({ editor, title, canImport, open, onExport }: {
   }
 
   return (
-    <div className="markdown-transfer document-tool-panel" role="group" aria-label="Markdown" hidden={!open}>
+    <div className="markdown-transfer" role="group" aria-label="Markdown">
       {canImport && (
         <>
           <button type="button" disabled={busy} onClick={() => input.current?.click()}>Import Markdown</button>

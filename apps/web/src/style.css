@@ -390,6 +390,7 @@ main.project-main { padding: 0; }
 .canvas-document-bar button, .document-title-form button { font-size: 0.875rem; }
 .canvas-document-body { display: flex; flex: 1; min-height: 0; }
 .canvas-document-page {
+  container-type: inline-size;
   --document-page-padding: clamp(0.75rem, 4vw, 2rem);
   flex: 1;
   min-width: 0;
@@ -507,7 +508,7 @@ main.project-main { padding: 0; }
   position: sticky;
   z-index: 2;
   top: 0.5rem;
-  width: min(100%, max(75%, 26rem));
+  width: min(100%, max(75%, 31rem));
   margin: 1rem auto 0;
   transition: width 180ms ease-out;
 }
@@ -604,9 +605,24 @@ main.project-main { padding: 0; }
   background: var(--surface);
   box-shadow: 0 6px 20px var(--dock-shadow);
 }
-.markdown-transfer { width: 12rem; }
-.document-toolbar[data-compact] .markdown-transfer { inset-inline-end: -3rem; }
-.markdown-transfer button { display: block; width: 100%; border-color: transparent; text-align: start; }
+.document-more { width: 12rem; }
+.document-toolbar[data-compact] .document-more { inset-inline-end: -3rem; }
+.document-more button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  border-color: transparent;
+  text-align: start;
+}
+.document-more button[aria-pressed="true"] { background: var(--selected); }
+.document-more-format { display: none; }
+.document-toolbar[data-compact] .document-more-format { display: block; }
+.document-toolbar button:disabled { cursor: default; }
+@container (max-width: 37rem) {
+  .document-tool-row .document-wide-tool { display: none; }
+  .document-more-format { display: block; }
+}
 .markdown-transfer p { margin: 0.5rem; font-size: 0.875rem; }
 .document-insert-form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; inset-inline-start: 0; }
 .document-insert-form label { display: grid; flex: 1 1 10rem; gap: 0.25rem; min-width: 0; }

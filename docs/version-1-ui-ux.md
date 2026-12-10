@@ -33,17 +33,17 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 
 ## Opening and reading a document
 
-- Use a pronounced zoom from the card into the editor. On desktop, the editor spans roughly 60% of the window so the dotted board and nearby cards stay visible. **Zoom out** reverses the motion toward the card. Use a short fade when reduced motion is enabled.
+- Use a pronounced zoom from the card into the editor. On desktop, the editor spans roughly 60% of the window so the dotted board and nearby cards stay visible. The **Close document** icon reverses the motion toward the card. Use a short fade when reduced motion is enabled.
 - Use an 800 ms opening zoom, a 350 ms closing zoom, and a 250 ms transition in either direction for full screen.
-- While the editor is open, dragging the visible board pans it and clicking the background leaves the editor open. Card moves and connection edits resume after zooming out. Preserve any pan the reader made while the document was open.
+- While the editor is open, dragging the visible board pans it and clicking the background closes it. Card moves and connection edits resume after closing the editor. Preserve any pan the reader made while the document was open.
 - The **Full screen** icon expands the same editor and keeps the reading position. It changes to an **Exit full screen** icon that returns to the editor with the canvas visible around it.
-- On phones, opening a document zooms from the card into a full-screen editor by default. **Zoom out** returns directly to the same canvas view. Use **Contents** to open the document outline.
+- On phones, opening a document zooms from the card into a full-screen editor by default. **Close document** returns directly to the same canvas view. Use **Contents** to open the document outline.
 - In full screen, show a sticky **On this page** outline on the right. Generate it from the current document’s headings, indent subheadings, highlight the section being read, and let people jump to a heading. On smaller screens, **Contents** opens the outline in a bottom sheet with the current heading highlighted. Choosing a heading closes the sheet and scrolls to that section.
 
 ## Editor controls
 
 - Keep the title in the editor header beside the full-screen icon. On phones, show it alongside the navigation controls. The main formatting tools are visible by default and fold into a slim row on demand.
-- Keep Heading, Bold, Italic, Bulleted list, Numbered list, Link, Image, and Code block visible by default. Use compact, recognizable icons without persistent text labels. Give each control an accessible name, show its tooltip on hover or keyboard focus, and keep the click and tap area comfortable.
+- Keep Undo, Redo, Heading, Bold, Italic, Bulleted list, Numbered list, and Link in the main toolbar. Undo and Redo affect the current editor’s own document-body changes. Keep Image and Code block in the toolbar when it has enough room and offer them under **More** when the editor is narrow or the toolbar is collapsed. Use compact, recognizable icons without persistent text labels. Give each control an accessible name, show its tooltip on hover or keyboard focus, and keep the click and tap area comfortable.
 - Put Markdown actions in a three-dot **More** menu at the end of the toolbar. Editors can import and export Markdown. Viewers can export.
 - Keep the toolbar sticky as the document scrolls. On desktop, center a translucent glass pill at approximately three-quarters of the editor’s width, with readable contrast in both themes.
 - On phones, keep the glass pill in one horizontally scrollable row. **Collapse** and **More** stay visible while the formatting tools scroll.

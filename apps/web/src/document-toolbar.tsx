@@ -1,9 +1,12 @@
+import { yUndoPluginKey } from '@tiptap/y-tiptap'
 import { type Editor, useEditorState } from '@tiptap/react'
 import { useEffect, useRef, useState, type ButtonHTMLAttributes } from 'react'
 import { DocumentInsert, type InsertKind } from './document-insert'
 import { DocumentMarkdown } from './document-markdown'
 
 const icons = {
+  Undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  Redo: 'm15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3',
   Heading: 'M5 5v14M19 5v14M5 12h14',
   Bold: 'M6 12h8a4 4 0 0 1 0 8H6V4h7a4 4 0 0 1 0 8',
   Italic: 'M11 4h8M5 20h8m2-16L9 20',
@@ -17,13 +20,19 @@ const icons = {
   More: 'M5 12h.1m6.9 0h.1m6.9 0h.1',
 }
 
-function ToolButton({ label, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: keyof typeof icons }) {
+function ToolIcon({ label }: { label: keyof typeof icons }) {
   return (
-    <button {...props} type="button" className="document-tool-button" aria-label={label} data-tooltip={label}>
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth={label === 'More' ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={icons[label]} />
-      </svg>
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={label === 'More' ? 3 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={icons[label]} />
+    </svg>
+  )
+}
+
+function ToolButton({ label, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: keyof typeof icons }) {
+  return (
+    <button {...props} type="button" className={`document-tool-button ${className}`} aria-label={label} data-tooltip={label}>
+      <ToolIcon label={label} />
     </button>
   )
 }
@@ -42,6 +51,7 @@ export function DocumentToolbar({ editor, title, editable }: { editor: Editor; t
   const [collapsed, setCollapsed] = useState(false)
   const [panel, setPanel] = useState<InsertKind | 'more' | null>(null)
   const [tooltip, setTooltip] = useState('')
+  const [history, setHistory] = useState({ undo: false, redo: false })
   const toolbar = useRef<HTMLDivElement>(null)
   const active = useEditorState({ editor, selector: ({ editor }) => ({
     Heading: formats.Heading.active(editor),
@@ -53,6 +63,23 @@ export function DocumentToolbar({ editor, title, editable }: { editor: Editor; t
   }) })
   const moreOpen = panel === 'more'
   const showTools = editable && !collapsed
+
+  useEffect(() => {
+    const manager = yUndoPluginKey.getState(editor.state)?.undoManager
+    if (!manager) return
+
+    const updateHistory = () => {
+      setHistory({ undo: manager.canUndo(), redo: manager.canRedo() })
+    }
+
+    // Observe the local Yjs stacks after capture, even if the editor transaction has already fired.
+    const events = ['stack-item-added', 'stack-item-popped', 'stack-cleared'] as const
+    for (const event of events) manager.on(event, updateHistory)
+    updateHistory()
+    return () => {
+      for (const event of events) manager.off(event, updateHistory)
+    }
+  }, [editor])
 
   useEffect(() => {
     if (!panel) return
@@ -68,12 +95,14 @@ export function DocumentToolbar({ editor, title, editable }: { editor: Editor; t
     toolbar.current?.querySelector<HTMLButtonElement>('[aria-label="More"]')?.focus({ preventScroll: true })
   }
 
+  function runFormat(label: keyof typeof formats) {
+    setPanel(null)
+    formats[label].run(editor)
+  }
+
   function format(label: keyof typeof formats) {
     return <ToolButton key={label} label={label} aria-pressed={active?.[label] ?? false}
-      onClick={() => {
-        setPanel(null)
-        formats[label].run(editor)
-      }} />
+      className={label === 'Code block' ? 'document-wide-tool' : undefined} onClick={() => runFormat(label)} />
   }
 
   return (
@@ -103,17 +132,28 @@ export function DocumentToolbar({ editor, title, editable }: { editor: Editor; t
           }} />}
         {showTools && (
           <div className="document-tool-scroll">
+            <ToolButton label="Undo" disabled={!history.undo} onClick={() => editor.chain().focus().undo().run()} />
+            <ToolButton label="Redo" disabled={!history.redo} onClick={() => editor.chain().focus().redo().run()} />
             {textFormats.map(format)}
             <ToolButton label="Link" aria-expanded={panel === 'link'} onClick={() => setPanel(panel === 'link' ? null : 'link')} />
-            <ToolButton label="Image" aria-expanded={panel === 'image'} onClick={() => setPanel(panel === 'image' ? null : 'image')} />
+            <ToolButton label="Image" className="document-wide-tool" aria-expanded={panel === 'image'} onClick={() => setPanel(panel === 'image' ? null : 'image')} />
             {format('Code block')}
           </div>
         )}
         <ToolButton label="More" aria-expanded={moreOpen} onClick={() => setPanel(moreOpen ? null : 'more')} />
       </div>
       {tooltip && !panel && <span className="document-tooltip" aria-hidden="true">{tooltip}</span>}
-      <DocumentMarkdown editor={editor} title={title} canImport={editable} open={moreOpen} onExport={closeMore} />
-      {showTools && panel && panel !== 'more' &&
+      <div className="document-more document-tool-panel" role="group" aria-label="More document tools" hidden={!moreOpen}>
+        {editable && (
+          <div className="document-more-format" role="group" aria-label="Formatting">
+            <button type="button" onClick={() => setPanel('image')}><ToolIcon label="Image" />Image</button>
+            <button type="button" aria-pressed={active?.['Code block'] ?? false}
+              onClick={() => runFormat('Code block')}><ToolIcon label="Code block" />Code block</button>
+          </div>
+        )}
+        <DocumentMarkdown editor={editor} title={title} canImport={editable} onExport={closeMore} />
+      </div>
+      {editable && panel && panel !== 'more' &&
         <DocumentInsert key={panel} editor={editor} kind={panel} onClose={() => setPanel(null)} />}
     </div>
   )
