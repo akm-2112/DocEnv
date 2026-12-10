@@ -560,6 +560,28 @@ main.project-main { padding: 0; }
   overflow-wrap: anywhere;
   pointer-events: none;
 }
+.canvas-action { position: relative; display: inline-flex; min-width: 0; }
+.canvas-action .canvas-action-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+}
+.canvas-action .document-tooltip {
+  visibility: hidden;
+  z-index: 1;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
+  margin: 0;
+}
+.canvas-action button:focus-visible:not([aria-expanded="true"]) + .document-tooltip { visibility: visible; }
+.canvas-action button[data-destructive]:is(:hover, :focus-visible) { color: var(--invalid); }
+@media (hover: hover) {
+  .canvas-action button:hover:not([aria-expanded="true"]) + .document-tooltip { visibility: visible; }
+}
+.canvas-connection-label .canvas-action .document-tooltip { top: auto; bottom: calc(100% + 0.3rem); }
+.canvas-connection-label .canvas-action:last-of-type .document-tooltip { inset-inline: auto 0; }
 .document-tool-panel {
   position: absolute;
   top: calc(100% + 0.35rem);

@@ -1,0 +1,32 @@
+import type { ComponentPropsWithRef } from 'react'
+
+const icons = {
+  'zoom-out': 'M20 20l-4-4M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM7 10h6',
+  'full-screen': 'M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5',
+  'exit-full-screen': 'M4 9h5V4m11 5h-5V4m0 16v-5h5m-16 0h5v5',
+  tag: 'M3 4h8l10 10-7 7L3 10V4Zm4 4h.1',
+  trash: 'M4 7h16m-10 4v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3',
+}
+
+type Props = Omit<ComponentPropsWithRef<'button'>, 'children' | 'className' | 'type'> & {
+  icon: keyof typeof icons
+  label: string
+  caption?: string
+}
+
+export function CanvasAction({ icon, label, caption, ...props }: Props) {
+  return (
+    <span className="canvas-action">
+      <button {...props} type="button" className={caption ? 'canvas-label-text' : 'canvas-action-icon'}
+        aria-label={label} data-destructive={icon === 'trash' || undefined}>
+        {caption || (
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={icons[icon]} />
+          </svg>
+        )}
+      </button>
+      <span className="document-tooltip" aria-hidden="true">{label}</span>
+    </span>
+  )
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { CanvasAction } from './canvas-action'
 
 export function CanvasConnectionLabel({ label, style, active, canEdit, busy, onSelect, onSave, onRemove }: {
   label: string | null | undefined
@@ -26,16 +27,15 @@ export function CanvasConnectionLabel({ label, style, active, canEdit, busy, onS
   return (
     <div className="canvas-connection-label" data-connection="" style={style}>
       {canEdit && (active || label) ? (
-        <button type="button" className="canvas-label-text" ref={trigger} aria-disabled={busy} aria-expanded={editing}
-          aria-label={label ? `Edit connection label: ${label}` : 'Add label'}
-          title={label ?? undefined} onClick={() => {
+        <CanvasAction icon="tag" ref={trigger} caption={label ?? undefined} aria-disabled={busy} aria-expanded={editing}
+          label={label ? `Edit connection label: ${label}` : 'Add label'} onClick={() => {
             if (busy) return
             onSelect()
             setDraft(label ?? '')
-          }}>{label || 'Add label'}</button>
+          }} />
       ) : label && <span className="canvas-label-text" title={label}>{label}</span>}
       {active && canEdit && (
-        <button type="button" disabled={busy} onClick={onRemove}>Remove connection</button>
+        <CanvasAction icon="trash" label="Remove connection" disabled={busy} onClick={onRemove} />
       )}
       {editing && (
         <form className="canvas-label-form" aria-label="Edit connection label" onSubmit={async (event) => {

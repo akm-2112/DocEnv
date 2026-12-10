@@ -7,7 +7,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 - Put the theme switcher in the top bar on the workspace home and project canvas. Offer **Light**, **Dark**, and **System**, with System as the default. Apply changes immediately throughout DocEnv and remember the preference in the browser.
 - Show a sun for Light, a moon for Dark, and a monitor for System. Opening the button shows all three choices and marks the current preference with a checkmark.
 - Use pure white (`#fff`) for the Light canvas and pure black (`#000`) for the Dark canvas. Keep the dotted texture faint in both themes at normal zoom and fade it away as the user zooms out for an overview. Use white cards with fine borders in Light mode and slightly lighter surfaces in Dark mode.
-- Use one accent for interactive states such as selection, connection handles, and active lines. Pair it with outlines or other visible cues. Use familiar icons with tooltips for zoom, fit, and full screen. Keep **Create document** labeled.
+- Use one accent for interactive states such as selection, connection handles, and active lines. Pair it with outlines or other visible cues. Prefer recognizable icons for compact controls, with accessible names and tooltips on hover or keyboard focus. Use icons for zoom, fit, full screen, and connection actions. Keep **Create document** labeled.
 
 ## Workspace home
 
@@ -27,7 +27,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 ### Connections
 
 - Use thin straight lines in a muted color. Drag from the selected card’s handle to see a live line following the pointer. Highlight an eligible target and attach the line to its nearest edge. Dropping on the background cancels the connection.
-- Selecting a line highlights it in the accent color. Show **Add label** or the existing label, plus **Remove connection**, beside the line near its midpoint. Removing the line keeps both document cards.
+- Selecting a line highlights it in the accent color. Show a tag icon for **Add label** or the existing label text, plus a trash icon for **Remove connection**, beside the line near its midpoint. Removing the line keeps both document cards.
 - Labels are optional shared free text, such as “depends on” or “explains.” Editors can click a label to rename it. Clearing its text removes the label and keeps the line.
 - **Show a label only when its line or either connected card is selected.** Clearing the selection hides the label. Zoom level does not determine label visibility.
 
@@ -36,7 +36,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 - Use a pronounced zoom from the card into the editor. On desktop, the editor spans roughly 60% of the window so the dotted board and nearby cards stay visible. **Zoom out** reverses the motion toward the card. Use a short fade when reduced motion is enabled.
 - Use an 800 ms opening zoom, a 350 ms closing zoom, and a 250 ms transition in either direction for full screen.
 - While the editor is open, dragging the visible board pans it and clicking the background leaves the editor open. Card moves and connection edits resume after zooming out. Preserve any pan the reader made while the document was open.
-- **Full screen** expands the same editor and keeps the reading position. Exiting full screen returns to the editor with the canvas visible around it.
+- The **Full screen** icon expands the same editor and keeps the reading position. It changes to an **Exit full screen** icon that returns to the editor with the canvas visible around it.
 - On phones, opening a document zooms from the card into a full-screen editor by default. **Zoom out** returns directly to the same canvas view. Use **Contents** to open the document outline.
 - In full screen, show a sticky **On this page** outline on the right. Generate it from the current document’s headings, indent subheadings, highlight the section being read, and let people jump to a heading. On smaller screens, **Contents** opens the outline in a bottom sheet with the current heading highlighted. Choosing a heading closes the sheet and scrolls to that section.
 

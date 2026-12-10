@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { CanvasAction } from './canvas-action'
 import { animateDocument, phoneEditorQuery } from './document-motion'
 import { DocumentOutline, narrowOutlineQuery } from './document-outline'
 import { DocumentTitle } from './document-title'
@@ -82,12 +83,11 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         else onClose()
       }}>
       <header className="canvas-document-bar">
-        <button type="button" autoFocus={!canEdit} onClick={onClose}>Zoom out</button>
+        <CanvasAction icon="zoom-out" label="Zoom out" autoFocus={!canEdit} onClick={onClose} />
         {expanded && <button className="document-outline-trigger" type="button" aria-haspopup="dialog"
           aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>Contents</button>}
-        {!onPhone && <button type="button" onClick={toggleFullScreen}>
-          {fullScreen ? 'Exit full screen' : 'Full screen'}
-        </button>}
+        {!onPhone && <CanvasAction icon={fullScreen ? 'exit-full-screen' : 'full-screen'}
+          label={fullScreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullScreen} />}
         <div className="canvas-document-status" ref={setHeader} />
       </header>
       <div className="canvas-document-body">
