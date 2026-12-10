@@ -88,14 +88,14 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
           aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>Contents</button>}
         {!onPhone && <CanvasAction icon={fullScreen ? 'exit-full-screen' : 'full-screen'}
           label={fullScreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullScreen} />}
+        {canEdit ? (
+          <DocumentTitle card={card} url={`${documentsUrl}/${card.id}`} onSaved={onSaved}
+            onSessionExpired={onSessionExpired} onUnsavedChange={onTitleUnsavedChange} />
+        ) : <h2 className="canvas-document-title" title={card.title}>{card.title}</h2>}
         <div className="canvas-document-status" ref={setHeader} />
       </header>
       <div className="canvas-document-body">
         <div ref={page} className="canvas-document-page">
-          {canEdit ? (
-            <DocumentTitle card={card} url={`${documentsUrl}/${card.id}`} onSaved={onSaved}
-              onSessionExpired={onSessionExpired} onUnsavedChange={onTitleUnsavedChange} />
-          ) : <h2>{card.title}</h2>}
           <Suspense fallback={<p role="status">Loading editor…</p>}>
             <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} header={header}
               onSessionExpired={onSessionExpired} onUnsavedChange={onUnsavedChange} />

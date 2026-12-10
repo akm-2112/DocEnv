@@ -42,7 +42,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 
 ## Editor controls
 
-- Keep the title at the top of a continuous writing surface. The main formatting tools are visible by default and fold into a slim row on demand.
+- Keep the title in the editor header beside the full-screen icon. On phones, show it alongside the navigation controls. The main formatting tools are visible by default and fold into a slim row on demand.
 - Keep Heading, Bold, Italic, Bulleted list, Numbered list, Link, Image, and Code block visible by default. Use compact, recognizable icons without persistent text labels. Give each control an accessible name, show its tooltip on hover or keyboard focus, and keep the click and tap area comfortable.
 - Put Markdown actions in a three-dot **More** menu at the end of the toolbar. Editors can import and export Markdown. Viewers can export.
 - Keep the toolbar sticky as the document scrolls. On desktop, center a translucent glass pill at approximately three-quarters of the editor’s width, with readable contrast in both themes.

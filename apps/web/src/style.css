@@ -398,7 +398,7 @@ main.project-main { padding: 0; }
   overflow-anchor: none;
   padding: 0 var(--document-page-padding) var(--document-page-padding);
 }
-.canvas-document-page > :first-child { margin-top: var(--document-page-padding); }
+.canvas-document-page > :first-child { margin-top: 1rem; }
 .canvas-document-page > * { max-width: 720px; margin-inline: auto; }
 .canvas-document-page h2 { margin-block: 0; }
 .document-outline { color: var(--text); background: var(--surface); }
@@ -447,23 +447,35 @@ main.project-main { padding: 0; }
   .document-outline-sidebar { display: none; }
   .document-outline-trigger { display: inline-block; }
 }
-.document-title-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.document-title-form, .canvas-document-title { flex: 1 1 8rem; min-width: 0; }
+.document-title-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.canvas-document-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .document-title-status { color: var(--muted); font-size: 0.82rem; }
 .document-title-feedback { flex-basis: 100%; }
 .document-title-feedback button + button { margin-left: 0.5rem; }
 .document-title-form input {
-  flex: 1 1 13rem;
+  flex: 1 1 7rem;
+  width: 0;
   min-width: 0;
-  padding: 0.15rem 0;
+  padding: 0.15rem 0.25rem;
   border: 0;
   border-radius: 0.25rem;
+  background: transparent;
   color: inherit;
   font: inherit;
-  font-size: clamp(1.5rem, 4vw, 2.2rem);
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.03em;
 }
+.document-title-form input, .canvas-document-title {
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.document-title-form input:not(:focus) { text-overflow: ellipsis; }
 
 .document-content { margin-top: 1rem; }
 .document-participants { display: flex; flex-wrap: wrap; gap: 0.3rem; list-style: none; padding: 0; margin: 0; }
