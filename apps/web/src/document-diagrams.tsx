@@ -1,29 +1,43 @@
 import type { Transaction } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { Doc } from 'yjs'
+import { CanvasAction } from './canvas-action'
 import {
   diagramDecorations, readDiagramLinks, resolveDiagramRange, selectedDiagramRange, showDiagramLinks,
-  type Diagram, type DiagramRange,
+  type Diagram, type DiagramRange, type DrawingDiagram,
 } from './document-diagram-links'
 import { DocumentToolbar } from './document-toolbar'
 import { MermaidPreview } from './mermaid-preview'
 
+function loadDrawing() {
+  const browser = window as Window & { EXCALIDRAW_ASSET_PATH?: string }
+  browser.EXCALIDRAW_ASSET_PATH = new URL(`${import.meta.env.BASE_URL}excalidraw/`, browser.location.origin).href
+  return import('./document-drawing')
+}
+
+const DrawingEditor = lazy(() => loadDrawing().then(module => ({ default: module.DrawingEditor })))
+const DrawingPreview = lazy(() => loadDrawing().then(module => ({ default: module.DrawingPreview })))
+
+type DrawingDraft = { id?: string; original?: DrawingDiagram }
 type Draft = { id?: string; title: string; source: string }
 type LinkDraft = { range: DiagramRange; diagramId: string; linkId?: string }
 
-export function DocumentDiagrams({ editor, document, title, editable, host, openPane }: {
+export function DocumentDiagrams({ editor, document, title, editable, host, paneOpen, openPane, onDrawingDirtyChange }: {
   editor: Editor
   document: Doc
   title: string
   editable: boolean
   host: HTMLElement | null
+  paneOpen: boolean
   openPane: () => void
+  onDrawingDirtyChange: (dirty: boolean) => void
 }) {
   const diagrams = document.getMap<Diagram>('diagrams')
   const anchors = document.getMap<DiagramRange & { diagramId: string }>('diagramLinks')
   const [ordered, setOrdered] = useState<[string, Diagram][]>([])
+  const [drawing, setDrawing] = useState<DrawingDraft | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [linkDraft, setLinkDraft] = useState<LinkDraft | null>(null)
   const [follow, setFollow] = useState(true)
@@ -71,13 +85,51 @@ export function DocumentDiagrams({ editor, document, title, editable, host, open
 
   function beginDiagram() {
     openPane()
+    if (drawing) {
+      setError('Save or cancel the drawing before adding a Mermaid diagram.')
+      return
+    }
     setLinkDraft(null)
     setError('')
     setDraft({ title: '', source: '' })
   }
 
+  function beginDrawing(id?: string, original?: DrawingDiagram) {
+    openPane()
+    if (drawing) return
+    setDraft(null)
+    setLinkDraft(null)
+    setError('')
+    setDrawing({ id, original })
+  }
+
+  function cancelDrawing() {
+    setDrawing(null)
+    setError('')
+    onDrawingDirtyChange(false)
+  }
+
+  function saveDrawing(diagram: DrawingDiagram) {
+    if (!editable || !drawing) return 'Edit access is required to save a drawing.'
+    if (!drawing.id && diagrams.size >= 50) return 'This document already has 50 diagrams.'
+    if (drawing.id) {
+      const saved = diagrams.get(drawing.id)
+      if (!saved || !('scene' in saved) || saved.scene !== drawing.original?.scene || saved.title !== drawing.original.title) {
+        return 'Someone saved a newer version of this drawing. Cancel and reopen it to see their changes.'
+      }
+    }
+    const id = drawing.id ?? crypto.randomUUID()
+    diagrams.set(id, diagram)
+    cancelDrawing()
+    setJump({ id })
+  }
+
   function beginLink() {
     openPane()
+    if (drawing) {
+      setError('Save or cancel the drawing before linking a passage.')
+      return
+    }
     setDraft(null)
     setLinkDraft(null)
     const range = selectedDiagramRange(editor, document)
@@ -134,16 +186,16 @@ export function DocumentDiagrams({ editor, document, title, editable, host, open
   }
 
   useLayoutEffect(() => {
-    if (!host || !jump || !list.current) return
+    if (!host || !paneOpen || !jump || !list.current) return
     const item = diagramElements.current.get(jump.id)
     if (!item) return
     list.current.scrollTop = item.offsetTop
     setJump(null)
-  }, [host, jump, ordered])
+  }, [host, paneOpen, jump, ordered])
 
   useEffect(() => {
     const page = editor.view.dom.closest('.canvas-document-page')
-    if (!page || !host || !follow) return
+    if (!page || !host || !paneOpen || !follow || drawing) return
     let active: string | undefined
     function track() {
       if (!page || !list.current || draft || linkDraft) return
@@ -160,7 +212,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, open
     }
     page.addEventListener('scroll', track, { passive: true })
     return () => page.removeEventListener('scroll', track)
-  }, [editor, host, follow, draft, linkDraft])
+  }, [editor, host, paneOpen, follow, drawing, draft, linkDraft])
 
   function importDiagrams(sources: string[]) {
     const firstNumber = diagrams.size + 1
@@ -174,16 +226,27 @@ export function DocumentDiagrams({ editor, document, title, editable, host, open
 
   return <>
     <DocumentToolbar editor={editor} title={title} editable={editable}
-      onAddDiagram={beginDiagram} onLinkDiagram={beginLink} diagramSources={ordered.map(([, diagram]) => diagram)}
+      onAddDiagram={beginDiagram} onDrawDiagram={() => beginDrawing()} onLinkDiagram={beginLink} diagramSources={ordered.map(([, diagram]) => diagram)}
       onImportDiagrams={importDiagrams} />
-    {host && createPortal(
+    {host && (paneOpen || drawing) && createPortal(
       <>
         <header className="document-diagram-heading">
           <h2>Diagrams</h2>
           <label><input type="checkbox" checked={follow} onChange={event => setFollow(event.target.checked)} /> Follow reading</label>
-          {editable && <button type="button" aria-label="Add Mermaid diagram" title="Add Mermaid diagram" onClick={beginDiagram}>＋</button>}
+          {editable && !drawing && (
+            <>
+              <button type="button" aria-label="Add Mermaid diagram" title="Add Mermaid diagram" onClick={beginDiagram}>＋</button>
+              <CanvasAction icon="draw" label="Draw diagram" onClick={() => beginDrawing()} />
+            </>
+          )}
         </header>
         {error && <p className="document-diagram-error" role="alert">{error}</p>}
+        {editable && drawing && (
+          <Suspense fallback={<p role="status">Loading drawing tools…</p>}>
+            <DrawingEditor original={drawing.original} onSave={saveDrawing} onCancel={cancelDrawing}
+              onDirtyChange={onDrawingDirtyChange} />
+          </Suspense>
+        )}
         {editable && draft && (
           <form className="document-diagram-form" onSubmit={saveDiagram}>
             <label>Diagram title<input value={draft.title} autoFocus required maxLength={120}
@@ -209,7 +272,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, open
             </div>
           </form>
         )}
-        <div className="document-diagram-list" ref={list} tabIndex={0} aria-label="Document diagrams"
+        {!drawing && <div className="document-diagram-list" ref={list} tabIndex={0} aria-label="Document diagrams"
           onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}
           onKeyDown={event => {
             if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) setFollow(false)
@@ -222,12 +285,18 @@ export function DocumentDiagrams({ editor, document, title, editable, host, open
             }}>
               <header><h3>{diagram.title}</h3>
                 {editable && <button type="button" className="document-diagram-edit" aria-label={`Edit diagram: ${diagram.title}`}
-                  title="Edit Mermaid source" onClick={() => { setLinkDraft(null); setError(''); setDraft({ ...diagram, id }) }}>✎</button>}
+                  title={'source' in diagram ? 'Edit Mermaid source' : 'Edit drawing'} onClick={() => {
+                    if ('scene' in diagram) beginDrawing(id, diagram)
+                    else { setLinkDraft(null); setError(''); setDraft({ ...diagram, id }) }
+                  }}>✎</button>}
               </header>
-              <MermaidPreview source={diagram.source} title={diagram.title} />
+              {'source' in diagram ? <MermaidPreview source={diagram.source} title={diagram.title} /> :
+                <Suspense fallback={<p role="status">Loading drawing preview…</p>}>
+                  <DrawingPreview scene={diagram.scene} title={diagram.title} />
+                </Suspense>}
             </article>
           ))}
-        </div>
+        </div>}
       </>, host)}
   </>
 }

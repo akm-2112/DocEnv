@@ -5,7 +5,9 @@ import type { Editor } from '@tiptap/react'
 import { absolutePositionToRelativePosition, relativePositionToAbsolutePosition, ySyncPluginKey } from '@tiptap/y-tiptap'
 import { decodeRelativePosition, encodeRelativePosition, type Doc } from 'yjs'
 
-export type Diagram = { title: string; source: string }
+export type MermaidDiagram = { title: string; source: string }
+export type DrawingDiagram = { type: 'excalidraw'; title: string; scene: string }
+export type Diagram = MermaidDiagram | DrawingDiagram
 export type DiagramRange = { from: string; to: string }
 type DiagramLink = DiagramRange & { diagramId: string }
 export type ResolvedLink = { id: string; diagramId: string; from: number; to: number }

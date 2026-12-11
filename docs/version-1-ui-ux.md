@@ -54,4 +54,4 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 - Keep the project canvas unchanged. Open diagrams beside the full-screen document on larger screens and switch between **Document** and **Diagrams** on narrow screens.
 - Use **More → Add diagram** to add Mermaid source to the current document. Preserve editable source and render previews in the diagram pane. Use **More → Link diagram** with a selected sentence or the cursor in a paragraph.
 - Clicking a passage marker opens its diagram. List each linked diagram once in first-reference order, then show the unlinked diagrams. **Follow reading** tracks linked passages while scrolling and pauses when the reader browses the diagrams manually.
-- Begin with Mermaid, including its entity relationship syntax. Freehand drawing and editable external diagram files are separate follow-up work.
+- Use **More → Draw diagram** to create or edit a drawing with Excalidraw in the same pane. Save the drawing before linking it to a passage. Mermaid and drawings share reading order and passage links. Import of external drawing files is separate follow-up work.

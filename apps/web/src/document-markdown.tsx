@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/react'
 import { useRef, useState } from 'react'
+import type { Diagram } from './document-diagram-links'
 
 const maxFileSize = 256 * 1024
 const linkBase = 'https://docenv.invalid'
@@ -69,7 +70,7 @@ function importMarkdown(editor: Editor, source: string, diagramCount: number) {
 }
 
 export function DocumentMarkdown({ editor, title, canImport, diagramSources, onImportDiagrams, onExport }: {
-  editor: Editor; title: string; canImport: boolean; diagramSources: { title: string; source: string }[];
+  editor: Editor; title: string; canImport: boolean; diagramSources: Diagram[];
   onImportDiagrams: (sources: string[]) => void; onExport: () => void
 }) {
   const input = useRef<HTMLInputElement>(null)
@@ -98,7 +99,7 @@ export function DocumentMarkdown({ editor, title, canImport, diagramSources, onI
 
   function exportMarkdown() {
     const filename = title.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-') || 'Untitled'
-    const diagrams = diagramSources.map(({ title, source }) => {
+    const diagrams = diagramSources.filter(diagram => 'source' in diagram).map(({ title, source }) => {
       const fence = String.fromCharCode(96).repeat(Math.max(3, ...Array.from(source.matchAll(/`+/g), match => match[0].length + 1)))
       return [`### ${title.replace(/[\r\n]+/g, ' ')}`, `${fence}mermaid`, source, fence].join('\n')
     })

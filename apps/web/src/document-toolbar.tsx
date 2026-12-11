@@ -1,6 +1,7 @@
 import { yUndoPluginKey } from '@tiptap/y-tiptap'
 import { type Editor, useEditorState } from '@tiptap/react'
 import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes } from 'react'
+import type { Diagram } from './document-diagram-links'
 import { DocumentInsert, type InsertKind } from './document-insert'
 import { DocumentMarkdown } from './document-markdown'
 
@@ -20,6 +21,7 @@ const icons = {
   'Code block': 'm8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18',
   'Collapse formatting': 'm6 15 6-6 6 6',
   'Expand formatting': 'm6 9 6 6 6-6',
+  Draw: 'm15 4 5 5M4 20l5-1 12-12-5-5L4 14l-1 6Z',
   Diagram: 'M3 3h7v5H3zM14 16h7v5h-7zM6.5 8v10.5H14',
   More: 'M5 12h.1m6.9 0h.1m6.9 0h.1',
 }
@@ -87,13 +89,14 @@ function isDropdown(panel: Panel | null): panel is Dropdown {
   return panel === 'Heading' || panel === 'Text style' || panel === 'Lists'
 }
 
-export function DocumentToolbar({ editor, title, editable, onAddDiagram, onLinkDiagram, diagramSources, onImportDiagrams }: {
+export function DocumentToolbar({ editor, title, editable, onAddDiagram, onDrawDiagram, onLinkDiagram, diagramSources, onImportDiagrams }: {
   editor: Editor
   title: string
   editable: boolean
   onAddDiagram: () => void
+  onDrawDiagram: () => void
   onLinkDiagram: () => void
-  diagramSources: { title: string; source: string }[]
+  diagramSources: Diagram[]
   onImportDiagrams: (sources: string[]) => void
 }) {
   const [collapsed, setCollapsed] = useState(false)
@@ -248,6 +251,7 @@ export function DocumentToolbar({ editor, title, editable, onAddDiagram, onLinkD
             {formatOption('Inline code')}
             {formatOption('Block quote')}
             <ToolOption label="Add diagram" icon="Diagram" onClick={() => { setPanel(null); onAddDiagram() }} />
+            <ToolOption label="Draw diagram" icon="Draw" onClick={() => { setPanel(null); onDrawDiagram() }} />
             <ToolOption label="Link diagram" icon="Link" onClick={() => { setPanel(null); onLinkDiagram() }} />
             <div className="document-more-format">
               <ToolOption label="Image" icon="Image" onClick={() => setPanel('image')} />

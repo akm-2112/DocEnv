@@ -881,3 +881,30 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   .canvas-document[data-diagrams-open] .canvas-document-page { display: none; }
   .document-diagram-pane { flex: 1; border-inline-start: 0; }
 }
+
+.document-diagram-pane[hidden] { display: none; }
+.document-diagram-heading .canvas-action .document-tooltip { inset-inline: auto 0; }
+.document-drawing-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.document-drawing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.document-drawing-actions input {
+  flex: 1 1 8rem;
+  min-width: 0;
+  padding: 0.4rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.4rem;
+  font: inherit;
+}
+.document-drawing-actions button { padding: 0.4rem 0.55rem; }
+.document-drawing-surface { flex: 1; min-height: 0; }
