@@ -2,6 +2,7 @@ import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from '@tiptap/y-tiptap'
 import type { Pool } from 'pg'
 import * as Y from 'yjs'
 import { documentSchema, serializeDocumentContent } from './document-content.js'
+import { validDocumentDiagrams } from './document-diagrams.js'
 
 const field = 'body'
 const maxStateBytes = 2 * 1024 * 1024
@@ -12,7 +13,7 @@ function mergeUpdate(state: Buffer, update: Buffer) {
     document.getXmlFragment(field)
     Y.applyUpdate(document, state)
     Y.applyUpdate(document, update)
-    if (document.share.size !== 1 || document.store.pendingStructs || document.store.pendingDs) return null
+    if (document.store.pendingStructs || document.store.pendingDs || !validDocumentDiagrams(document)) return null
 
     const snapshot = yDocToProsemirrorJSON(document, field)
     const content = serializeDocumentContent(snapshot.content.length ? snapshot : {
