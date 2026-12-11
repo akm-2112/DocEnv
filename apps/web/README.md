@@ -35,4 +35,6 @@ The participant list shows who has the document open. Click or type in an editab
 
 **Import Markdown** appends a UTF-8 `.md` or `.markdown` file up to 256 KiB to the shared document body. **Export Markdown** downloads the visible body as a `.md` file named after the card. Both View and Edit sessions can export. The import supports headings, text formatting, nested lists, quotes, code, web and relative links, and images with absolute HTTP or HTTPS URLs. Images stay as URL references. Tables, task lists, and embedded HTML other than simple underline tags are rejected before import.
 
+Choose **More → Add diagram** to save Mermaid source or **More → Link diagram** with a sentence selected or the cursor in a paragraph. The full-screen editor shows diagrams beside the text. Narrow screens use **Document** and **Diagrams** tabs. Markdown import puts top-level Mermaid code blocks into the pane. Export includes Mermaid source fences at the end of the Markdown. Passage links stay in DocEnv.
+
 Run `npm run build --prefix apps/web` to check TypeScript and build the browser app.

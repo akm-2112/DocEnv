@@ -17,7 +17,7 @@ export function isDocumentLink(value: unknown) {
   return isWebUrl(value, linkBase)
 }
 
-function importMarkdown(editor: Editor, source: string) {
+function importMarkdown(editor: Editor, source: string, diagramCount: number) {
   const markdown = editor.markdown
   if (!markdown) throw new Error('The Markdown editor is unavailable.')
   if (!source.trim()) throw new Error('The Markdown file is empty.')
@@ -41,20 +41,36 @@ function importMarkdown(editor: Editor, source: string) {
 
   const content = markdown.parse(source)
   if (!content.content?.length) throw new Error('There’s no document content to import.')
-  const parsed = editor.schema.nodeFromJSON(content)
-  parsed.check()
-
-  // Append to the current shared body so importing cannot replace teammates’ existing work.
-  const inserted = editor.isEmpty
-    ? editor.commands.setContent(parsed)
-    : editor.commands.insertContentAt(editor.state.doc.content.size, parsed.content)
-  if (!inserted) {
-    throw new Error('Couldn’t insert the Markdown into this document.')
+  const body = []
+  const diagrams: string[] = []
+  for (const node of content.content) {
+    if (node.type === 'codeBlock' && node.attrs?.language?.toLowerCase() === 'mermaid') {
+      const diagram = node.content?.map(child => child.text ?? '').join('') ?? ''
+      if (!diagram.trim() || diagram.length > 16_000) {
+        throw new Error('Each Mermaid block needs 1–16,000 characters.')
+      }
+      diagrams.push(diagram)
+    } else {
+      body.push(node)
+    }
   }
+  if (diagramCount + diagrams.length > 50) throw new Error('A document can contain up to 50 diagrams.')
+  if (body.length) {
+    const parsed = editor.schema.nodeFromJSON({ ...content, content: body })
+    parsed.check()
+
+    // Append to the current shared body so importing cannot replace teammates’ existing work.
+    const inserted = editor.isEmpty
+      ? editor.commands.setContent(parsed)
+      : editor.commands.insertContentAt(editor.state.doc.content.size, parsed.content)
+    if (!inserted) throw new Error('Couldn’t insert the Markdown into this document.')
+  }
+  return diagrams
 }
 
-export function DocumentMarkdown({ editor, title, canImport, onExport }: {
-  editor: Editor; title: string; canImport: boolean; onExport: () => void
+export function DocumentMarkdown({ editor, title, canImport, diagramSources, onImportDiagrams, onExport }: {
+  editor: Editor; title: string; canImport: boolean; diagramSources: { title: string; source: string }[];
+  onImportDiagrams: (sources: string[]) => void; onExport: () => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -69,8 +85,9 @@ export function DocumentMarkdown({ editor, title, canImport, onExport }: {
       if (file.size > maxFileSize) throw new Error('Choose a Markdown file smaller than 256 KB.')
       const source = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
       if (editor.isDestroyed || !editor.isEditable) return
-      importMarkdown(editor, source)
-      setMessage('Markdown appended to the document.')
+      const diagrams = importMarkdown(editor, source, diagramSources.length)
+      if (diagrams.length) onImportDiagrams(diagrams)
+      setMessage(diagrams.length ? 'Markdown imported. Mermaid diagrams are in the Diagrams pane.' : 'Markdown appended to the document.')
     } catch (cause) {
       const message = cause instanceof TypeError ? 'Choose a UTF-8 Markdown file.' : (cause as Error).message
       setError(message || 'Couldn’t import the Markdown file.')
@@ -81,7 +98,12 @@ export function DocumentMarkdown({ editor, title, canImport, onExport }: {
 
   function exportMarkdown() {
     const filename = title.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-') || 'Untitled'
-    const markdown = editor.getMarkdown().trimEnd()
+    const diagrams = diagramSources.map(({ title, source }) => {
+      const fence = String.fromCharCode(96).repeat(Math.max(3, ...Array.from(source.matchAll(/`+/g), match => match[0].length + 1)))
+      return [`### ${title.replace(/[\r\n]+/g, ' ')}`, `${fence}mermaid`, source, fence].join('\n')
+    })
+    const markdown = [editor.getMarkdown().trimEnd(), ...(diagrams.length ? ['## Diagrams', ...diagrams] : [])]
+      .filter(Boolean).join('\n\n')
     const blob = new Blob([markdown ? markdown + '\n' : ''], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')

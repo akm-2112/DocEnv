@@ -21,6 +21,8 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
   const [fullScreen, setFullScreen] = useState(false)
   const [onPhone, setOnPhone] = useState(() => window.matchMedia(phoneEditorQuery).matches)
   const [header, setHeader] = useState<HTMLDivElement | null>(null)
+  const [diagramsOpen, setDiagramsOpen] = useState(false)
+  const [diagramHost, setDiagramHost] = useState<HTMLElement | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const expanded = onPhone || fullScreen
   const dialog = useRef<HTMLElement>(null)
@@ -70,21 +72,41 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
     const offset = rect ? (top - rect.top) / Math.max(1, rect.height) : scroller.scrollTop
     resizeFrom.current = { rect: element.getBoundingClientRect(), block, offset }
     setSheetOpen(false)
+    if (fullScreen) setDiagramsOpen(false)
     setFullScreen(!fullScreen)
+  }
+
+  function openDiagrams() {
+    setSheetOpen(false)
+    if (!expanded) toggleFullScreen()
+    setDiagramsOpen(true)
   }
 
   return (
     <section ref={dialog} className="canvas-document" role="dialog" aria-label={card.title}
-      aria-modal={expanded || undefined} data-full-screen={expanded || undefined}
+      aria-modal={expanded || undefined} data-full-screen={expanded || undefined} data-diagrams-open={diagramsOpen || undefined}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return
         event.stopPropagation()
-        if (fullScreen && !onPhone) toggleFullScreen()
+        if (diagramsOpen && event.target instanceof Node && diagramHost?.contains(event.target)) setDiagramsOpen(false)
+        else if (fullScreen && !onPhone) toggleFullScreen()
         else onClose()
       }}>
       <header className="canvas-document-bar">
         <CanvasAction icon="close" label="Close document" autoFocus={!canEdit} onClick={onClose} />
-        {expanded && <button className="document-outline-trigger" type="button" aria-haspopup="dialog"
+        {expanded && (
+          <>
+            <div className="document-diagram-toggle">
+              <CanvasAction icon="diagram" label={diagramsOpen ? 'Hide diagrams' : 'Diagrams'}
+                aria-expanded={diagramsOpen} onClick={() => diagramsOpen ? setDiagramsOpen(false) : openDiagrams()} />
+            </div>
+            <div className="document-view-tabs" role="group" aria-label="Document view">
+              <button type="button" aria-pressed={!diagramsOpen} onClick={() => setDiagramsOpen(false)}>Document</button>
+              <button type="button" aria-pressed={diagramsOpen} onClick={openDiagrams}>Diagrams</button>
+            </div>
+          </>
+        )}
+        {expanded && !diagramsOpen && <button className="document-outline-trigger" type="button" aria-haspopup="dialog"
           aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>Contents</button>}
         {!onPhone && <CanvasAction icon={fullScreen ? 'exit-full-screen' : 'full-screen'}
           label={fullScreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullScreen} />}
@@ -98,10 +120,12 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         <div ref={page} className="canvas-document-page">
           <Suspense fallback={<p role="status">Loading editor…</p>}>
             <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} header={header}
+              diagramHost={diagramHost} openDiagrams={openDiagrams}
               onSessionExpired={onSessionExpired} onUnsavedChange={onUnsavedChange} />
           </Suspense>
         </div>
-        {expanded && <DocumentOutline page={page} sheetOpen={sheetOpen} onSheetClose={() => setSheetOpen(false)} />}
+        {diagramsOpen && <aside className="document-diagram-pane" aria-label="Diagrams" ref={setDiagramHost} />}
+        {expanded && !diagramsOpen && <DocumentOutline page={page} sheetOpen={sheetOpen} onSheetClose={() => setSheetOpen(false)} />}
       </div>
     </section>
   )

@@ -691,7 +691,12 @@ main.project-main { padding: 0; }
   background: var(--surface);
   box-shadow: 0 6px 20px var(--dock-shadow);
 }
-.document-more { width: 12rem; }
+.document-more {
+  width: 12rem;
+  max-height: min(23rem, 52dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
 .document-format-panel {
   inset-inline-end: auto;
   width: min(12rem, 100%);
@@ -786,3 +791,93 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 }
 .appearance-options button[aria-pressed="true"] { background: var(--selected); }
 .appearance-check { margin-left: auto; }
+
+.document-view-tabs { display: none; }
+.document-diagram-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 clamp(20rem, 41vw, 44rem);
+  min-width: 0;
+  min-height: 0;
+  border-inline-start: 1px solid var(--border-subtle);
+  background: var(--page);
+}
+.document-diagram-heading, .document-diagram-list article > header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  justify-content: space-between;
+}
+.document-diagram-heading {
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.document-diagram-heading h2, .document-diagram-list h3 { margin: 0; font-size: 1rem; }
+.document-diagram-heading label { margin-inline-start: auto; font-size: 0.8rem; }
+.document-diagram-heading button, .document-diagram-edit { padding: 0.2rem 0.55rem; }
+.document-diagram-list {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  padding: 0.75rem;
+}
+.document-diagram-list article {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+}
+.document-diagram-list h3 { overflow-wrap: anywhere; }
+.document-mermaid-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 0.55rem;
+  background: #fff;
+  border-radius: 0.35rem;
+}
+.document-diagram-form {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 55%;
+  overflow: auto;
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+.document-diagram-form label { display: grid; gap: 0.2rem; }
+.document-diagram-form :is(input, textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.45rem;
+  border: 1px solid var(--control-border);
+  border-radius: 0.35rem;
+  color: inherit;
+  background: var(--surface);
+  font: inherit;
+}
+.document-diagram-form textarea { font-family: monospace; resize: vertical; }
+.document-diagram-error { margin: 0.65rem 0.85rem 0; color: var(--invalid); }
+.document-diagram-passage { text-decoration: underline dotted var(--accent); text-underline-offset: 0.22em; }
+.document-diagram-marker {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  min-width: 1.7rem;
+  min-height: 1.7rem;
+  margin-inline: 0.2rem;
+  padding: 0;
+  color: var(--accent);
+  border-color: var(--border);
+}
+@media (max-width: 700px) {
+  .document-diagram-toggle { display: none; }
+  .document-view-tabs { display: flex; gap: 0.25rem; }
+  .document-view-tabs button { padding-inline: 0.5rem; }
+  .document-view-tabs button[aria-pressed="true"] { background: var(--selected); }
+  .canvas-document[data-diagrams-open] .canvas-document-page { display: none; }
+  .document-diagram-pane { flex: 1; border-inline-start: 0; }
+}

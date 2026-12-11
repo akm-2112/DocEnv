@@ -20,6 +20,7 @@ const icons = {
   'Code block': 'm8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18',
   'Collapse formatting': 'm6 15 6-6 6 6',
   'Expand formatting': 'm6 9 6 6 6-6',
+  Diagram: 'M3 3h7v5H3zM14 16h7v5h-7zM6.5 8v10.5H14',
   More: 'M5 12h.1m6.9 0h.1m6.9 0h.1',
 }
 
@@ -86,7 +87,15 @@ function isDropdown(panel: Panel | null): panel is Dropdown {
   return panel === 'Heading' || panel === 'Text style' || panel === 'Lists'
 }
 
-export function DocumentToolbar({ editor, title, editable }: { editor: Editor; title: string; editable: boolean }) {
+export function DocumentToolbar({ editor, title, editable, onAddDiagram, onLinkDiagram, diagramSources, onImportDiagrams }: {
+  editor: Editor
+  title: string
+  editable: boolean
+  onAddDiagram: () => void
+  onLinkDiagram: () => void
+  diagramSources: { title: string; source: string }[]
+  onImportDiagrams: (sources: string[]) => void
+}) {
   const [collapsed, setCollapsed] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [dropdownOffset, setDropdownOffset] = useState(0)
@@ -238,13 +247,16 @@ export function DocumentToolbar({ editor, title, editable }: { editor: Editor; t
           <div role="group" aria-label="Formatting">
             {formatOption('Inline code')}
             {formatOption('Block quote')}
+            <ToolOption label="Add diagram" icon="Diagram" onClick={() => { setPanel(null); onAddDiagram() }} />
+            <ToolOption label="Link diagram" icon="Link" onClick={() => { setPanel(null); onLinkDiagram() }} />
             <div className="document-more-format">
               <ToolOption label="Image" icon="Image" onClick={() => setPanel('image')} />
               {formatOption('Code block')}
             </div>
           </div>
         )}
-        <DocumentMarkdown editor={editor} title={title} canImport={editable} onExport={closeMore} />
+        <DocumentMarkdown editor={editor} title={title} canImport={editable} diagramSources={diagramSources}
+          onImportDiagrams={(sources) => { setPanel(null); onImportDiagrams(sources) }} onExport={closeMore} />
       </div>
       {editable && (panel === 'link' || panel === 'image') &&
         <DocumentInsert key={panel} editor={editor} kind={panel} onClose={() => setPanel(null)} />}

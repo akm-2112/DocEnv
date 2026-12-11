@@ -11,10 +11,11 @@ import type { Awareness } from 'y-protocols/awareness'
 import type { Participant } from './document-presence'
 import { isDocumentLink, isWebUrl } from './document-markdown'
 import { connectDocument, type SaveStatus } from './document-sync'
-import { DocumentToolbar } from './document-toolbar'
+import { DiagramLinkMarkers } from './document-diagram-links'
+import { DocumentDiagrams } from './document-diagrams'
 
 type State = { status: 'loading' | 'unavailable' | 'error' } | { status: 'ready'; document: Doc; awareness: Awareness }
-type Props = { url: string; title: string; canEdit: boolean; header: HTMLDivElement | null; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
+type Props = { url: string; title: string; canEdit: boolean; header: HTMLDivElement | null; diagramHost: HTMLElement | null; openDiagrams: () => void; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
 
 const WebImage = Image.extend({
   parseHTML() {
@@ -38,7 +39,7 @@ function renderCaret(user: Record<string, unknown>) {
   return caret
 }
 
-export default function DocumentContent({ url, title, canEdit, header, onSessionExpired, onUnsavedChange }: Props) {
+export default function DocumentContent({ url, title, canEdit, header, diagramHost, openDiagrams, onSessionExpired, onUnsavedChange }: Props) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [attempt, setAttempt] = useState(0)
@@ -66,7 +67,7 @@ export default function DocumentContent({ url, title, canEdit, header, onSession
   }, [url, attempt, onSessionExpired, onUnsavedChange])
 
   if (state.status === 'ready') return <ContentEditor document={state.document} awareness={state.awareness}
-    participants={participants} header={header} title={title} canEdit={canEdit} status={status} />
+    participants={participants} header={header} diagramHost={diagramHost} openDiagrams={openDiagrams} title={title} canEdit={canEdit} status={status} />
   if (state.status === 'error') {
     return (
       <div>
@@ -82,8 +83,8 @@ export default function DocumentContent({ url, title, canEdit, header, onSession
   return <p role="status">Loading document…</p>
 }
 
-function ContentEditor({ document, awareness, participants, header, title, canEdit, status }: {
-  document: Doc; awareness: Awareness; participants: Participant[]; header: HTMLDivElement | null; title: string; canEdit: boolean; status: SaveStatus
+function ContentEditor({ document, awareness, participants, header, diagramHost, openDiagrams, title, canEdit, status }: {
+  document: Doc; awareness: Awareness; participants: Participant[]; header: HTMLDivElement | null; diagramHost: HTMLElement | null; openDiagrams: () => void; title: string; canEdit: boolean; status: SaveStatus
 }) {
   const editable = canEdit && status !== 'blocked'
   const editor = useEditor({
@@ -93,6 +94,7 @@ function ContentEditor({ document, awareness, participants, header, title, canEd
         link: { openOnClick: 'whenNotEditable', isAllowedUri: (url, context) => context.defaultValidate(url) && isDocumentLink(url) },
       }),
       WebImage,
+      DiagramLinkMarkers,
       Markdown.configure({ markedOptions: { gfm: true } }),
       Collaboration.configure({ document, field: 'body' }),
       CollaborationCaret.configure({ provider: { awareness }, render: renderCaret }),
@@ -135,7 +137,8 @@ function ContentEditor({ document, awareness, participants, header, title, canEd
         </>,
         header,
       )}
-      {editor && <DocumentToolbar editor={editor} title={title} editable={editable} />}
+      {editor && <DocumentDiagrams editor={editor} title={title} editable={editable} document={document}
+        host={diagramHost} openPane={openDiagrams} />}
       <EditorContent editor={editor} className="document-content" />
     </>
   )

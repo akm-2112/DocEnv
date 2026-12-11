@@ -48,3 +48,10 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 - Keep the toolbar sticky as the document scrolls. On desktop, center a translucent glass pill at approximately three-quarters of the editor’s width, with readable contrast in both themes.
 - On phones, keep the glass pill in one horizontally scrollable row. **Collapse** and **More** stay visible while the formatting tools scroll.
 - Keep collaborator avatars and **Saved** or **Saving…** in the editor header, including when the toolbar is collapsed. Show a collaborator’s name on avatar hover or keyboard focus. Live cursors still show names in the document.
+
+## Document diagrams
+
+- Keep the project canvas unchanged. Open diagrams beside the full-screen document on larger screens and switch between **Document** and **Diagrams** on narrow screens.
+- Use **More → Add diagram** to add Mermaid source to the current document. Preserve editable source and render previews in the diagram pane. Use **More → Link diagram** with a selected sentence or the cursor in a paragraph.
+- Clicking a passage marker opens its diagram. List each linked diagram once in first-reference order, then show the unlinked diagrams. **Follow reading** tracks linked passages while scrolling and pauses when the reader browses the diagrams manually.
+- Begin with Mermaid, including its entity relationship syntax. Freehand drawing and editable external diagram files are separate follow-up work.
