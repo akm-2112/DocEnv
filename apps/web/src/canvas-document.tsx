@@ -120,7 +120,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         <div ref={page} className="canvas-document-page">
           <Suspense fallback={<p role="status">Loading editor…</p>}>
             <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} header={header}
-              diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams}
+              diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} showPassage={() => { if (onPhone) setDiagramsOpen(false) }}
               onSessionExpired={onSessionExpired} onUnsavedChange={onUnsavedChange} />
           </Suspense>
         </div>

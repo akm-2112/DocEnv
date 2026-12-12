@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { Doc } from 'yjs'
+import { CanvasAction } from './canvas-action'
 import { DiagramAddMenu } from './diagram-add-menu'
 import {
   diagramDecorations, readDiagramLinks, resolveDiagramRange, selectedDiagramRange, showDiagramLinks,
@@ -24,7 +25,7 @@ type DrawingDraft = { id?: string; original?: DrawingDiagram; imported?: boolean
 type Draft = { id?: string; title: string; source: string }
 type LinkDraft = { range: DiagramRange; diagramId: string; linkId?: string }
 
-export function DocumentDiagrams({ editor, document, title, editable, host, paneOpen, openPane, onDrawingDirtyChange }: {
+export function DocumentDiagrams({ editor, document, title, editable, host, paneOpen, openPane, showPassage, onDrawingDirtyChange }: {
   editor: Editor
   document: Doc
   title: string
@@ -32,6 +33,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
   host: HTMLElement | null
   paneOpen: boolean
   openPane: () => void
+  showPassage: () => void
   onDrawingDirtyChange: (dirty: boolean) => void
 }) {
   const diagrams = document.getMap<Diagram>('diagrams')
@@ -44,7 +46,11 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
   const [linkDraft, setLinkDraft] = useState<LinkDraft | null>(null)
   const [follow, setFollow] = useState(true)
   const [error, setError] = useState('')
-  const [jump, setJump] = useState<{ id: string } | null>(null)
+  const [jump, setJump] = useState<{ id: string; linkId?: string } | null>(null)
+  const [active, setActive] = useState<typeof jump>(null)
+  const [linked, setLinked] = useState(new Set<string>())
+  const resumeFollow = useRef(false)
+  const passageScroll = useRef<number | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const diagramElements = useRef(new Map<string, HTMLElement>())
   const openPaneRef = useRef(openPane)
@@ -57,14 +63,15 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
       if (editor.isDestroyed) return
       const entries = new Map(diagrams)
       const links = readDiagramLinks(editor, document, entries)
+      setLinked(new Set(links.map(link => link.diagramId)))
       const diagramIds = new Set([...links.map(link => link.diagramId), ...[...entries.keys()].sort()])
       setOrdered([...diagramIds].flatMap(id => {
         const diagram = entries.get(id)
         return diagram ? [[id, diagram] as [string, Diagram]] : []
       }))
-      showDiagramLinks(editor, links, entries, (id) => {
+      showDiagramLinks(editor, links, entries, (id, linkId) => {
         openPaneRef.current()
-        setJump({ id })
+        setJump({ id, linkId })
       })
     }
     function schedule() {
@@ -212,29 +219,58 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
     const item = diagramElements.current.get(jump.id)
     if (!item) return
     list.current.scrollTop = item.offsetTop
+    setActive(jump)
     setJump(null)
   }, [host, paneOpen, jump, ordered])
 
   useEffect(() => {
     const page = editor.view.dom.closest('.canvas-document-page')
     if (!page || !host || !paneOpen || !follow || drawing) return
-    let active: string | undefined
+
     function track() {
       if (!page || !list.current || draft || linkDraft) return
+      if (passageScroll.current === page.scrollTop) return
+      passageScroll.current = null
       const top = page.getBoundingClientRect().top + (page.querySelector('.document-toolbar')?.clientHeight ?? 0) + 40
       const passages = [...page.querySelectorAll<HTMLElement>('[data-diagram-id]')]
       const atEnd = page.scrollTop > 0 && page.scrollHeight - page.clientHeight - page.scrollTop <= 2
       const passage = atEnd ? passages.at(-1) :
         passages.reverse().find(element => element.getBoundingClientRect().top <= top) ?? passages.at(-1)
       const id = passage?.dataset.diagramId
-      if (id && id !== active) {
-        active = id
-        setJump({ id })
+      if (id && (resumeFollow.current || passage.dataset.linkId !== active?.linkId)) {
+        setJump({ id, linkId: passage.dataset.linkId })
       }
+    }
+    if (resumeFollow.current && page.clientHeight) {
+      passageScroll.current = null
+      track()
+      resumeFollow.current = false
     }
     page.addEventListener('scroll', track, { passive: true })
     return () => page.removeEventListener('scroll', track)
-  }, [editor, host, paneOpen, follow, drawing, draft, linkDraft])
+  }, [editor, host, paneOpen, follow, drawing, draft, linkDraft, active])
+
+  function jumpToPassage(id: string) {
+    const page = editor.view.dom.closest('.canvas-document-page')
+    if (!page) return
+    const passages = [...page.querySelectorAll<HTMLElement>('[data-diagram-id]')]
+      .filter(node => node.dataset.diagramId === id)
+    const target = passages.find(node => node.dataset.linkId === active?.linkId) ?? passages[0]
+    if (!target) return
+    const linkId = target.dataset.linkId
+    setActive({ id, linkId })
+    showPassage()
+    // The phone document tab needs to be visible before measuring the passage.
+    requestAnimationFrame(() => {
+      if (!target.isConnected) return
+      const toolbar = page.querySelector('.document-toolbar')?.clientHeight ?? 0
+      page.scrollTop += target.getBoundingClientRect().top - page.getBoundingClientRect().top - toolbar - 32
+      passageScroll.current = page.scrollTop
+      const marker = [...page.querySelectorAll<HTMLButtonElement>('.document-diagram-marker')]
+        .find(button => button.dataset.linkId === linkId)
+      marker?.focus({ preventScroll: true })
+    })
+  }
 
   function importDiagrams(sources: string[]) {
     const firstNumber = diagrams.size + 1
@@ -254,7 +290,10 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
       <>
         <header className="document-diagram-heading">
           <h2>Diagrams</h2>
-          <label><input type="checkbox" checked={follow} onChange={event => setFollow(event.target.checked)} /> Follow reading</label>
+          <label><input type="checkbox" aria-label="Follow reading" checked={follow} onChange={event => {
+            resumeFollow.current = event.target.checked
+            setFollow(event.target.checked)
+          }} /> {follow ? 'Follow reading' : 'Paused'}</label>
           {editable && !drawing && !importing && <DiagramAddMenu
             onMermaid={beginDiagram} onDraw={() => beginDrawing()} onImport={() => fileInput.current?.click()} />}
           {editable && <input ref={fileInput} type="file" accept=".excalidraw" hidden onChange={event => {
@@ -303,11 +342,12 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
           }}>
           {!ordered.length && <p>No diagrams yet.</p>}
           {ordered.map(([id, diagram]) => (
-            <article key={id} ref={element => {
+            <article key={id} aria-current={active?.id === id || undefined} ref={element => {
               if (element) diagramElements.current.set(id, element)
               else diagramElements.current.delete(id)
             }}>
               <header><h3>{diagram.title}</h3>
+                {linked.has(id) && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
                 {editable && <button type="button" className="document-diagram-edit" aria-label={`Edit diagram: ${diagram.title}`}
                   title={'source' in diagram ? 'Edit Mermaid source' : 'Edit drawing'} onClick={() => {
                     if ('scene' in diagram) beginDrawing(id, diagram)

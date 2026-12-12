@@ -833,7 +833,15 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   border: 1px solid var(--border);
   border-radius: 0.55rem;
 }
-.document-diagram-list h3 { overflow-wrap: anywhere; }
+.document-diagram-list article[aria-current="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-halo);
+}
+.document-diagram-list h3 { margin-inline-end: auto; overflow-wrap: anywhere; }
+.document-diagram-list .canvas-action { flex-shrink: 0; }
+.document-diagram-list .canvas-action .document-tooltip { inset-inline: auto 0; }
+.document-diagram-heading label:has(:not(:checked)) { color: var(--muted); }
+.document-diagram-passage:has(+ .document-diagram-marker:focus) { background: var(--selected); }
 .document-mermaid-preview {
   display: block;
   width: 100%;

@@ -15,7 +15,7 @@ import { DiagramLinkMarkers } from './document-diagram-links'
 import { DocumentDiagrams } from './document-diagrams'
 
 type State = { status: 'loading' | 'unavailable' | 'error' } | { status: 'ready'; document: Doc; awareness: Awareness }
-type Props = { url: string; title: string; canEdit: boolean; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
+type Props = { url: string; title: string; canEdit: boolean; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; showPassage: () => void; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
 
 const WebImage = Image.extend({
   parseHTML() {
@@ -39,7 +39,7 @@ function renderCaret(user: Record<string, unknown>) {
   return caret
 }
 
-export default function DocumentContent({ url, title, canEdit, header, diagramHost, diagramsOpen, openDiagrams, onSessionExpired, onUnsavedChange }: Props) {
+export default function DocumentContent({ url, title, canEdit, header, diagramHost, diagramsOpen, openDiagrams, showPassage, onSessionExpired, onUnsavedChange }: Props) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [drawingDirty, setDrawingDirty] = useState(false)
@@ -66,7 +66,7 @@ export default function DocumentContent({ url, title, canEdit, header, diagramHo
   }, [url, attempt, onSessionExpired, onUnsavedChange])
 
   if (state.status === 'ready') return <ContentEditor document={state.document} awareness={state.awareness}
-    participants={participants} header={header} diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams}
+    participants={participants} header={header} diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} showPassage={showPassage}
     onDrawingDirtyChange={setDrawingDirty} title={title} canEdit={canEdit} status={status} />
   if (state.status === 'error') {
     return (
@@ -83,8 +83,8 @@ export default function DocumentContent({ url, title, canEdit, header, diagramHo
   return <p role="status">Loading document…</p>
 }
 
-function ContentEditor({ document, awareness, participants, header, diagramHost, diagramsOpen, openDiagrams, onDrawingDirtyChange, title, canEdit, status }: {
-  document: Doc; awareness: Awareness; participants: Participant[]; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; onDrawingDirtyChange: (dirty: boolean) => void; title: string; canEdit: boolean; status: SaveStatus
+function ContentEditor({ document, awareness, participants, header, diagramHost, diagramsOpen, openDiagrams, showPassage, onDrawingDirtyChange, title, canEdit, status }: {
+  document: Doc; awareness: Awareness; participants: Participant[]; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; showPassage: () => void; onDrawingDirtyChange: (dirty: boolean) => void; title: string; canEdit: boolean; status: SaveStatus
 }) {
   const editable = canEdit && status !== 'blocked'
   const editor = useEditor({
@@ -138,7 +138,7 @@ function ContentEditor({ document, awareness, participants, header, diagramHost,
         header,
       )}
       {editor && <DocumentDiagrams editor={editor} title={title} editable={editable} document={document}
-        host={diagramHost} paneOpen={diagramsOpen} openPane={openDiagrams} onDrawingDirtyChange={onDrawingDirtyChange} />}
+        host={diagramHost} paneOpen={diagramsOpen} openPane={openDiagrams} showPassage={showPassage} onDrawingDirtyChange={onDrawingDirtyChange} />}
       <EditorContent editor={editor} className="document-content" />
     </>
   )

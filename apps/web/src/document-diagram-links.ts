@@ -69,11 +69,11 @@ export function readDiagramLinks(editor: Editor, document: Doc, diagrams: Map<st
   }).sort((first, second) => first.from - second.from || first.to - second.to)
 }
 
-export function showDiagramLinks(editor: Editor, links: ResolvedLink[], diagrams: Map<string, Diagram>, open: (id: string) => void) {
+export function showDiagramLinks(editor: Editor, links: ResolvedLink[], diagrams: Map<string, Diagram>, open: (id: string, linkId: string) => void) {
   const markers = links.flatMap(({ id, diagramId, from, to }) => {
     const label = `Open diagram: ${diagrams.get(diagramId)?.title}`
     return [
-      Decoration.inline(from, to, { class: 'document-diagram-passage', 'data-diagram-id': diagramId }),
+      Decoration.inline(from, to, { class: 'document-diagram-passage', 'data-diagram-id': diagramId, 'data-link-id': id }),
       Decoration.widget(to, () => {
         const button = window.document.createElement('button')
         button.type = 'button'
@@ -81,9 +81,10 @@ export function showDiagramLinks(editor: Editor, links: ResolvedLink[], diagrams
         button.setAttribute('aria-label', label)
         button.title = label
         button.textContent = '◇'
-        button.onclick = () => open(diagramId)
+        button.dataset.linkId = id
+        button.onclick = () => open(diagramId, id)
         return button
-      }, { side: -1, key: `${id}/${label}`, stopEvent: () => true }),
+      }, { side: -1, key: `${id}/${diagramId}/${label}`, stopEvent: () => true }),
     ]
   })
   const decorations = DecorationSet.create(editor.state.doc, markers)
