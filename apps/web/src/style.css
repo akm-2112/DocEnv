@@ -762,7 +762,7 @@ main.project-main { padding: 0; }
   background: var(--hover);
   color: var(--accent);
 }
-.canvas-document-bar .document-diagram-toggle button[aria-expanded="true"],
+.canvas-document-bar :is(.document-outline-toggle, .document-diagram-toggle) button[aria-expanded="true"],
 .document-diagram-heading .document-diagram-add .canvas-action-icon {
   background: var(--selected);
   color: var(--accent);
@@ -1128,7 +1128,7 @@ button.diagram-thumbnail {
 }
 
 .document-share { position: relative; }
-.document-share .canvas-action .document-tooltip { inset-inline: auto 0; }
+:is(.document-share, .document-diagram-toggle) .canvas-action .document-tooltip { inset-inline: auto 0; }
 .document-share > [role="status"] {
   position: absolute;
   inset-inline-end: 0;

@@ -1,5 +1,7 @@
 import type { ComponentPropsWithRef } from 'react'
 
+const panel = 'M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3Z'
+
 const icons = {
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
   link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
@@ -7,9 +9,9 @@ const icons = {
   edit: 'M15 5l4 4M4 20l4-1L21 6l-3-3L5 16z',
   unlink: 'M9 5l2-2m4 16-2 2M4 4l16 16M6 10l-2 2a5 5 0 0 0 7 7l2-2M11 7l2-2a5 5 0 0 1 7 7l-2 2',
   add: 'M12 4v16M4 12h16',
-  outline: 'M4 5h16M4 10h12M8 15h12M8 20h9',
+  outline: panel + 'M9 4v16',
   passage: 'M10 5h11M10 10h11M10 15h11M10 20h7M7 9l-4 4 4 4',
-  diagram: 'M3 3h7v5H3zM14 16h7v5h-7zM6.5 8v10.5H14',
+  diagram: panel + 'M15 4v16',
   close: 'm6 6 12 12M18 6 6 18',
   'full-screen': 'M9 4H4v5m11-5h5v5m0 6v5h-5m-6 0H4v-5',
   'exit-full-screen': 'M4 9h5V4m11 5h-5V4m0 16v-5h5m-16 0h5v5',

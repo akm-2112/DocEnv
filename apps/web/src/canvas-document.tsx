@@ -135,19 +135,15 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         else onClose()
       }}>
       <header className="canvas-document-bar">
-        <CanvasAction icon="close" label="Close document" autoFocus={!canEdit} onClick={onClose} />
-        <div className="document-diagram-toggle">
-          <CanvasAction ref={diagramToggle} icon="diagram" label={diagramsOpen ? 'Hide diagrams' : 'Diagrams'}
-            aria-expanded={diagramsOpen} onClick={() => diagramsOpen ? closeDiagrams() : openDiagrams()} />
-        </div>
-        <div className="document-view-tabs" role="group" aria-label="Document view">
-          <button type="button" aria-pressed={!diagramsOpen} onClick={closeDiagrams}>Document</button>
-          <button ref={diagramTab} type="button" aria-pressed={diagramsOpen} onClick={openDiagrams}>Diagrams</button>
-        </div>
         {expanded && <div className="document-outline-toggle">
           <CanvasAction icon="outline" label={outlineOpen ? 'Hide outline' : 'Show outline'}
             aria-expanded={outlineOpen} onClick={() => setOutlineOpen(open => !open)} />
         </div>}
+        <CanvasAction icon="close" label="Close document" autoFocus={!canEdit} onClick={onClose} />
+        <div className="document-view-tabs" role="group" aria-label="Document view">
+          <button type="button" aria-pressed={!diagramsOpen} onClick={closeDiagrams}>Document</button>
+          <button ref={diagramTab} type="button" aria-pressed={diagramsOpen} onClick={openDiagrams}>Diagrams</button>
+        </div>
         {expanded && <button className="document-outline-trigger" type="button" aria-haspopup="dialog"
           aria-expanded={sheetOpen} onClick={() => { if (window.matchMedia(diagramTabsQuery).matches) closeDiagrams(); setSheetOpen(true) }}>Contents</button>}
         {!onPhone && <CanvasAction icon={fullScreen ? 'exit-full-screen' : 'full-screen'}
@@ -160,6 +156,10 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         <div className="document-share">
           <CanvasAction icon="link" label="Copy document link" onClick={copyDocumentLink} />
           {linkMessage && <span role="status">{linkMessage}</span>}
+        </div>
+        <div className="document-diagram-toggle">
+          <CanvasAction ref={diagramToggle} icon="diagram" label={diagramsOpen ? 'Hide diagrams' : 'Diagrams'}
+            aria-expanded={diagramsOpen} onClick={() => diagramsOpen ? closeDiagrams() : openDiagrams()} />
         </div>
       </header>
       <div className="canvas-document-body"
