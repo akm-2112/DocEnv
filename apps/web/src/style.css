@@ -925,9 +925,22 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   border: 1px solid var(--border);
   border-radius: 0.9rem;
 }
-.document-diagram-list article > header { gap: 0.15rem; }
-.diagram-caption { min-width: 0; margin-inline-end: auto; }
-.diagram-caption small { font-size: 0.7rem; font-weight: 500; color: var(--muted); }
+.document-diagram-list article > header { gap: 0.15rem; flex-wrap: wrap; justify-content: flex-end; }
+.diagram-caption {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.diagram-caption small {
+  font-size: 0.7rem;
+  font-weight: 550;
+  color: var(--muted);
+  background: var(--hover);
+  border-radius: 0.4rem;
+  padding: 0.18rem 0.4rem;
+}
 .diagram-caption h3 { font-size: 0.95rem; line-height: 1.4; }
 .document-diagram-list article[aria-current="true"] {
   border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
@@ -1040,7 +1053,7 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.diagram-management > button { color: var(--invalid); border-color: transparent; }
+.document-diagram-list .canvas-action button[data-destructive]:is(:hover, :focus-visible) { color: var(--invalid); }
 button.diagram-thumbnail {
   position: relative;
   display: block;

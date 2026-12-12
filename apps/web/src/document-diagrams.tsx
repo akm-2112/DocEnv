@@ -170,7 +170,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
     setJump({ id })
   }
 
-  function beginLink() {
+  function beginLink(preferredId?: string) {
     openPane()
     if (drawing) {
       setError('Save or cancel the drawing before linking a passage.')
@@ -188,7 +188,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
     const existing = readDiagramLinks(editor, document, new Map(diagrams)).find(link =>
       link.from === selection.from && link.to === selection.to)
     setError('')
-    setLinkDraft({ range, diagramId: existing?.diagramId ?? ordered[0]?.[0] ?? '', linkId: existing?.id })
+    setLinkDraft({ range, diagramId: preferredId ?? existing?.diagramId ?? ordered[0]?.[0] ?? '', linkId: existing?.id })
   }
 
   function saveDiagram(event: FormEvent) {
@@ -302,7 +302,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
 
   return <>
     <DocumentToolbar editor={editor} title={title} editable={editable}
-      onAddDiagram={beginDiagram} onDrawDiagram={() => beginDrawing()} onLinkDiagram={beginLink} diagramSources={ordered.map(([, diagram]) => diagram)}
+      onAddDiagram={beginDiagram} onDrawDiagram={() => beginDrawing()} onLinkDiagram={() => beginLink()} diagramSources={ordered.map(([, diagram]) => diagram)}
       onImportDiagrams={importDiagrams} />
     {host && (paneOpen || drawing) && createPortal(
       <>
@@ -366,14 +366,16 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
             }}>
               <header><div className="diagram-caption"><small>{'source' in diagram ? 'Mermaid' : 'Excalidraw'}</small><h3 tabIndex={-1}>{diagram.title}</h3></div>
                 {links.some(link => link.diagramId === id) && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
+                {editable && <CanvasAction icon="link" label="Link selected passage" onClick={() => beginLink(id)} />}
                 {editable && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
                     if ('scene' in diagram) beginDrawing(id, diagram)
                     else { setLinkDraft(null); setError(''); setDraft({ ...diagram, id }) }
                   }} />}
-                {editable && <CanvasAction icon="more" label="Manage diagram" aria-expanded={manage === id}
+                {editable && links.some(link => link.diagramId === id) && <CanvasAction icon="more" label="Manage diagram" aria-expanded={manage === id}
                   onClick={() => setManage(manage === id ? null : id)} />}
+                {editable && <CanvasAction icon="trash" label="Delete diagram" onClick={() => deleteDiagram(id, diagram.title)} />}
               </header>
-              {editable && manage === id && <div className="diagram-management">
+              {editable && manage === id && links.some(link => link.diagramId === id) && <div className="diagram-management">
                 {links.filter(link => link.diagramId === id).map(link => {
                   const passage = link.passage
                   return <div key={link.id}>
@@ -386,7 +388,6 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
                     }} />
                   </div>
                 })}
-                <button type="button" onClick={() => deleteDiagram(id, diagram.title)}>Delete diagram</button>
               </div>}
               {'source' in diagram ? <MermaidPreview source={diagram.source} title={diagram.title} /> :
                 <Suspense fallback={<p role="status">Loading drawing preview…</p>}>
