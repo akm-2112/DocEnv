@@ -125,6 +125,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
   }
 
   function cancelDrawing() {
+    if (drawing?.id) setJump({ id: drawing.id })
     setDrawing(null)
     setError('')
     onDrawingDirtyChange(false)
@@ -295,7 +296,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
             </div>
           </form>
         )}
-        {!drawing && <div className="document-diagram-list" ref={list} tabIndex={0} aria-label="Document diagrams"
+        <div className="document-diagram-list" ref={list} tabIndex={0} aria-label="Document diagrams"
           onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}
           onKeyDown={event => {
             if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) setFollow(false)
@@ -319,7 +320,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
                 </Suspense>}
             </article>
           ))}
-        </div>}
+        </div>
       </>, host)}
   </>
 }

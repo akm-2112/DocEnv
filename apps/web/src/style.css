@@ -467,7 +467,7 @@ main.project-main { padding: 0; }
 .content-save { color: var(--muted); font-size: 0.82rem; }
 .content-save[role="alert"] { color: var(--invalid); }
 .canvas-document-bar button, .document-title-form button { font-size: 0.875rem; }
-.canvas-document-body { display: flex; flex: 1; min-height: 0; }
+.canvas-document-body { position: relative; display: flex; flex: 1; min-height: 0; }
 .canvas-document-page {
   container-type: inline-size;
   --document-page-padding: clamp(0.75rem, 4vw, 2rem);
@@ -887,9 +887,16 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 .document-diagram-pane[hidden] { display: none; }
 .document-diagram-heading .canvas-action .document-tooltip { inset-inline: auto 0; }
+/* Keep both reading columns laid out behind the drawing so their scroll positions survive. */
+.canvas-document-body:has(.document-diagram-pane:not([hidden]) .document-drawing-editor)
+  :is(.canvas-document-page, .document-diagram-heading, .document-diagram-list) {
+  visibility: hidden;
+}
 .document-drawing-editor {
+  position: absolute;
+  inset: 0;
+  background: var(--page);
   display: flex;
-  flex: 1;
   flex-direction: column;
   min-height: 0;
 }
