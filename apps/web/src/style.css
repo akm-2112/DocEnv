@@ -987,7 +987,6 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 }
 .document-diagram-form textarea { font-family: monospace; resize: vertical; }
 .document-diagram-error { margin: 0.65rem 0.85rem 0; color: var(--invalid); }
-.document-diagram-passage { text-decoration: underline dotted var(--accent); text-underline-offset: 0.22em; }
 .document-diagram-marker {
   display: inline-grid;
   place-items: center;
