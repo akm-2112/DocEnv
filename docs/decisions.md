@@ -77,7 +77,9 @@ On 2026-11-22, D038–D042 record the local-first documentation workflow, and D0
 | D069 | Use TypeScript on Node.js with Fastify for the API and Vite to build the React app. Start with one self-hosted app and a PostgreSQL database. | Hocuspocus is the leading sync server candidate, pending checks for permissions, live editing, and persistence. |
 | D070 | Use workspace defaults, project overrides and repository overrides for documentation templates and agent instructions. | Coding rules, blueprints and boilerplates are future possibilities. |
 | D071 | Support one-way Markdown sync for repository-owned documents alongside direct publishing for DocEnv-owned documents. Repository content is read-only in DocEnv. | D039–D040 protect editable portal content. See the [integration plan](ai-and-repository-sync.md) for proposed implementation and the local trial. |
-| D072 | Multiple repositories can map to one project. Keep individual cards on the existing canvas with source metadata. | Confirmed 2026-12-12. File identity, renames and missing files still need decisions. |
+| D072 | Multiple repositories can map to one project. Keep individual cards on the existing canvas with source metadata. | Confirmed 2026-12-12. See D073–D074 for source tracking. |
+| D073 | Identify synced files by project ID, stable repository ID and repository-relative path. Skip unchanged content by hash. Update titles and content in place, preserving URLs, history, positions and connections. | Confirmed 2026-12-13. Titles and hashes alone cannot identify a document. |
+| D074 | Mark missing sources without automatically deleting documents. Use matching hashes to suggest renames or moves and ask before resolving ambiguous matches. | Reconnect the original document when a move is confirmed. See the [trial plan](ai-and-repository-sync.md). |
 
 ## UI and UX follow-up
 

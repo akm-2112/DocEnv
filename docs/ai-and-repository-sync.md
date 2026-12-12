@@ -1,6 +1,6 @@
 # AI integration and repository sync
 
-Planning notes for the work after the Version 1 editor trial. Updated 2026-12-12.
+Planning notes for the work after the Version 1 editor trial. Updated 2026-12-13.
 The CLI, token API, sync and MCP tools described here are planned features.
 
 ## Write once, share with the team
@@ -29,11 +29,18 @@ For example, a workspace API template could require the HTTP method and endpoint
 3. Add MCP tools for authorized discovery, reading and direct publishing. For editable DocEnv documents, fetch the latest version and check it again before writing. Stop on unresolved conflicts.
 4. Allow CI to run the same sync after a push or merge. Decide the branch policy and credentials before enabling automation. Avoid sending the same update through two publishing routes.
 
-### Next decision — file identity
+## File identity and updates
 
-Proposed lookup key: project ID, stable repository ID and repository-relative path. A title is display text. A content hash detects unchanged files. Neither should decide which document to overwrite.
+Confirmed 2026-12-13 in D073–D074. Look up each source by project ID, stable repository ID and repository-relative path. Use the content hash to skip unchanged files. Different paths may contain identical text.
 
-For the first pass, report missing paths and leave their cards intact. A move or rename needs an explicit way to reconnect the path to its original card. Decide how to handle these cases before implementing automatic cleanup.
+| Source change | Sync behavior |
+| --- | --- |
+| New file | Create a document unless it is a pending rename candidate. |
+| Content or title changed | Update the existing document in place. Preserve its URL, history, canvas position and connections. |
+| File missing | Mark the source as missing and retain the document. Never delete it automatically. |
+| File moved or renamed | Use matching hashes to suggest a move within the same repository and project. Ask before resolving ambiguous matches. Reconnect the original document to the confirmed path. |
+
+Open questions include how to handle a file moved and edited in the same commit, and when a scan is complete enough to mark a source missing.
 
 ## First trial with DocEnv's own documentation
 
@@ -43,6 +50,7 @@ Run this trial once one-way sync is implemented. Use a disposable local DocEnv p
 - Sync the docs. Open the decision log, the API handoff and this plan. Check headings, tables, lists, relative links and access from a second account.
 - Move two cards and connect them. Repeat the same sync. Expect no duplicate cards or content changes.
 - Edit one copied Markdown file and sync again. Verify only that document changes and its URL, position and connections survive reload.
+- Rename a copied file and reconnect it. Check the original URL and canvas connections. Try two identical candidates and verify sync asks before choosing. Remove a copied file and verify the document stays readable with its source marked missing.
 - Map a second test repository with the same relative path. Verify its card is separate. Check that a DocEnv-authored document with the same title stays untouched.
 - Verify repository content is read-only in DocEnv. Try a revoked token and a different project. Expect no writes. Retry after an interrupted send and check for duplicates.
 - Record results and gaps here before enabling any automatic sync.
