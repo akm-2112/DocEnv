@@ -199,7 +199,9 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
     const existing = readDiagramLinks(editor, document, new Map(diagrams)).find(link =>
       link.from === selection.from && link.to === selection.to)
     setError('')
-    setLinkDraft({ range, diagramId: preferredId ?? existing?.diagramId ?? ordered[0]?.[0] ?? '', linkId: existing?.id })
+    const link = { range, diagramId: existing?.diagramId ?? '', linkId: existing?.id }
+    if (preferredId) saveLink({ ...link, diagramId: preferredId })
+    else setLinkDraft(link)
   }
 
   function saveDiagram(event: FormEvent) {
@@ -221,10 +223,8 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
     setJump({ id: key })
   }
 
-  function saveLink(event: FormEvent) {
-    event.preventDefault()
-    if (!editable || !linkDraft || !diagrams.has(linkDraft.diagramId)) return
-    const { linkId, range, diagramId } = linkDraft
+  function saveLink({ linkId, range, diagramId }: LinkDraft) {
+    if (!editable || !diagrams.has(diagramId)) return
     const selection = resolveDiagramRange(editor, document, range)
     if (!selection) {
       setError('That passage changed. Select it again to add a link.')
@@ -236,10 +236,12 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
       setError(overlapping ? 'This selection overlaps an existing diagram link.' : 'This document already has 250 diagram links.')
       return
     }
-    anchors.set(linkId ?? crypto.randomUUID(), { ...range, diagramId })
+    const id = linkId ?? crypto.randomUUID()
+    anchors.set(id, { ...range, diagramId })
     setLinkDraft(null)
     setError('')
-    setJump({ id: diagramId })
+    if (linkDraft) setJump({ id: diagramId, linkId: id })
+    else setActive({ id: diagramId, linkId: id })
   }
 
   useLayoutEffect(() => {
@@ -349,12 +351,13 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
           </form>
         )}
         {editable && linkDraft && (
-          <form className="document-diagram-form" onSubmit={saveLink}>
-            <label>Diagram for this passage<select autoFocus required value={linkDraft.diagramId}
-              onChange={event => setLinkDraft({ ...linkDraft, diagramId: event.target.value })}>
-              {ordered.map(([id, diagram]) => <option key={id} value={id}>{diagram.title}</option>)}
-            </select></label>
-            <div><button type="submit">Link passage</button>{' '}
+          <div className="document-diagram-form" role="group" aria-label="Diagram for this passage">
+            <strong>Choose a diagram to link</strong>
+            {ordered.map(([id, diagram], index) => (
+              <button key={id} type="button" autoFocus={index === 0} aria-pressed={linkDraft.diagramId === id}
+                onClick={() => saveLink({ ...linkDraft, diagramId: id })}>{diagram.title}</button>
+            ))}
+            <div>
               {linkDraft.linkId && <button type="button" onClick={() => {
                 if (linkDraft.linkId) anchors.delete(linkDraft.linkId)
                 setLinkDraft(null)
@@ -362,7 +365,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
               }}>Remove link</button>}{' '}
               <button type="button" onClick={() => { setLinkDraft(null); setError('') }}>Cancel</button>
             </div>
-          </form>
+          </div>
         )}
         <div className="document-diagram-list" ref={list} tabIndex={0} aria-label="Document diagrams"
           onWheel={() => setFollow(false)} onTouchMove={() => setFollow(false)}
