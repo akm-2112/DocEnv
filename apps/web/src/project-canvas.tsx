@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { DocumentSearch } from './document-search'
 import { CanvasDocument, type DocumentCard } from './canvas-document'
 import { connectionKey, type CanvasCard, type Connection, type Point } from './canvas-layout'
 import { CanvasViewport, type CanvasViewportHandle } from './canvas-viewport'
@@ -248,6 +249,16 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
           {canvas.status === 'ready' && <h1>{canvas.name}</h1>}
         </div>
         <div className="project-actions">
+          {canvas.status === 'ready' && !openDocument && !creating && (
+            <DocumentSearch projectUrl={projectUrl} onSessionExpired={onSessionExpired} onOpen={id => {
+              if (!canvas.documents.some(card => card.id === id)) {
+                window.location.assign(`/projects/${projectId}?document=${encodeURIComponent(id)}`)
+                return
+              }
+              setRevealId(id)
+              openCard(id)
+            }} />
+          )}
           {canvas.status === 'ready' && (canvas.role === 'view' ? <span>View access</span> :
             canvas.documents.length > 0 && createButton)}
           {accountControls}

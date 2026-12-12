@@ -1,6 +1,7 @@
 import type { ComponentPropsWithRef } from 'react'
 
 const icons = {
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
   link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
   minus: 'M4 12h16',
   edit: 'M15 5l4 4M4 20l4-1L21 6l-3-3L5 16z',

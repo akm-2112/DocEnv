@@ -33,6 +33,8 @@ Choose **Link** to link selected text or insert a link with a label. You can als
 
 The participant list shows who has the document open. Click or type in an editable document to share your cursor and selection. Viewers appear in the list and can see editor cursors. Closing the document removes you from the list.
 
+On a project canvas, choose **Search documents** or press **Cmd+K** or **Ctrl+K**. Search matches titles and saved body text, including table cells and code. Use the arrow keys and Enter to open a result. Escape closes search.
+
 **Import Markdown** appends a UTF-8 `.md` or `.markdown` file up to 256 KiB to the shared document body. **Export Markdown** downloads the visible body as a `.md` file named after the card. Both View and Edit sessions can export. The import supports headings, text formatting, nested lists, quotes, code, web and relative links, and images with absolute HTTP or HTTPS URLs. Images stay as URL references. GitHub Flavored Markdown tables support headers, alignment, and inline formatting. Task lists and embedded HTML other than simple underline and line break tags are rejected before import.
 
 Choose **More → Insert table** to add a three-column table with a header. With the cursor inside a cell, **More** lets you add a row below or a column to the right, or remove the current row or column. Removing the final row or column removes the table. Table edits are shared live.
