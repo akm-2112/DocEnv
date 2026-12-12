@@ -926,6 +926,7 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   border-radius: 0.9rem;
 }
 .document-diagram-list article > header { gap: 0.15rem; flex-wrap: wrap; justify-content: flex-end; }
+.diagram-card-actions { display: flex; gap: 0.15rem; flex-wrap: wrap; justify-content: flex-end; }
 .diagram-caption {
   display: flex;
   align-items: center;
@@ -1000,6 +1001,7 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 }
 @media (max-width: 700px) {
   .document-diagram-toggle, .document-pane-divider-diagrams { display: none; }
+  .document-diagram-heading { padding-right: 1rem; }
   .document-view-tabs { display: flex; gap: 0.25rem; }
   .document-view-tabs button { padding-inline: 0.5rem; }
   .document-view-tabs button[aria-pressed="true"] { background: var(--selected); }
@@ -1271,4 +1273,23 @@ button.diagram-thumbnail {
   background: var(--surface);
   color: var(--invalid);
   padding: 0.6rem;
+}
+
+.diagram-connections {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: var(--accent);
+}
+.diagram-connections path { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.document-diagram-list article[data-highlighted] { border-color: var(--accent); }
+.canvas-document-body:has(.diagram-connections) .diagram-related {
+  background: var(--selected);
+  border-radius: 0.2rem;
+}
+.canvas-document-body:has(.diagram-connections) .rich-document > :not(:has(.diagram-related)) {
+  opacity: 0.62;
 }

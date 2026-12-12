@@ -69,11 +69,11 @@ export function readDiagramLinks(editor: Editor, document: Doc, diagrams: Map<st
   }).sort((first, second) => first.from - second.from || first.to - second.to)
 }
 
-export function showDiagramLinks(editor: Editor, links: ResolvedLink[], diagrams: Map<string, Diagram>, open: (id: string, linkId: string) => void) {
+export function showDiagramLinks(editor: Editor, links: ResolvedLink[], diagrams: Map<string, Diagram>, focused: string | null, open: (id: string, linkId: string) => void) {
   const markers = links.flatMap(({ id, diagramId, from, to }) => {
     const label = `Open diagram: ${diagrams.get(diagramId)?.title}`
     return [
-      Decoration.inline(from, to, { class: 'document-diagram-passage', 'data-diagram-id': diagramId, 'data-link-id': id }),
+      Decoration.inline(from, to, { class: focused === diagramId ? 'document-diagram-passage diagram-related' : 'document-diagram-passage', 'data-diagram-id': diagramId, 'data-link-id': id }),
       Decoration.widget(to, () => {
         const button = window.document.createElement('button')
         button.type = 'button'

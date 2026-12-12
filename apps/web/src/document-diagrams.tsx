@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Form
 import { createPortal } from 'react-dom'
 import type { Doc } from 'yjs'
 import { CanvasAction } from './canvas-action'
+import { DiagramConnections } from './diagram-connections'
 import { DiagramAddMenu } from './diagram-add-menu'
 import {
   diagramDecorations, readDiagramLinks, resolveDiagramRange, selectedDiagramRange, showDiagramLinks,
@@ -51,12 +52,22 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
   const [active, setActive] = useState<typeof jump>(null)
   const [links, setLinks] = useState<{ id: string; diagramId: string; passage: string }[]>([])
   const [manage, setManage] = useState<string | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
+  const [focused, setFocused] = useState<string | null>(null)
+  const highlighted = paneOpen && !drawing ? hovered ?? focused : null
   const resumeFollow = useRef(false)
   const passageScroll = useRef<number | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const diagramElements = useRef(new Map<string, HTMLElement>())
   const openPaneRef = useRef(openPane)
   useLayoutEffect(() => { openPaneRef.current = openPane }, [openPane])
+
+  useEffect(() => {
+    if (!paneOpen || drawing) {
+      setHovered(null)
+      setFocused(null)
+    }
+  }, [paneOpen, drawing])
 
   useEffect(() => {
     let frame = 0
@@ -75,7 +86,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
         const diagram = entries.get(id)
         return diagram ? [[id, diagram] as [string, Diagram]] : []
       }))
-      showDiagramLinks(editor, links, entries, (id, linkId) => {
+      showDiagramLinks(editor, links, entries, highlighted, (id, linkId) => {
         openPaneRef.current()
         setJump({ id, linkId, focus: true })
       })
@@ -96,7 +107,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
       anchors.unobserve(schedule)
       editor.off('transaction', onTransaction)
     }
-  }, [editor, document, diagrams, anchors, openLinkedDiagrams])
+  }, [editor, document, diagrams, anchors, openLinkedDiagrams, highlighted])
 
   function deleteDiagram(id: string, title: string) {
     if (!editable || !window.confirm(`Delete “${title}” and all its links for everyone? The document text will stay.`)) return
@@ -359,42 +370,58 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
             if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) setFollow(false)
           }}>
           {!ordered.length && <p>No diagrams yet.</p>}
-          {ordered.map(([id, diagram]) => (
-            <article key={id} aria-current={active?.id === id || undefined} ref={element => {
-              if (element) diagramElements.current.set(id, element)
-              else diagramElements.current.delete(id)
-            }}>
-              <header><div className="diagram-caption"><small>{'source' in diagram ? 'Mermaid' : 'Excalidraw'}</small><h3 tabIndex={-1}>{diagram.title}</h3></div>
-                {links.some(link => link.diagramId === id) && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
-                {editable && <CanvasAction icon="link" label="Link selected passage" onClick={() => beginLink(id)} />}
-                {editable && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
-                    if ('scene' in diagram) beginDrawing(id, diagram)
-                    else { setLinkDraft(null); setError(''); setDraft({ ...diagram, id }) }
-                  }} />}
-                {editable && links.some(link => link.diagramId === id) && <CanvasAction icon="more" label="Manage diagram" aria-expanded={manage === id}
-                  onClick={() => setManage(manage === id ? null : id)} />}
-                {editable && <CanvasAction icon="trash" label="Delete diagram" onClick={() => deleteDiagram(id, diagram.title)} />}
-              </header>
-              {editable && manage === id && links.some(link => link.diagramId === id) && <div className="diagram-management">
-                {links.filter(link => link.diagramId === id).map(link => {
-                  const passage = link.passage
-                  return <div key={link.id}>
-                    <span title={passage}>{passage}</span>
-                    <CanvasAction icon="unlink" label="Unlink passage" onClick={() => {
-                      if (anchors.get(link.id)?.diagramId === id && window.confirm('Unlink this passage? The text and diagram will stay.')) {
-                        anchors.delete(link.id)
-                        if (linkDraft?.linkId === link.id) setLinkDraft(null)
-                      }
-                    }} />
+          {ordered.map(([id, diagram]) => {
+            const passages = links.filter(link => link.diagramId === id)
+            return (
+              <article key={id} tabIndex={passages.length > 0 ? 0 : undefined}
+                onMouseEnter={() => setHovered(id)} onMouseLeave={() => setHovered(null)}
+                onFocus={() => setFocused(id)}
+                onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null) }}
+                data-highlighted={highlighted === id || undefined}
+                aria-current={active?.id === id || undefined} ref={element => {
+                  if (element) diagramElements.current.set(id, element)
+                  else diagramElements.current.delete(id)
+                }}>
+                {highlighted === id && passages.length > 0 &&
+                  <DiagramConnections card={diagramElements.current.get(id)} links={links} />}
+                <header>
+                  <div className="diagram-caption">
+                    <small>{'source' in diagram ? 'Mermaid' : 'Excalidraw'}</small>
+                    <h3 tabIndex={-1}>{diagram.title}</h3>
                   </div>
-                })}
-              </div>}
-              {'source' in diagram ? <MermaidPreview source={diagram.source} title={diagram.title} /> :
-                <Suspense fallback={<p role="status">Loading drawing preview…</p>}>
-                  <DrawingPreview scene={diagram.scene} title={diagram.title} />
-                </Suspense>}
-            </article>
-          ))}
+                  <div className="diagram-card-actions">
+                    {passages.length > 0 && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
+                    {editable && <CanvasAction icon="link" label="Link selected passage" onClick={() => beginLink(id)} />}
+                    {editable && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
+                        if ('scene' in diagram) beginDrawing(id, diagram)
+                        else { setLinkDraft(null); setError(''); setDraft({ ...diagram, id }) }
+                      }} />}
+                    {editable && passages.length > 0 && <CanvasAction icon="more" label="Manage diagram" aria-expanded={manage === id}
+                      onClick={() => setManage(manage === id ? null : id)} />}
+                    {editable && <CanvasAction icon="trash" label="Delete diagram" onClick={() => deleteDiagram(id, diagram.title)} />}
+                  </div>
+                </header>
+                {editable && manage === id && passages.length > 0 && <div className="diagram-management">
+                  {passages.map(link => {
+                    const passage = link.passage
+                    return <div key={link.id}>
+                      <span title={passage}>{passage}</span>
+                      <CanvasAction icon="unlink" label="Unlink passage" onClick={() => {
+                        if (anchors.get(link.id)?.diagramId === id && window.confirm('Unlink this passage? The text and diagram will stay.')) {
+                          anchors.delete(link.id)
+                          if (linkDraft?.linkId === link.id) setLinkDraft(null)
+                        }
+                      }} />
+                    </div>
+                  })}
+                </div>}
+                {'source' in diagram ? <MermaidPreview source={diagram.source} title={diagram.title} /> :
+                  <Suspense fallback={<p role="status">Loading drawing preview…</p>}>
+                    <DrawingPreview scene={diagram.scene} title={diagram.title} />
+                  </Suspense>}
+              </article>
+            )
+          })}
         </div>
       </>, host)}
   </>
