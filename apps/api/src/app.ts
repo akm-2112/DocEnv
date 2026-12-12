@@ -5,6 +5,7 @@ import { Pool } from 'pg'
 import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
 import { syncDocument } from './document-collaboration.js'
+import { searchDocuments } from './document-search.js'
 import { serializeDocumentContent } from './document-content.js'
 import { canvasCoordinateLimit, findDocumentPosition } from './document-placement.js'
 import { createDocumentPresence, presenceBody, presenceClientId } from './document-presence.js'
@@ -159,6 +160,18 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     )
     return access.rows[0]?.role
   }
+
+  app.post<{ Params: { projectId: string } }>('/projects/:projectId/search', async (request, reply) => {
+    const session = await requireSession(request, reply)
+    if (!session) return reply
+    const { projectId } = request.params
+    if (!projectIdSchema.safeParse(projectId).success || !await readProjectRole(session.user.id, projectId)) {
+      return reply.code(404).send({ message: 'Project not found' })
+    }
+    const search = z.object({ query: z.string().trim().min(1).max(120).regex(/^[^\u0000]+$/) }).safeParse(request.body)
+    if (!search.success) return reply.code(400).send({ message: 'Enter a search term of up to 120 characters.' })
+    return searchDocuments(database, projectId, search.data.query.replace(/\s+/g, ' '))
+  })
 
   app.get<{ Params: { projectId: string } }>('/projects/:projectId/events', async (request, reply) => {
     try {
