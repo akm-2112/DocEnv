@@ -496,11 +496,12 @@ main.project-main { padding: 0; }
 .document-outline nav button[aria-current] { background: var(--selected); color: var(--text); font-weight: 650; }
 .document-outline nav p { color: var(--muted); font-size: 0.875rem; }
 .document-outline-sidebar {
-  flex: 0 0 clamp(11rem, 20vw, 17rem);
+  flex: 0 0 var(--outline-width);
+  box-sizing: border-box;
+  min-width: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border-inline-start: 1px solid var(--border-subtle);
-  padding: 1.25rem 1rem;
+  padding: 1.25rem 0.75rem;
 }
 .document-outline-trigger { display: none; }
 .document-outline-sheet {
@@ -524,7 +525,7 @@ main.project-main { padding: 0; }
   .document-outline-sheet[open] { animation: none; }
 }
 @media (max-width: 900px) {
-  .document-outline-sidebar { display: none; }
+  .document-outline-sidebar, .document-pane-divider-outline, .document-outline-toggle { display: none; }
   .document-outline-trigger { display: inline-block; }
 }
 .document-title-form, .canvas-document-title { flex: 1 1 8rem; min-width: 0; }
@@ -816,10 +817,9 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .document-diagram-pane {
   display: flex;
   flex-direction: column;
-  flex: 0 0 clamp(20rem, 41vw, 44rem);
+  flex: 0 0 var(--diagram-width);
   min-width: 0;
   min-height: 0;
-  border-inline-start: 1px solid var(--border-subtle);
   background: var(--page);
 }
 .document-diagram-heading, .document-diagram-list article > header {
@@ -901,13 +901,12 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .document-diagram-passage:has(+ .document-diagram-marker:focus) { background: var(--selected); }
 .document-mermaid-preview {
   display: block;
-  width: 100%;
-  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
   height: auto;
   max-height: clamp(12rem, 34dvh, 22rem);
-  min-height: 7rem;
   object-fit: contain;
-  padding: 1rem;
+  margin: auto;
   background: #fff;
   border-radius: 0.65rem;
 }
@@ -946,7 +945,7 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   border-color: var(--border);
 }
 @media (max-width: 700px) {
-  .document-diagram-toggle { display: none; }
+  .document-diagram-toggle, .document-pane-divider-diagrams { display: none; }
   .document-view-tabs { display: flex; gap: 0.25rem; }
   .document-view-tabs button { padding-inline: 0.5rem; }
   .document-view-tabs button[aria-pressed="true"] { background: var(--selected); }
@@ -958,7 +957,7 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .document-diagram-heading .canvas-action .document-tooltip { inset-inline: auto 0; }
 /* Keep both reading columns laid out behind the drawing so their scroll positions survive. */
 .canvas-document-body:has(.document-diagram-pane:not([hidden]) .document-drawing-editor)
-  :is(.canvas-document-page, .document-diagram-heading, .document-diagram-list) {
+  :is(.canvas-document-page, .document-outline-sidebar, .document-pane-divider, .document-diagram-heading, .document-diagram-list) {
   visibility: hidden;
 }
 .document-drawing-editor {
@@ -1006,7 +1005,7 @@ button.diagram-thumbnail {
   display: block;
   width: 100%;
   padding: 0;
-  background: transparent;
+  background: var(--page);
   border: 0;
   margin-top: 0.8rem;
   cursor: zoom-in;
@@ -1038,13 +1037,13 @@ button.diagram-thumbnail {
 }
 .diagram-viewer[open] { display: flex; flex-direction: column; }
 .diagram-viewer header { padding: 0.5rem 1rem; }
-.diagram-stage { flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; }
+.diagram-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; }
 .diagram-stage:active { cursor: grabbing; }
-.diagram-stage img { display: block; width: 100%; height: 100%; object-fit: contain; background: white; }
+.diagram-stage img { position: absolute; left: 50%; top: 50%; display: block; object-fit: contain; background: white; }
 .diagram-viewer footer { justify-content: center; padding: 0.75rem; }
 .diagram-viewer footer > button { min-width: 5rem; font-variant-numeric: tabular-nums; }
 
-/* Apply the same palette to inert SVG and raster previews without changing the saved diagram. */
+/* Apply the same palette to inert diagram previews without changing the saved diagram. */
 :root[data-appearance="dark"] :is(.document-mermaid-preview, .diagram-stage img) {
   filter: invert(1) hue-rotate(180deg) contrast(0.78);
 }
@@ -1060,4 +1059,24 @@ button.diagram-thumbnail {
 }
 @media (hover: hover) {
   .diagram-thumbnail:not(:hover, :focus-visible) svg { opacity: 0.45; }
+}
+
+/* Keep the visible rule slim while giving pointer and keyboard users a clear divider. */
+.document-pane-divider {
+  flex: 0 0 8px;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+.document-pane-divider::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  width: 1px;
+  background: var(--border-subtle);
+}
+.document-pane-divider:is(:hover, :active, :focus-visible)::after {
+  width: 2px;
+  background: var(--accent);
 }

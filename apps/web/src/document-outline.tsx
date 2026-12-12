@@ -22,8 +22,9 @@ function editorScale(scroller: HTMLElement) {
   return transform && transform !== 'none' ? new DOMMatrixReadOnly(transform).d : 1
 }
 
-export function DocumentOutline({ page, sheetOpen, onSheetClose }: {
+export function DocumentOutline({ page, sidebarOpen, sheetOpen, onSheetClose }: {
   page: RefObject<HTMLDivElement | null>
+  sidebarOpen: boolean
   sheetOpen: boolean
   onSheetClose: () => void
 }) {
@@ -133,7 +134,7 @@ export function DocumentOutline({ page, sheetOpen, onSheetClose }: {
 
   return (
     <>
-      <aside className="document-outline document-outline-sidebar">
+      <aside className="document-outline document-outline-sidebar" hidden={!sidebarOpen}>
         <h2>On this page</h2>
         {navigation(false)}
       </aside>

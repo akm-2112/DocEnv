@@ -38,7 +38,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 - While the editor is open, dragging the visible board pans it and clicking the background closes it. Card moves and connection edits resume after closing the editor. Preserve any pan the reader made while the document was open.
 - The **Full screen** icon expands the same editor and keeps the reading position. It changes to an **Exit full screen** icon that returns to the editor with the canvas visible around it.
 - On phones, opening a document zooms from the card into a full-screen editor by default. **Close document** returns directly to the same canvas view. Use **Contents** to open the document outline.
-- In full screen, show a sticky **On this page** outline on the right. Generate it from the current document’s headings, indent subheadings, highlight the section being read, and let people jump to a heading. On smaller screens, **Contents** opens the outline in a bottom sheet with the current heading highlighted. Choosing a heading closes the sheet and scrolls to that section.
+- In desktop full screen, place **On this page** on the left, the document in the center, and Diagrams on the right. Drag the dividers to resize each side pane or use the arrow keys when a divider has focus. The browser remembers the widths. The header icons toggle the side panes. Generate it from the current document’s headings, indent subheadings, highlight the section being read, and let people jump to a heading. On smaller screens, **Contents** opens the outline in a bottom sheet with the current heading highlighted. Choosing a heading closes the sheet and scrolls to that section.
 
 ## Editor controls
 
@@ -51,7 +51,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 
 ## Document diagrams
 
-- Keep the project canvas unchanged. Open diagrams beside the full-screen document on larger screens and switch between **Document** and **Diagrams** on narrow screens.
+- Keep the project canvas unchanged. Open the Diagrams pane automatically when a document has a linked passage on wider screens. On narrow screens, start with **Document** and use the tabs or a passage marker to switch. Render diagram previews as vectors and keep small diagrams at their natural size in the list.
 - Use **More → Add diagram** to add Mermaid source to the current document. Preserve editable source and render previews in the diagram pane. Use **More → Link diagram** with a selected sentence or the cursor in a paragraph.
 - Clicking a passage marker opens its diagram. List each linked diagram once in first-reference order, then show the unlinked diagrams. **Follow reading** tracks linked passages while scrolling and pauses when the reader browses the diagrams manually. Select **Paused** to resume. Highlight the active diagram. **Jump to passage** returns to its active reference or its first link and opens the Document tab on phones.
 - Select a preview to zoom and pan in fullscreen. Editors can use the diagram’s **More** button to unlink one passage or delete the diagram and its links. Both actions require confirmation and keep document text intact.

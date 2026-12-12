@@ -25,7 +25,7 @@ type DrawingDraft = { id?: string; original?: DrawingDiagram; imported?: boolean
 type Draft = { id?: string; title: string; source: string }
 type LinkDraft = { range: DiagramRange; diagramId: string; linkId?: string }
 
-export function DocumentDiagrams({ editor, document, title, editable, host, paneOpen, openPane, showPassage, onDrawingDirtyChange }: {
+export function DocumentDiagrams({ editor, document, title, editable, host, paneOpen, openPane, openLinkedDiagrams, showPassage, onDrawingDirtyChange }: {
   editor: Editor
   document: Doc
   title: string
@@ -33,6 +33,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
   host: HTMLElement | null
   paneOpen: boolean
   openPane: () => void
+  openLinkedDiagrams: () => boolean
   showPassage: () => void
   onDrawingDirtyChange: (dirty: boolean) => void
 }) {
@@ -64,6 +65,8 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
       if (editor.isDestroyed) return
       const entries = new Map(diagrams)
       const links = readDiagramLinks(editor, document, entries)
+      const first = links[0]
+      if (first && openLinkedDiagrams()) setJump({ id: first.diagramId, linkId: first.id })
       setLinks(links.map(({ id, diagramId, from, to }) => ({
         id, diagramId, passage: editor.state.doc.textBetween(from, Math.min(to, from + 160), ' '),
       })))
@@ -93,7 +96,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
       anchors.unobserve(schedule)
       editor.off('transaction', onTransaction)
     }
-  }, [editor, document, diagrams, anchors])
+  }, [editor, document, diagrams, anchors, openLinkedDiagrams])
 
   function deleteDiagram(id: string, title: string) {
     if (!editable || !window.confirm(`Delete “${title}” and all its links for everyone? The document text will stay.`)) return

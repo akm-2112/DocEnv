@@ -1,5 +1,5 @@
 import { DiagramPreview } from './diagram-preview'
-import { Excalidraw, exportToBlob, getSceneVersion, MainMenu, restoreElements } from '@excalidraw/excalidraw'
+import { Excalidraw, exportToSvg, getSceneVersion, MainMenu, restoreElements } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import '@excalidraw/excalidraw/index.css'
@@ -135,14 +135,13 @@ export function DrawingPreview({ scene, title }: { scene: string; title: string 
     let url: string | undefined
     async function render() {
       try {
-        const blob = await exportToBlob({
+        const svg = await exportToSvg({
           elements: sceneElements(scene),
           files: {},
           appState: { exportBackground: true, viewBackgroundColor: '#ffffff' },
-          maxWidthOrHeight: 900,
         })
         if (!active) return
-        url = URL.createObjectURL(blob)
+        url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }))
         setResult({ scene, url })
       } catch {
         if (active) setResult({ scene })

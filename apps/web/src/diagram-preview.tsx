@@ -40,7 +40,8 @@ export function DiagramPreview({ url, title }: { url: string; title: string }) {
         }
       }} onLostPointerCapture={() => { drag.current = null }}>
         <img draggable={false} alt={title} src={url}
-          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }} />
+          style={{ width: `${view.scale * 100}%`, height: `${view.scale * 100}%`,
+            transform: `translate(calc(-50% + ${view.x}px), calc(-50% + ${view.y}px))` }} />
       </div>
       <footer>
         <CanvasAction icon="minus" label="Zoom out" disabled={view.scale <= 1} onClick={() => zoom(0.8)} />

@@ -1,9 +1,11 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CanvasAction } from './canvas-action'
 import { animateDocument, phoneEditorQuery } from './document-motion'
 import { DocumentOutline, narrowOutlineQuery } from './document-outline'
+import { DocumentPaneDivider, useDocumentPaneWidth } from './document-pane-divider'
 import { DocumentTitle } from './document-title'
 
+const diagramTabsQuery = '(max-width: 700px)'
 const DocumentContent = lazy(() => import('./document-content'))
 
 export type DocumentCard = { id: string; title: string }
@@ -24,6 +26,10 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
   const [diagramsOpen, setDiagramsOpen] = useState(false)
   const [diagramHost, setDiagramHost] = useState<HTMLElement | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [outlineOpen, setOutlineOpen] = useState(true)
+  const [outlineWidth, setOutlineWidth] = useDocumentPaneWidth('outline')
+  const [diagramWidth, setDiagramWidth] = useDocumentPaneWidth('diagrams')
+  const diagramsChosen = useRef(false)
   const expanded = onPhone || fullScreen
   const dialog = useRef<HTMLElement>(null)
   const page = useRef<HTMLDivElement>(null)
@@ -72,11 +78,24 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
     const offset = rect ? (top - rect.top) / Math.max(1, rect.height) : scroller.scrollTop
     resizeFrom.current = { rect: element.getBoundingClientRect(), block, offset }
     setSheetOpen(false)
-    if (fullScreen) setDiagramsOpen(false)
+
     setFullScreen(!fullScreen)
   }
 
+  function closeDiagrams() {
+    diagramsChosen.current = true
+    setDiagramsOpen(false)
+  }
+
+  const openLinkedDiagrams = useCallback(() => {
+    if (diagramsChosen.current || window.matchMedia(diagramTabsQuery).matches) return false
+    diagramsChosen.current = true
+    setDiagramsOpen(true)
+    return true
+  }, [])
+
   function openDiagrams() {
+    diagramsChosen.current = true
     setSheetOpen(false)
     if (!expanded) toggleFullScreen()
     setDiagramsOpen(true)
@@ -88,26 +107,26 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return
         event.stopPropagation()
-        if (diagramsOpen && event.target instanceof Node && diagramHost?.contains(event.target)) setDiagramsOpen(false)
+        if (diagramsOpen && event.target instanceof Node && diagramHost?.contains(event.target)) closeDiagrams()
         else if (fullScreen && !onPhone) toggleFullScreen()
         else onClose()
       }}>
       <header className="canvas-document-bar">
         <CanvasAction icon="close" label="Close document" autoFocus={!canEdit} onClick={onClose} />
-        {expanded && (
-          <>
-            <div className="document-diagram-toggle">
-              <CanvasAction icon="diagram" label={diagramsOpen ? 'Hide diagrams' : 'Diagrams'}
-                aria-expanded={diagramsOpen} onClick={() => diagramsOpen ? setDiagramsOpen(false) : openDiagrams()} />
-            </div>
-            <div className="document-view-tabs" role="group" aria-label="Document view">
-              <button type="button" aria-pressed={!diagramsOpen} onClick={() => setDiagramsOpen(false)}>Document</button>
-              <button type="button" aria-pressed={diagramsOpen} onClick={openDiagrams}>Diagrams</button>
-            </div>
-          </>
-        )}
-        {expanded && !diagramsOpen && <button className="document-outline-trigger" type="button" aria-haspopup="dialog"
-          aria-expanded={sheetOpen} onClick={() => setSheetOpen(true)}>Contents</button>}
+        <div className="document-diagram-toggle">
+          <CanvasAction icon="diagram" label={diagramsOpen ? 'Hide diagrams' : 'Diagrams'}
+            aria-expanded={diagramsOpen} onClick={() => diagramsOpen ? closeDiagrams() : openDiagrams()} />
+        </div>
+        <div className="document-view-tabs" role="group" aria-label="Document view">
+          <button type="button" aria-pressed={!diagramsOpen} onClick={closeDiagrams}>Document</button>
+          <button type="button" aria-pressed={diagramsOpen} onClick={openDiagrams}>Diagrams</button>
+        </div>
+        {expanded && <div className="document-outline-toggle">
+          <CanvasAction icon="outline" label={outlineOpen ? 'Hide outline' : 'Show outline'}
+            aria-expanded={outlineOpen} onClick={() => setOutlineOpen(open => !open)} />
+        </div>}
+        {expanded && <button className="document-outline-trigger" type="button" aria-haspopup="dialog"
+          aria-expanded={sheetOpen} onClick={() => { if (window.matchMedia(diagramTabsQuery).matches) closeDiagrams(); setSheetOpen(true) }}>Contents</button>}
         {!onPhone && <CanvasAction icon={fullScreen ? 'exit-full-screen' : 'full-screen'}
           label={fullScreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullScreen} />}
         {canEdit ? (
@@ -116,16 +135,21 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         ) : <h2 className="canvas-document-title" title={card.title}>{card.title}</h2>}
         <div className="canvas-document-status" ref={setHeader} />
       </header>
-      <div className="canvas-document-body">
+      <div className="canvas-document-body"
+        style={{ '--outline-width': `${outlineWidth}%`, '--diagram-width': `${diagramWidth}%` } as CSSProperties}>
+        {expanded && <DocumentOutline page={page} sidebarOpen={outlineOpen} sheetOpen={sheetOpen}
+          onSheetClose={() => setSheetOpen(false)} />}
+        {expanded && outlineOpen && <DocumentPaneDivider pane="outline" width={outlineWidth} onResize={setOutlineWidth} />}
         <div ref={page} className="canvas-document-page">
           <Suspense fallback={<p role="status">Loading editor…</p>}>
             <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} header={header}
-              diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} showPassage={() => { if (onPhone) setDiagramsOpen(false) }}
+              diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} openLinkedDiagrams={openLinkedDiagrams}
+              showPassage={() => { if (window.matchMedia(diagramTabsQuery).matches) closeDiagrams() }}
               onSessionExpired={onSessionExpired} onUnsavedChange={onUnsavedChange} />
           </Suspense>
         </div>
+        {diagramsOpen && <DocumentPaneDivider pane="diagrams" width={diagramWidth} onResize={setDiagramWidth} />}
         <aside className="document-diagram-pane" aria-label="Diagrams" ref={setDiagramHost} hidden={!diagramsOpen} />
-        {expanded && !diagramsOpen && <DocumentOutline page={page} sheetOpen={sheetOpen} onSheetClose={() => setSheetOpen(false)} />}
       </div>
     </section>
   )

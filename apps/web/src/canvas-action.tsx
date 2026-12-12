@@ -5,6 +5,7 @@ const icons = {
   edit: 'M15 5l4 4M4 20l4-1L21 6l-3-3L5 16z',
   unlink: 'M9 5l2-2m4 16-2 2M4 4l16 16M6 10l-2 2a5 5 0 0 0 7 7l2-2M11 7l2-2a5 5 0 0 1 7 7l-2 2',
   add: 'M12 4v16M4 12h16',
+  outline: 'M4 5h16M4 10h12M8 15h12M8 20h9',
   passage: 'M10 5h11M10 10h11M10 15h11M10 20h7M7 9l-4 4 4 4',
   diagram: 'M3 3h7v5H3zM14 16h7v5h-7zM6.5 8v10.5H14',
   close: 'm6 6 12 12M18 6 6 18',
