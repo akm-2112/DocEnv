@@ -135,10 +135,6 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         else onClose()
       }}>
       <header className="canvas-document-bar">
-        {expanded && <div className="document-outline-toggle">
-          <CanvasAction icon="outline" label={outlineOpen ? 'Hide outline' : 'Show outline'}
-            aria-expanded={outlineOpen} onClick={() => setOutlineOpen(open => !open)} />
-        </div>}
         <CanvasAction icon="close" label="Close document" autoFocus={!canEdit} onClick={onClose} />
         <div className="document-view-tabs" role="group" aria-label="Document view">
           <button type="button" aria-pressed={!diagramsOpen} onClick={closeDiagrams}>Document</button>
@@ -157,13 +153,13 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
           <CanvasAction icon="link" label="Copy document link" onClick={copyDocumentLink} />
           {linkMessage && <span role="status">{linkMessage}</span>}
         </div>
-        <div className="document-diagram-toggle">
-          <CanvasAction ref={diagramToggle} icon="diagram" label={diagramsOpen ? 'Hide diagrams' : 'Diagrams'}
-            aria-expanded={diagramsOpen} onClick={() => diagramsOpen ? closeDiagrams() : openDiagrams()} />
-        </div>
       </header>
       <div className="canvas-document-body"
         style={{ '--outline-width': `${outlineWidth}%`, '--diagram-width': `${diagramWidth}%` } as CSSProperties}>
+        {expanded && <div className="document-outline-toggle">
+          <CanvasAction icon="outline" label={outlineOpen ? 'Hide outline' : 'Show outline'}
+            aria-expanded={outlineOpen} onClick={() => setOutlineOpen(open => !open)} />
+        </div>}
         {expanded && <DocumentOutline page={page} sidebarOpen={outlineOpen} sheetOpen={sheetOpen}
           onSheetClose={() => setSheetOpen(false)} />}
         {expanded && outlineOpen && <DocumentPaneDivider pane="outline" width={outlineWidth} onResize={setOutlineWidth} />}
@@ -176,6 +172,10 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
           </Suspense>
         </div>
         {diagramsOpen && <DocumentPaneDivider pane="diagrams" width={diagramWidth} onResize={setDiagramWidth} />}
+        <div className="document-diagram-toggle">
+          <CanvasAction ref={diagramToggle} icon="diagram" label={diagramsOpen ? 'Hide diagrams' : 'Diagrams'}
+            aria-expanded={diagramsOpen} onClick={() => diagramsOpen ? closeDiagrams() : openDiagrams()} />
+        </div>
         <aside className="document-diagram-pane" aria-label="Diagrams" ref={setDiagramHost} hidden={!diagramsOpen} />
       </div>
     </section>

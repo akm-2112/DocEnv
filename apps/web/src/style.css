@@ -482,6 +482,26 @@ main.project-main { padding: 0; }
 .canvas-document-page > :first-child { margin-top: 1rem; }
 .canvas-document-page > * { max-width: 720px; margin-inline: auto; }
 .canvas-document-page h2 { margin-block: 0; }
+.document-outline-toggle, .document-diagram-toggle {
+  position: absolute;
+  top: 0.8rem;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  height: 2.75rem;
+}
+.document-outline-toggle { left: 0.65rem; }
+.document-diagram-toggle { right: 0.65rem; }
+@media (min-width: 701px) {
+  .canvas-document-body:has(.document-diagram-toggle button[aria-expanded="false"]) .canvas-document-page {
+    padding-right: max(3.5rem, var(--document-page-padding));
+  }
+}
+@media (min-width: 901px) {
+  .canvas-document-body:has(.document-outline-toggle button[aria-expanded="false"]) .canvas-document-page {
+    padding-left: max(3.5rem, var(--document-page-padding));
+  }
+}
 .document-outline { color: var(--text); background: var(--surface); }
 .document-outline h2 { margin: 0 0 0.5rem; font-size: 0.95rem; }
 .document-outline ul { list-style: none; margin: 0; padding: 0; }
@@ -500,9 +520,20 @@ main.project-main { padding: 0; }
   flex: 0 0 var(--outline-width);
   box-sizing: border-box;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.8rem 0.75rem;
+}
+.document-outline-sidebar[hidden] { display: none; }
+.document-outline-sidebar h2 {
+  padding-left: 2.85rem;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+}
+.document-outline-sidebar nav {
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 1.25rem 0.75rem;
 }
 .document-outline-trigger { display: none; }
 .document-outline-sheet {
@@ -751,7 +782,7 @@ main.project-main { padding: 0; }
 .rich-document:focus-visible:empty { box-shadow: inset 2px 0 var(--accent); }
 .rich-document li > p { margin-block: 0.3rem; }
 .rich-document :is(ul, ol) { padding-inline-start: 1.5rem; }
-.canvas-document :is(.canvas-document-bar, .document-diagram-pane) .canvas-action-icon {
+.canvas-document :is(.canvas-document-bar, .document-outline-toggle, .document-diagram-toggle, .document-diagram-pane) .canvas-action-icon {
   border-color: transparent;
   background: transparent;
   color: var(--muted);
@@ -762,7 +793,7 @@ main.project-main { padding: 0; }
   background: var(--hover);
   color: var(--accent);
 }
-.canvas-document-bar :is(.document-outline-toggle, .document-diagram-toggle) button[aria-expanded="true"],
+.canvas-document-body :is(.document-outline-toggle, .document-diagram-toggle) button[aria-expanded="true"],
 .document-diagram-heading .document-diagram-add .canvas-action-icon {
   background: var(--selected);
   color: var(--accent);
@@ -837,7 +868,9 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   justify-content: space-between;
 }
 .document-diagram-heading {
-  padding: 1rem 1rem 0.75rem;
+  padding: 0.8rem 3.85rem 0.55rem 1rem;
+  min-height: 2.75rem;
+  flex-wrap: wrap;
 }
 .document-diagram-heading h2, .document-diagram-list h3 { margin: 0; font-size: 1rem; }
 .document-diagram-heading h2 span {
@@ -965,7 +998,7 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .document-diagram-heading .canvas-action .document-tooltip { inset-inline: auto 0; }
 /* Keep both reading columns laid out behind the drawing so their scroll positions survive. */
 .canvas-document-body:has(.document-diagram-pane:not([hidden]) .document-drawing-editor)
-  :is(.canvas-document-page, .document-outline-sidebar, .document-pane-divider, .document-diagram-heading, .document-diagram-list) {
+  :is(.document-diagram-toggle, .document-outline-toggle, .canvas-document-page, .document-outline-sidebar, .document-pane-divider, .document-diagram-heading, .document-diagram-list) {
   visibility: hidden;
 }
 .document-drawing-editor {
@@ -1119,7 +1152,7 @@ button.diagram-thumbnail {
 
 @media (pointer: coarse) {
   .document-tool-row .document-tool-button { min-height: 44px; min-width: 44px; }
-  .canvas-document :is(.canvas-document-bar, .document-diagram-pane) .canvas-action-icon {
+  .canvas-document :is(.canvas-document-bar, .document-outline-toggle, .document-diagram-toggle, .document-diagram-pane) .canvas-action-icon {
     width: 44px;
     height: 44px;
   }
