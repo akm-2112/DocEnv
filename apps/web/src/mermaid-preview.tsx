@@ -1,3 +1,4 @@
+import { DiagramPreview } from './diagram-preview'
 import { useEffect, useState } from 'react'
 
 let nextRender = 0
@@ -44,5 +45,5 @@ export function MermaidPreview({ source, title }: { source: string; title: strin
   }, [source])
   if (result?.source !== source) return <p role="status">Rendering diagram…</p>
   if (result.error) return <p role="status">{result.error}</p>
-  return <img src={result.url} alt={title} className="document-mermaid-preview" />
+  return <DiagramPreview url={result.url!} title={title} />
 }

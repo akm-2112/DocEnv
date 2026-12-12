@@ -1,3 +1,4 @@
+import { DiagramPreview } from './diagram-preview'
 import { Excalidraw, exportToBlob, getSceneVersion, MainMenu, restoreElements } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
@@ -155,5 +156,5 @@ export function DrawingPreview({ scene, title }: { scene: string; title: string 
   }, [scene])
   if (result?.scene !== scene) return <p role="status">Rendering drawing…</p>
   if (!result.url) return <p role="status">Couldn’t display this drawing.</p>
-  return <img src={result.url} alt={title} className="document-mermaid-preview" />
+  return <DiagramPreview url={result.url!} title={title} />
 }

@@ -48,7 +48,8 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
   const [error, setError] = useState('')
   const [jump, setJump] = useState<{ id: string; linkId?: string } | null>(null)
   const [active, setActive] = useState<typeof jump>(null)
-  const [linked, setLinked] = useState(new Set<string>())
+  const [links, setLinks] = useState<{ id: string; diagramId: string; passage: string }[]>([])
+  const [manage, setManage] = useState<string | null>(null)
   const resumeFollow = useRef(false)
   const passageScroll = useRef<number | null>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -63,7 +64,9 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
       if (editor.isDestroyed) return
       const entries = new Map(diagrams)
       const links = readDiagramLinks(editor, document, entries)
-      setLinked(new Set(links.map(link => link.diagramId)))
+      setLinks(links.map(({ id, diagramId, from, to }) => ({
+        id, diagramId, passage: editor.state.doc.textBetween(from, Math.min(to, from + 160), ' '),
+      })))
       const diagramIds = new Set([...links.map(link => link.diagramId), ...[...entries.keys()].sort()])
       setOrdered([...diagramIds].flatMap(id => {
         const diagram = entries.get(id)
@@ -91,6 +94,17 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
       editor.off('transaction', onTransaction)
     }
   }, [editor, document, diagrams, anchors])
+
+  function deleteDiagram(id: string, title: string) {
+    if (!editable || !window.confirm(`Delete “${title}” and all its links for everyone? The document text will stay.`)) return
+    document.transact(() => {
+      anchors.forEach((link, key) => { if (link.diagramId === id) anchors.delete(key) })
+      diagrams.delete(id)
+    })
+    if (draft?.id === id) setDraft(null)
+    if (linkDraft?.diagramId === id) setLinkDraft(null)
+    setManage(null)
+  }
 
   function beginDiagram() {
     openPane()
@@ -347,13 +361,29 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
               else diagramElements.current.delete(id)
             }}>
               <header><h3>{diagram.title}</h3>
-                {linked.has(id) && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
-                {editable && <button type="button" className="document-diagram-edit" aria-label={`Edit diagram: ${diagram.title}`}
-                  title={'source' in diagram ? 'Edit Mermaid source' : 'Edit drawing'} onClick={() => {
+                {links.some(link => link.diagramId === id) && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
+                {editable && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
                     if ('scene' in diagram) beginDrawing(id, diagram)
                     else { setLinkDraft(null); setError(''); setDraft({ ...diagram, id }) }
-                  }}>✎</button>}
+                  }} />}
+                {editable && <CanvasAction icon="more" label="Manage diagram" aria-expanded={manage === id}
+                  onClick={() => setManage(manage === id ? null : id)} />}
               </header>
+              {editable && manage === id && <div className="diagram-management">
+                {links.filter(link => link.diagramId === id).map(link => {
+                  const passage = link.passage
+                  return <div key={link.id}>
+                    <span title={passage}>{passage}</span>
+                    <CanvasAction icon="unlink" label="Unlink passage" onClick={() => {
+                      if (anchors.get(link.id)?.diagramId === id && window.confirm('Unlink this passage? The text and diagram will stay.')) {
+                        anchors.delete(link.id)
+                        if (linkDraft?.linkId === link.id) setLinkDraft(null)
+                      }
+                    }} />
+                  </div>
+                })}
+                <button type="button" onClick={() => deleteDiagram(id, diagram.title)}>Delete diagram</button>
+              </div>}
               {'source' in diagram ? <MermaidPreview source={diagram.source} title={diagram.title} /> :
                 <Suspense fallback={<p role="status">Loading drawing preview…</p>}>
                   <DrawingPreview scene={diagram.scene} title={diagram.title} />
