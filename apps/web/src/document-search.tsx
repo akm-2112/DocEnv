@@ -3,7 +3,8 @@ import { CanvasAction } from './canvas-action'
 
 type Matches = { results: { id: string; title: string; snippet: string | null }[]; hasMore: boolean }
 
-export function DocumentSearch({ projectUrl, onOpen, onSessionExpired }: {
+export function DocumentSearch({ documents, projectUrl, onOpen, onSessionExpired }: {
+  documents: { id: string; title: string }[]
   projectUrl: string
   onOpen: (id: string) => void
   onSessionExpired: () => void
@@ -69,9 +70,15 @@ export function DocumentSearch({ projectUrl, onOpen, onSessionExpired }: {
     onOpen(id)
   }
 
+  const results = query ? matches?.results ?? [] :
+    documents.slice(0, 5).map(({ id, title }) => ({ id, title, snippet: null }))
+
   return <>
     <CanvasAction icon="search" label="Search documents" aria-keyshortcuts="Meta+K Control+K" onClick={show} />
     <dialog ref={dialog} className="workspace-dialog document-search" aria-label="Search documents"
+      onClick={event => {
+        if (event.target === event.currentTarget) event.currentTarget.close()
+      }}
       onClose={() => {
         if (input.current) input.current.value = ''
         update('')
@@ -82,8 +89,8 @@ export function DocumentSearch({ projectUrl, onOpen, onSessionExpired }: {
           event.currentTarget.close()
           return
         }
-        if (event.key === 'Enter' && event.target === input.current && matches?.results.length) {
-          choose(matches.results[0].id)
+        if (event.key === 'Enter' && event.target === input.current && results.length) {
+          choose(results[0].id)
         }
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
         const items = [...event.currentTarget.querySelectorAll<HTMLElement>('input, li button')]
@@ -92,27 +99,39 @@ export function DocumentSearch({ projectUrl, onOpen, onSessionExpired }: {
         event.preventDefault()
         items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus()
       }}>
-      <header className="workspace-dialog-heading">
-        <input ref={input} type="search" placeholder="Search titles and text in this project" maxLength={120}
+      <header>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
+        <input ref={input} type="search" placeholder="Search this project" maxLength={120}
           aria-label="Search titles and text" onChange={event => update(event.target.value)} />
         <CanvasAction icon="close" label="Close search" onClick={() => dialog.current?.close()} />
       </header>
-      {error ? <p role="alert">Search failed. <button type="button" onClick={() => {
-        setError(false)
-        setAttempt(current => current + 1)
-      }}>Try again</button></p> : query && <p role="status">
-        {!matches ? 'Searching…' : !matches.results.length ? 'No matching documents.' :
-          matches.hasMore ? 'Showing the first 50 matches. Refine your search for more.' :
-          matches.results.length === 1 ? '1 document' : matches.results.length + ' documents'}
-      </p>}
-      {!!matches?.results.length && <ul>
-        {matches.results.map(result => <li key={result.id}>
-          <button type="button" onClick={() => choose(result.id)}>
-            <strong>{result.title}</strong>
-            {result.snippet && <span>{result.snippet}</span>}
-          </button>
-        </li>)}
-      </ul>}
+      <div className="search-results">
+        {error ? <p role="alert">Search failed. <button type="button" onClick={() => {
+          setError(false)
+          setAttempt(current => current + 1)
+        }}>Try again</button></p> : <p role="status">
+          {!query ? (documents.length ? 'Project documents' : 'No documents yet.') :
+            !matches ? 'Searching…' : !matches.results.length ? 'No matching documents.' :
+            matches.hasMore ? 'Showing the first 50 matches. Refine your search for more.' :
+            matches.results.length === 1 ? '1 document' : matches.results.length + ' documents'}
+        </p>}
+        {!!results.length && <ul>
+          {results.map(result => <li key={result.id}>
+            <button type="button" onClick={() => choose(result.id)}>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+                <path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h4" />
+              </svg>
+              <strong>{result.title}</strong>
+              {result.snippet && <span>{result.snippet}</span>}
+            </button>
+          </li>)}
+        </ul>}
+      </div>
     </dialog>
   </>
 }

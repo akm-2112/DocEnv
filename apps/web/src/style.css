@@ -1137,33 +1137,79 @@ button.diagram-thumbnail {
   font-size: 0.85rem;
 }
 
-.document-search { width: min(100% - 1.5rem, 36rem); }
+.document-search {
+  width: min(100% - 1.5rem, 33rem);
+  margin: min(13dvh, 8rem) auto 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+}
+.document-search header, .search-results {
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 91%, transparent);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 12px 36px var(--editor-shadow), inset 0 1px var(--card-shadow);
+}
+.document-search header {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: clamp(0.65rem, 2.2dvh, 1.25rem) 1rem clamp(0.65rem, 2.2dvh, 1.25rem) 1.5rem;
+  border-radius: 3rem;
+}
+.document-search header > svg { color: var(--muted); }
 .document-search input {
   flex: 1;
   min-width: 0;
-  padding: 0.65rem;
+  padding: 0;
   font: inherit;
-  border: 1px solid var(--control-border);
-  border-radius: 0.5rem;
+  font-size: clamp(1rem, 4.5vw, 1.35rem);
+  letter-spacing: -0.02em;
+  border: 0;
+  outline: none;
+  background: transparent;
+  caret-color: var(--accent);
 }
-.document-search p { margin: 0.8rem 0 0; font-size: 0.875rem; color: var(--muted); }
+.document-search input::-webkit-search-cancel-button { display: none; }
+.document-search header:has(input:focus) { border-color: var(--control-border); }
+.document-search .canvas-action-icon {
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+.document-search .canvas-action-icon:hover { background: var(--hover); }
+.search-results {
+  margin-top: 0.65rem;
+  padding: 0.65rem;
+  border-radius: 2rem;
+}
+.search-results p { margin: 0.4rem 1rem; font-size: 0.825rem; color: var(--muted); }
 .document-search ul {
   list-style: none;
-  padding: 0.35rem;
-  margin: 0.5rem -0.35rem 0;
-  max-height: 55dvh;
+  padding: 0;
+  margin: 0;
+  max-height: min(55dvh, 85dvh - 9rem);
   overflow: auto;
   overscroll-behavior: contain;
 }
 .document-search li button {
   display: grid;
-  gap: 0.25rem;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.9rem;
   width: 100%;
   text-align: start;
   overflow-wrap: anywhere;
   border: 0;
-  padding: 0.7rem;
+  border-radius: 1.35rem;
+  background: transparent;
+  padding: 0.8rem 1rem;
+  outline-offset: -2px;
 }
+.document-search li svg { grid-row: 1 / 3; align-self: center; }
+.document-search li strong { font-size: 1rem; font-weight: 550; }
 .document-search li button:is(:hover, :focus-visible) { background: var(--selected); }
 
 .document-image-error {

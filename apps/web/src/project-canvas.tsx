@@ -250,7 +250,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
         </div>
         <div className="project-actions">
           {canvas.status === 'ready' && !openDocument && !creating && (
-            <DocumentSearch projectUrl={projectUrl} onSessionExpired={onSessionExpired} onOpen={id => {
+            <DocumentSearch documents={canvas.documents} projectUrl={projectUrl} onSessionExpired={onSessionExpired} onOpen={id => {
               if (!canvas.documents.some(card => card.id === id)) {
                 window.location.assign(`/projects/${projectId}?document=${encodeURIComponent(id)}`)
                 return
