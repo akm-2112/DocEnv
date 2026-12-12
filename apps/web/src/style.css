@@ -1120,3 +1120,19 @@ button.diagram-thumbnail {
   .document-view-tabs button, .document-outline-trigger { min-height: 44px; }
   .document-tool-options button { min-height: 44px; }
 }
+
+.document-share { position: relative; }
+.document-share .canvas-action .document-tooltip { inset-inline: auto 0; }
+.document-share > [role="status"] {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 0.3rem);
+  z-index: 2;
+  width: max-content;
+  max-width: min(16rem, 65vw);
+  padding: 0.4rem 0.75rem;
+  background: var(--text);
+  color: var(--surface);
+  border-radius: 0.5rem;
+  font-size: 0.85rem;
+}

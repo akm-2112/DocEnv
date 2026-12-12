@@ -20,6 +20,24 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
   onUnsavedChange: (unsaved: boolean) => void
   onTitleUnsavedChange: (unsaved: boolean) => void
 }) {
+  const [linkMessage, setLinkMessage] = useState('')
+  useEffect(() => {
+    if (!linkMessage) return
+    const timer = window.setTimeout(() => setLinkMessage(''), 3000)
+    return () => window.clearTimeout(timer)
+  }, [linkMessage])
+
+  async function copyDocumentLink() {
+    const url = new URL(window.location.pathname, window.location.origin)
+    url.searchParams.set('document', card.id)
+    try {
+      await navigator.clipboard.writeText(url.href)
+      setLinkMessage('Link copied')
+    } catch {
+      setLinkMessage('Copy the link from the address bar.')
+    }
+  }
+
   const [fullScreen, setFullScreen] = useState(false)
   const [onPhone, setOnPhone] = useState(() => window.matchMedia(phoneEditorQuery).matches)
   const [header, setHeader] = useState<HTMLDivElement | null>(null)
@@ -139,6 +157,10 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
             onSessionExpired={onSessionExpired} onUnsavedChange={onTitleUnsavedChange} />
         ) : <h2 className="canvas-document-title" title={card.title}>{card.title}</h2>}
         <div className="canvas-document-status" ref={setHeader} />
+        <div className="document-share">
+          <CanvasAction icon="link" label="Copy document link" onClick={copyDocumentLink} />
+          {linkMessage && <span role="status">{linkMessage}</span>}
+        </div>
       </header>
       <div className="canvas-document-body"
         style={{ '--outline-width': `${outlineWidth}%`, '--diagram-width': `${diagramWidth}%` } as CSSProperties}>

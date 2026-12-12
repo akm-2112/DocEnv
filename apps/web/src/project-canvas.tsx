@@ -17,12 +17,21 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   const [canvas, setCanvas] = useState<CanvasState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null)
-  const [createdDocumentId, setCreatedDocumentId] = useState<string | null>(null)
+  const [missingDocument, setMissingDocument] = useState(false)
+  const [revealId, setRevealId] = useState<string | null>(null)
   const viewport = useRef<CanvasViewportHandle>(null)
   const [closingDocument, setClosingDocument] = useState(false)
   const [unsavedBody, setUnsavedBody] = useState(false)
   const [unsavedTitle, setUnsavedTitle] = useState(false)
   const unsaved = unsavedBody || unsavedTitle
+  function openCard(id: string) {
+    const url = new URL(window.location.href)
+    url.searchParams.set('document', id)
+    window.history.replaceState(window.history.state, '', url)
+    setMissingDocument(false)
+    setOpenDocumentId(id)
+  }
+
   const closeDocument = useCallback(() => {
     if (closingDocument) return
     if (unsaved && !window.confirm('Leave this document with unsaved changes?')) return
@@ -30,8 +39,11 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   }, [closingDocument, unsaved])
 
   const finishClosingDocument = useCallback(() => {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('document')
+    window.history.replaceState(window.history.state, '', url)
     setOpenDocumentId(null)
-    setCreatedDocumentId(null)
+    setRevealId(null)
     setClosingDocument(false)
   }, [])
 
@@ -96,7 +108,18 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
         const project: Project = await response.json()
         if (current.signal.aborted) return
         setCanvas({ ...project, status: 'ready' })
-        if (initial) connectStream()
+        if (initial) {
+          const requested = new URLSearchParams(window.location.search).get('document')
+          if (requested !== null) {
+            if (project.documents.some(card => card.id === requested)) {
+              setRevealId(requested)
+              setOpenDocumentId(requested)
+            } else {
+              setMissingDocument(true)
+            }
+          }
+          connectStream()
+        }
       } catch {
         if (initial && !current.signal.aborted) setCanvas({ status: 'error' })
       }
@@ -143,8 +166,8 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       setCanvas((current) => current.status === 'ready' && !current.documents.some(({ id }) => id === card.id)
         ? { ...current, documents: [...current.documents, card] }
         : current)
-      setCreatedDocumentId(card.id)
-      setOpenDocumentId(card.id)
+      setRevealId(card.id)
+      openCard(card.id)
     } catch {
       setCreateError('Couldn’t create a document. Try again.')
     } finally {
@@ -243,11 +266,12 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       )}
       {canvas.status === 'ready' && (
         <>
+          {missingDocument && <p className="canvas-error" role="alert">This document is unavailable in this project.</p>}
           {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
           <CanvasViewport ref={viewport} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
             busy={layoutBusy} onMove={moveCard} onConnectionChange={changeConnection} onConnectionLabel={labelConnection}
-            openId={openDocumentId} revealId={createdDocumentId} onOpen={(id) => {
-              if (!creating) setOpenDocumentId(id)
+            openId={openDocumentId} revealId={revealId} onOpen={(id) => {
+              if (!creating) openCard(id)
             }} onClose={closeDocument}
             closing={closingDocument} onClosed={finishClosingDocument} emptyAction={createButton || undefined}>
             {openDocument && (
