@@ -476,6 +476,7 @@ main.project-main { padding: 0; }
   overflow: auto;
   overscroll-behavior: contain;
   overflow-anchor: none;
+  scroll-padding-block-start: 4rem;
   padding: 0 var(--document-page-padding) var(--document-page-padding);
 }
 .canvas-document-page > :first-child { margin-top: 1rem; }
@@ -693,8 +694,9 @@ main.project-main { padding: 0; }
   box-shadow: 0 6px 20px var(--dock-shadow);
 }
 .document-more {
-  width: 12rem;
-  max-height: min(23rem, 52dvh);
+  box-sizing: border-box;
+  width: min(13.5rem, calc(100cqi - 1rem));
+  max-height: min(25rem, 52dvh);
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
@@ -1084,14 +1086,16 @@ button.diagram-thumbnail {
 .rich-document .tableWrapper {
   margin-block: 1rem;
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
 }
 .rich-document table {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
+  table-layout: auto;
 }
 .rich-document :is(th, td) {
   position: relative;
+  min-inline-size: 6.5rem;
   padding: 0.45rem 0.65rem;
   border: 1px solid var(--border);
   text-align: start;
@@ -1101,3 +1105,18 @@ button.diagram-thumbnail {
 .rich-document :is(th, td) > p { margin: 0; }
 .rich-document .selectedCell { background: var(--selected); }
 .document-table-options { border-block: 1px solid var(--border); margin-block: 0.25rem; padding-block: 0.25rem; }
+
+.diagram-caption h3:focus-visible, .rich-document :is(h1, h2, h3, h4, h5, h6):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+@media (pointer: coarse) {
+  .document-tool-row .document-tool-button { min-height: 44px; min-width: 44px; }
+  .canvas-document :is(.canvas-document-bar, .document-diagram-pane) .canvas-action-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .document-view-tabs button, .document-outline-trigger { min-height: 44px; }
+  .document-tool-options button { min-height: 44px; }
+}

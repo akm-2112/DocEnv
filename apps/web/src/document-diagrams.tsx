@@ -47,7 +47,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
   const [linkDraft, setLinkDraft] = useState<LinkDraft | null>(null)
   const [follow, setFollow] = useState(true)
   const [error, setError] = useState('')
-  const [jump, setJump] = useState<{ id: string; linkId?: string } | null>(null)
+  const [jump, setJump] = useState<{ id: string; linkId?: string; focus?: boolean } | null>(null)
   const [active, setActive] = useState<typeof jump>(null)
   const [links, setLinks] = useState<{ id: string; diagramId: string; passage: string }[]>([])
   const [manage, setManage] = useState<string | null>(null)
@@ -77,7 +77,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
       }))
       showDiagramLinks(editor, links, entries, (id, linkId) => {
         openPaneRef.current()
-        setJump({ id, linkId })
+        setJump({ id, linkId, focus: true })
       })
     }
     function schedule() {
@@ -236,7 +236,8 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
     const item = diagramElements.current.get(jump.id)
     if (!item) return
     list.current.scrollTop = item.offsetTop
-    setActive(jump)
+    if (jump.focus) item.querySelector('h3')?.focus({ preventScroll: true })
+    setActive({ id: jump.id, linkId: jump.linkId })
     setJump(null)
   }, [host, paneOpen, jump, ordered])
 
@@ -363,7 +364,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
               if (element) diagramElements.current.set(id, element)
               else diagramElements.current.delete(id)
             }}>
-              <header><div className="diagram-caption"><small>{'source' in diagram ? 'Mermaid' : 'Excalidraw'}</small><h3>{diagram.title}</h3></div>
+              <header><div className="diagram-caption"><small>{'source' in diagram ? 'Mermaid' : 'Excalidraw'}</small><h3 tabIndex={-1}>{diagram.title}</h3></div>
                 {links.some(link => link.diagramId === id) && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
                 {editable && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
                     if ('scene' in diagram) beginDrawing(id, diagram)
