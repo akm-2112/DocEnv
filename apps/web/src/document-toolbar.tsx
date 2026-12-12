@@ -19,8 +19,8 @@ const icons = {
   'Inline code': 'm8 7-5 5 5 5m8-10 5 5-5 5',
   'Block quote': 'M10 7H4v6h6c0 3-1 4-3 5M20 7h-6v6h6c0 3-1 4-3 5',
   'Code block': 'm8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18',
-  'Collapse formatting': 'm6 15 6-6 6 6',
-  'Expand formatting': 'm6 9 6 6 6-6',
+  'Collapse formatting': 'M4 6l6 6-6 6M20 6l-6 6 6 6',
+  'Expand formatting': 'M9 6l-6 6 6 6M15 6l6 6-6 6',
   Draw: 'm15 4 5 5M4 20l5-1 12-12-5-5L4 14l-1 6Z',
   Diagram: 'M3 3h7v5H3zM14 16h7v5h-7zM6.5 8v10.5H14',
   Table: 'M3 4h18v16H3zM3 9h18M3 14h18M12 4v16',
@@ -174,6 +174,14 @@ export function DocumentToolbar({ editor, title, editable, onAddDiagram, onDrawD
       onClick={() => runFormat(label)} />
   }
 
+  const extraTools = [
+    ...(['Inline code', 'Block quote'] as const).map(icon => ({
+      icon, label: icon, active: active?.formats[icon] ?? false, onClick: () => runFormat(icon),
+    })),
+    { icon: 'Diagram', label: 'Add diagram', active: undefined, onClick: () => { setPanel(null); onAddDiagram() } },
+    { icon: 'Draw', label: 'Draw diagram', active: undefined, onClick: () => { setPanel(null); onDrawDiagram() } },
+  ] as const
+
   function dropdown(label: Dropdown, icon: Icon, selected: boolean) {
     return <ToolButton label={label} icon={icon} dropdown className="document-dropdown-trigger"
       aria-expanded={panel === label} data-active={selected || undefined} onClick={(event) => {
@@ -231,6 +239,10 @@ export function DocumentToolbar({ editor, title, editable, onAddDiagram, onDrawD
             <ToolButton icon="Image" className="document-wide-tool" aria-expanded={panel === 'image'} onClick={() => setPanel(panel === 'image' ? null : 'image')} />
             <ToolButton icon="Code block" className="document-wide-tool" aria-pressed={active?.formats['Code block'] ?? false}
               onClick={() => runFormat('Code block')} />
+            {extraTools.map(({ icon, label, active, onClick }) => (
+              <ToolButton key={label} className="document-extra-tool" icon={icon} label={label}
+                aria-pressed={active} onClick={onClick} />
+            ))}
           </div>
         )}
         <ToolButton icon="More" aria-expanded={moreOpen} onClick={() => setPanel(moreOpen ? null : 'more')} />
@@ -261,8 +273,9 @@ export function DocumentToolbar({ editor, title, editable, onAddDiagram, onDrawD
       <div className="document-more document-tool-options document-tool-panel" role="group" aria-label="More document tools" hidden={!moreOpen}>
         {editable && (
           <div role="group" aria-label="Formatting">
-            {formatOption('Inline code')}
-            {formatOption('Block quote')}
+            <div className="document-more-extra">
+              {extraTools.map(tool => <ToolOption key={tool.label} {...tool} />)}
+            </div>
             {active?.inTable ? (
               <div className="document-table-options" role="group" aria-label="Table actions">
                 {Object.entries(tableActions).map(([label, { icon, command }]) => (
@@ -278,8 +291,6 @@ export function DocumentToolbar({ editor, title, editable, onAddDiagram, onDrawD
                 editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
               }} />
             )}
-            <ToolOption label="Add diagram" icon="Diagram" onClick={() => { setPanel(null); onAddDiagram() }} />
-            <ToolOption label="Draw diagram" icon="Draw" onClick={() => { setPanel(null); onDrawDiagram() }} />
             <ToolOption label="Link diagram" icon="Link" onClick={() => { setPanel(null); onLinkDiagram() }} />
             <div className="document-more-format">
               <ToolOption label="Image" icon="Image" onClick={() => setPanel('image')} />

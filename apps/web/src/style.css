@@ -721,6 +721,12 @@ main.project-main { padding: 0; }
 .document-more-format { display: none; }
 .document-toolbar[data-compact] .document-more-format { display: block; }
 .document-toolbar button:disabled { cursor: default; }
+@container (width < 54rem) {
+  .document-tool-row .document-extra-tool { display: none; }
+}
+@container (width >= 54rem) {
+  .document-toolbar:not([data-compact]) .document-more-extra { display: none; }
+}
 @container (max-width: 37rem) {
   .document-tool-row .document-wide-tool { display: none; }
   .document-more-format { display: block; }
