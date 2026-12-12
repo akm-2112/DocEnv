@@ -3,7 +3,7 @@ import type { Editor } from '@tiptap/react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { Doc } from 'yjs'
-import { CanvasAction } from './canvas-action'
+import { DiagramAddMenu } from './diagram-add-menu'
 import {
   diagramDecorations, readDiagramLinks, resolveDiagramRange, selectedDiagramRange, showDiagramLinks,
   type Diagram, type DiagramRange, type DrawingDiagram,
@@ -20,7 +20,7 @@ function loadDrawing() {
 const DrawingEditor = lazy(() => loadDrawing().then(module => ({ default: module.DrawingEditor })))
 const DrawingPreview = lazy(() => loadDrawing().then(module => ({ default: module.DrawingPreview })))
 
-type DrawingDraft = { id?: string; original?: DrawingDiagram }
+type DrawingDraft = { id?: string; original?: DrawingDiagram; imported?: boolean }
 type Draft = { id?: string; title: string; source: string }
 type LinkDraft = { range: DiagramRange; diagramId: string; linkId?: string }
 
@@ -37,6 +37,8 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
   const diagrams = document.getMap<Diagram>('diagrams')
   const anchors = document.getMap<DiagramRange & { diagramId: string }>('diagramLinks')
   const [ordered, setOrdered] = useState<[string, Diagram][]>([])
+  const [importing, setImporting] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   const [drawing, setDrawing] = useState<DrawingDraft | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [linkDraft, setLinkDraft] = useState<LinkDraft | null>(null)
@@ -96,11 +98,30 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
 
   function beginDrawing(id?: string, original?: DrawingDiagram) {
     openPane()
-    if (drawing) return
+    if (drawing || importing) return
     setDraft(null)
     setLinkDraft(null)
     setError('')
     setDrawing({ id, original })
+  }
+
+  async function importExcalidraw(file: File) {
+    if (!editable || drawing || importing) return
+    setImporting(true)
+    setError('')
+    try {
+      const { importDrawing } = await loadDrawing()
+      const original = await importDrawing(file)
+      if (editor.isDestroyed || !editor.isEditable) return
+      setDraft(null)
+      setLinkDraft(null)
+      onDrawingDirtyChange(true)
+      setDrawing({ original, imported: true })
+    } catch (cause) {
+      if (!editor.isDestroyed) setError(cause instanceof Error ? cause.message : 'Couldn’t import this drawing.')
+    } finally {
+      if (!editor.isDestroyed) setImporting(false)
+    }
   }
 
   function cancelDrawing() {
@@ -233,17 +254,19 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
         <header className="document-diagram-heading">
           <h2>Diagrams</h2>
           <label><input type="checkbox" checked={follow} onChange={event => setFollow(event.target.checked)} /> Follow reading</label>
-          {editable && !drawing && (
-            <>
-              <button type="button" aria-label="Add Mermaid diagram" title="Add Mermaid diagram" onClick={beginDiagram}>＋</button>
-              <CanvasAction icon="draw" label="Draw diagram" onClick={() => beginDrawing()} />
-            </>
-          )}
+          {editable && !drawing && !importing && <DiagramAddMenu
+            onMermaid={beginDiagram} onDraw={() => beginDrawing()} onImport={() => fileInput.current?.click()} />}
+          {editable && <input ref={fileInput} type="file" accept=".excalidraw" hidden onChange={event => {
+            const file = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (file) void importExcalidraw(file)
+          }} />}
         </header>
+        {importing && <p role="status">Opening drawing…</p>}
         {error && <p className="document-diagram-error" role="alert">{error}</p>}
         {editable && drawing && (
           <Suspense fallback={<p role="status">Loading drawing tools…</p>}>
-            <DrawingEditor original={drawing.original} onSave={saveDrawing} onCancel={cancelDrawing}
+            <DrawingEditor original={drawing.original} imported={drawing.imported} onSave={saveDrawing} onCancel={cancelDrawing}
               onDirtyChange={onDrawingDirtyChange} />
           </Suspense>
         )}

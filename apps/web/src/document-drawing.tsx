@@ -1,4 +1,4 @@
-import { Excalidraw, exportToBlob, getSceneVersion, MainMenu } from '@excalidraw/excalidraw'
+import { Excalidraw, exportToBlob, getSceneVersion, MainMenu, restoreElements } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import '@excalidraw/excalidraw/index.css'
@@ -11,8 +11,57 @@ function sceneElements(scene: string): readonly ExcalidrawElement[] {
   return JSON.parse(scene)
 }
 
-export function DrawingEditor({ original, onSave, onCancel, onDirtyChange }: {
+function serializeDrawing(elements: readonly ExcalidrawElement[]) {
+  if (!elements.length) throw new Error('The drawing needs at least one visible shape, stroke, or text element.')
+  if (elements.some(element => !drawingTypes.has(element.type))) {
+    throw new Error('This drawing contains images, embeds, or other unsupported elements.')
+  }
+  if (elements.some(({ x, y, width, height }) =>
+    ![x, y, width, height].every(Number.isFinite) || Math.abs(x) > 100_000 || Math.abs(y) > 100_000 ||
+    width < 0 || height < 0 || width > 100_000 || height > 100_000)) {
+    throw new Error('The drawing has invalid or oversized shapes.')
+  }
+  const scene = JSON.stringify(elements.map(element => ({ ...element, link: null, customData: undefined })))
+  if (elements.length > 250 || scene.length > 128_000) {
+    throw new Error('This drawing is too large. Remove a few shapes or strokes and try again.')
+  }
+  return scene
+}
+
+export async function importDrawing(file: File): Promise<DrawingDiagram> {
+  if (file.size > 1024 * 1024) throw new Error('Choose an .excalidraw file smaller than 1 MB.')
+  let elements: readonly ExcalidrawElement[]
+  try {
+    const scene = JSON.parse(await file.text())
+    if (scene?.type !== 'excalidraw' || !Array.isArray(scene.elements) ||
+      scene.elements.some((element: unknown) => !element || typeof element !== 'object' ||
+        !('id' in element) || typeof element.id !== 'string' || element.id.length < 1 || element.id.length > 120 ||
+        !('type' in element) || typeof element.type !== 'string')) {
+      throw new Error()
+    }
+    elements = scene.elements.filter((element: ExcalidrawElement) => !element.isDeleted)
+  } catch {
+    throw new Error('This file is not a valid Excalidraw drawing.')
+  }
+  // Check unsupported elements before restore, which can drop shapes it cannot migrate.
+  if (elements.some(element => !drawingTypes.has(element.type))) {
+    throw new Error('This file contains images, embeds, or other unsupported elements.')
+  }
+  if (elements.length > 250) throw new Error('Choose a drawing with no more than 250 elements.')
+  let restored: readonly ExcalidrawElement[]
+  try {
+    restored = restoreElements(elements, null, { repairBindings: true })
+  } catch {
+    throw new Error('Couldn’t restore the elements in this Excalidraw file.')
+  }
+  const title = file.name.replace(/\.excalidraw$/i, '').replace(/[\u0000\uD800-\uDFFF]/gu, '')
+    .trim().slice(0, 120).replace(/[\uD800-\uDBFF]$/, '') || 'Imported drawing'
+  return { type: 'excalidraw', title, scene: serializeDrawing(restored) }
+}
+
+export function DrawingEditor({ original, imported = false, onSave, onCancel, onDirtyChange }: {
   original?: DrawingDiagram
+  imported?: boolean
   onSave: (diagram: DrawingDiagram) => string | undefined
   onCancel: () => void
   onDirtyChange: (dirty: boolean) => void
@@ -28,8 +77,8 @@ export function DrawingEditor({ original, onSave, onCancel, onDirtyChange }: {
   const dark = appearance === 'dark' || (appearance !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
 
   useEffect(() => {
-    onDirtyChange(changed || title !== (original?.title ?? ''))
-  }, [changed, title, original, onDirtyChange])
+    onDirtyChange(imported || changed || title !== (original?.title ?? ''))
+  }, [imported, changed, title, original, onDirtyChange])
 
   function save() {
     if (!api.current) return
@@ -43,22 +92,12 @@ export function DrawingEditor({ original, onSave, onCancel, onDirtyChange }: {
       setError('The title contains unsupported characters.')
       return
     }
-    if (elements.some(element => !drawingTypes.has(element.type))) {
-      setError('Remove images or embeds before saving this drawing.')
-      return
+    try {
+      const scene = serializeDrawing(elements)
+      setError(onSave({ type: 'excalidraw', title: name, scene }) ?? '')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Couldn’t save this drawing.')
     }
-    if (elements.some(element => Math.abs(element.x) > 100_000 || Math.abs(element.y) > 100_000 ||
-      element.width > 100_000 || element.height > 100_000)) {
-      setError('Move distant shapes closer together or reduce their size.')
-      return
-    }
-    const scene = JSON.stringify(elements.map(element => ({ ...element, link: null, customData: undefined })))
-    if (elements.length > 250 || scene.length > 128_000) {
-      setError('This drawing is too large. Remove a few shapes or strokes and try again.')
-      return
-    }
-    const message = onSave({ type: 'excalidraw', title: name, scene })
-    if (message) setError(message)
   }
 
   return (
