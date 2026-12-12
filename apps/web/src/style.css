@@ -459,7 +459,7 @@ main.project-main { padding: 0; }
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.65rem clamp(0.75rem, 3vw, 1.25rem);
+  padding: 0.55rem clamp(0.75rem, 3vw, 1.25rem);
   border-bottom: 1px solid var(--border-subtle);
 }
 .canvas-document-status { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-inline-start: auto; }
@@ -550,7 +550,7 @@ main.project-main { padding: 0; }
   font: inherit;
 }
 .document-title-form input, .canvas-document-title {
-  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  font-size: clamp(1rem, 1.6vw, 1.125rem);
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -733,12 +733,32 @@ main.project-main { padding: 0; }
 .rich-document {
   min-height: 14rem;
   margin-block: 0.75rem;
-  padding: clamp(0.75rem, 3vw, 1.5rem);
-  border: 1px solid var(--control-border);
-  border-radius: 0.5rem;
+  padding: 0.35rem clamp(0.25rem, 2vw, 1.25rem) 3rem;
+  line-height: 1.7;
+  caret-color: var(--accent);
   overflow-wrap: anywhere;
 }
-.rich-document:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rich-document:focus { outline: none; }
+.rich-document:focus-visible:empty { box-shadow: inset 2px 0 var(--accent); }
+.rich-document li > p { margin-block: 0.3rem; }
+.rich-document :is(ul, ol) { padding-inline-start: 1.5rem; }
+.canvas-document :is(.canvas-document-bar, .document-diagram-pane) .canvas-action-icon {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  width: 2.15rem;
+  height: 2.15rem;
+}
+.canvas-document .canvas-action-icon:is(:hover, [aria-expanded="true"]) {
+  background: var(--hover);
+  color: var(--accent);
+}
+.canvas-document-bar .document-diagram-toggle button[aria-expanded="true"],
+.document-diagram-heading .document-diagram-add .canvas-action-icon {
+  background: var(--selected);
+  color: var(--accent);
+}
+.document-title-status:empty { display: none; }
 .rich-document pre { padding: 0.75rem; overflow-x: auto; border-radius: 0.375rem; background: var(--hover); }
 .rich-document :not(pre) > code {
   padding: 0.08em 0.25em;
@@ -809,12 +829,43 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   justify-content: space-between;
 }
 .document-diagram-heading {
-  padding: 0.65rem 0.85rem;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 1rem 1rem 0.75rem;
 }
 .document-diagram-heading h2, .document-diagram-list h3 { margin: 0; font-size: 1rem; }
-.document-diagram-heading label { margin-inline-start: auto; font-size: 0.8rem; }
-.document-diagram-heading button, .document-diagram-edit { padding: 0.2rem 0.55rem; }
+.document-diagram-heading h2 span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  margin-inline-start: 0.25rem;
+}
+.document-diagram-heading label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-inline-start: auto;
+  font-size: 0.8rem;
+  cursor: pointer;
+  color: var(--accent);
+}
+.document-diagram-heading input {
+  appearance: none;
+  margin: 0;
+  width: 1.875rem;
+  padding: 3px;
+  border-radius: 1rem;
+  background: var(--control-border);
+  cursor: pointer;
+}
+.document-diagram-heading input::before {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--surface);
+}
+.document-diagram-heading input:checked { background: var(--accent); }
+.document-diagram-heading input:checked::before { margin-left: auto; }
 .document-diagram-add { position: relative; z-index: 4; }
 .document-diagram-add-options { min-width: 10rem; }
 .document-diagram-add-options button { padding: 0.45rem 0.55rem; white-space: nowrap; }
@@ -831,11 +882,17 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   padding: 0.75rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.55rem;
+  border-radius: 0.9rem;
 }
+.document-diagram-list article > header { gap: 0.15rem; }
+.diagram-caption { min-width: 0; margin-inline-end: auto; }
+.diagram-caption small { font-size: 0.7rem; font-weight: 500; color: var(--muted); }
+.diagram-caption h3 { font-size: 0.95rem; line-height: 1.4; }
 .document-diagram-list article[aria-current="true"] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-halo);
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
+}
+.document-diagram-list article[aria-current="true"] small {
+  color: var(--accent);
 }
 .document-diagram-list h3 { margin-inline-end: auto; overflow-wrap: anywhere; }
 .document-diagram-list .canvas-action { flex-shrink: 0; }
@@ -845,10 +902,14 @@ button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .document-mermaid-preview {
   display: block;
   width: 100%;
+  box-sizing: border-box;
   height: auto;
-  margin-top: 0.55rem;
+  max-height: clamp(12rem, 34dvh, 22rem);
+  min-height: 7rem;
+  object-fit: contain;
+  padding: 1rem;
   background: #fff;
-  border-radius: 0.35rem;
+  border-radius: 0.65rem;
 }
 .document-diagram-form {
   display: grid;
@@ -947,6 +1008,7 @@ button.diagram-thumbnail {
   padding: 0;
   background: transparent;
   border: 0;
+  margin-top: 0.8rem;
   cursor: zoom-in;
 }
 .diagram-thumbnail svg {
@@ -981,3 +1043,21 @@ button.diagram-thumbnail {
 .diagram-stage img { display: block; width: 100%; height: 100%; object-fit: contain; background: white; }
 .diagram-viewer footer { justify-content: center; padding: 0.75rem; }
 .diagram-viewer footer > button { min-width: 5rem; font-variant-numeric: tabular-nums; }
+
+/* Apply the same palette to inert SVG and raster previews without changing the saved diagram. */
+:root[data-appearance="dark"] :is(.document-mermaid-preview, .diagram-stage img) {
+  filter: invert(1) hue-rotate(180deg) contrast(0.78);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-appearance="light"]) :is(.document-mermaid-preview, .diagram-stage img) {
+    filter: invert(1) hue-rotate(180deg) contrast(0.78);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .document-diagram-list article, .diagram-thumbnail svg { transition: border-color 180ms, opacity 180ms; }
+  .diagram-viewer[open] { animation: reveal-diagram 180ms ease-out; }
+  @keyframes reveal-diagram { from { opacity: 0; transform: scale(0.98); } }
+}
+@media (hover: hover) {
+  .diagram-thumbnail:not(:hover, :focus-visible) svg { opacity: 0.45; }
+}

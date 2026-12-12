@@ -303,11 +303,11 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
     {host && (paneOpen || drawing) && createPortal(
       <>
         <header className="document-diagram-heading">
-          <h2>Diagrams</h2>
-          <label><input type="checkbox" aria-label="Follow reading" checked={follow} onChange={event => {
+          <h2>Diagrams <span>{ordered.length}</span></h2>
+          <label title={follow ? "Pause following" : "Resume following"}><input type="checkbox" aria-label="Follow reading" checked={follow} onChange={event => {
             resumeFollow.current = event.target.checked
             setFollow(event.target.checked)
-          }} /> {follow ? 'Follow reading' : 'Paused'}</label>
+          }} /> {follow ? 'Following' : 'Paused'}</label>
           {editable && !drawing && !importing && <DiagramAddMenu
             onMermaid={beginDiagram} onDraw={() => beginDrawing()} onImport={() => fileInput.current?.click()} />}
           {editable && <input ref={fileInput} type="file" accept=".excalidraw" hidden onChange={event => {
@@ -360,7 +360,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
               if (element) diagramElements.current.set(id, element)
               else diagramElements.current.delete(id)
             }}>
-              <header><h3>{diagram.title}</h3>
+              <header><div className="diagram-caption"><small>{'source' in diagram ? 'Mermaid' : 'Excalidraw'}</small><h3>{diagram.title}</h3></div>
                 {links.some(link => link.diagramId === id) && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
                 {editable && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
                     if ('scene' in diagram) beginDrawing(id, diagram)

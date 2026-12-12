@@ -105,7 +105,7 @@ export function DocumentTitle({ card, url, onSaved, onSessionExpired, onUnsavedC
         </div>
       ) : (
         <span className="document-title-status" role="status">
-          {draft && !title ? 'Enter a title' : saving || unsaved ? 'Saving title…' : 'Title saved'}
+          {draft && !title ? 'Enter a title' : saving || unsaved ? 'Saving title…' : null}
         </span>
       )}
     </form>
