@@ -18,6 +18,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/008_add_canvas_la
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/009_add_document_collaboration.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/010_add_document_card_previews.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/011_add_canvas_connection_labels.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/012_add_project_images.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -49,3 +50,5 @@ Open the [web app](../web/README.md) and sign in with the admin account. Keep th
 - `DELETE /projects/:projectId/invites/:inviteId` revokes an active invite and returns HTTP 204. `POST /projects/:projectId/invites/:inviteId/replace` revokes the old link and issues a new one with the same role in one database operation. It returns HTTP 201 with the new link. Both operations return HTTP 404 for an unavailable invite.
 - `POST /invites/redeem` accepts `{"token":"…"}` with a signed-in account and returns the project ID and effective role. The project grant and token redemption commit together. An existing Edit grant is preserved when accepting a View link.
 - `POST /invites/register` accepts an invite token, name, email, and password. It returns HTTP 201 with the project ID and role after creating the account, granting access, and consuming the invite in one transaction. HTTP 409 means the email belongs to an existing account. The recipient can sign in and accept the same invite.
+
+Project images are stored in PostgreSQL. Editors upload a still PNG, JPEG, or WebP as the request body of `POST /projects/:projectId/images` with its image content type. The limit is 8 MiB and 25 megapixels. The returned `src` uses the web app’s API prefix. View and Edit members can read the image. Removing an image from a document retains the file for undo and other references.

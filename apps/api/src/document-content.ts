@@ -5,6 +5,7 @@ import StarterKit from '@tiptap/starter-kit'
 
 // Keep these extensions aligned with the web editor.
 export const documentSchema = getSchema([StarterKit, Image, TableKit])
+const projectImage = /^\/api\/projects\/[a-f0-9-]{36}\/images\/[a-f0-9-]{36}$/i
 const unsupportedCharacters = /[\u0000\uD800-\uDFFF]/u
 
 function isWebUrl(value: unknown, base?: string) {
@@ -23,7 +24,7 @@ export function serializeDocumentContent(input: unknown): string | null {
     document.check()
     document.descendants((node) => {
       if (node.text && unsupportedCharacters.test(node.text)) throw new Error('Invalid document text')
-      if (node.type.name === 'image' && !isWebUrl(node.attrs.src)) throw new Error('Invalid image URL')
+      if (node.type.name === 'image' && !isWebUrl(node.attrs.src) && !projectImage.test(node.attrs.src)) throw new Error('Invalid image URL')
       for (const mark of node.marks) {
         if (mark.type.name === 'link' && !isWebUrl(mark.attrs.href, 'https://docenv.invalid')) {
           throw new Error('Invalid link URL')

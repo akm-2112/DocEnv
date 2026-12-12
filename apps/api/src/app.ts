@@ -9,6 +9,7 @@ import { searchDocuments } from './document-search.js'
 import { serializeDocumentContent } from './document-content.js'
 import { canvasCoordinateLimit, findDocumentPosition } from './document-placement.js'
 import { createDocumentPresence, presenceBody, presenceClientId } from './document-presence.js'
+import { registerProjectImages } from './project-images.js'
 import { registerProjectInvites } from './project-invites.js'
 import { createProjectEvents } from './project-events.js'
 import { redeemInvite } from './redeem-invite.js'
@@ -613,6 +614,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     }
   })
 
+  registerProjectImages(app, database, authConfig.origin, requireSession, readProjectRole)
   registerProjectInvites(app, database, authConfig.origin, requireAdminWorkspace)
 
   app.post<{ Body: { token?: unknown } | null }>('/invites/redeem', async (request, reply) => {
