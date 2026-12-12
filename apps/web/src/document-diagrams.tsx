@@ -394,7 +394,7 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
                   </div>
                   <div className="diagram-card-actions">
                     {passages.length > 0 && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
-                    {editable && <CanvasAction icon="link" label="Link selected passage" onClick={() => beginLink(id)} />}
+                    {editable && <CanvasAction icon="link-diagram" label="Link selected passage" onClick={() => beginLink(id)} />}
                     {editable && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
                         if ('scene' in diagram) beginDrawing(id, diagram)
                         else { setLinkDraft(null); setError(''); setDraft({ ...diagram, id }) }

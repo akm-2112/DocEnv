@@ -1,6 +1,7 @@
 import { yUndoPluginKey } from '@tiptap/y-tiptap'
 import { type Editor, useEditorState } from '@tiptap/react'
 import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes } from 'react'
+import { diagramLinkIcon } from './canvas-action'
 import type { Diagram } from './document-diagram-links'
 import { DocumentInsert, type InsertKind } from './document-insert'
 import { DocumentMarkdown } from './document-markdown'
@@ -14,6 +15,7 @@ const icons = {
   Italic: 'M11 4h8M5 20h8m2-16L9 20',
   'Bulleted list': 'M9 6h12M9 12h12M9 18h12M3 6h.1M3 12h.1M3 18h.1',
   'Numbered list': 'M10 6h11M10 12h11M10 18h11M3 5l2-1v4m-2 7a2 2 0 1 1 3 1.7L3 20h4',
+  'Link diagram': diagramLinkIcon,
   Link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
   Image: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M16 9h.1',
   'Inline code': 'm8 7-5 5 5 5m8-10 5 5-5 5',
@@ -291,7 +293,7 @@ export function DocumentToolbar({ editor, title, editable, onAddDiagram, onDrawD
                 editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
               }} />
             )}
-            <ToolOption label="Link diagram" icon="Link" onClick={() => { setPanel(null); onLinkDiagram() }} />
+            <ToolOption label="Link diagram" icon="Link diagram" onClick={() => { setPanel(null); onLinkDiagram() }} />
             <div className="document-more-format">
               <ToolOption label="Image" icon="Image" onClick={() => setPanel('image')} />
               {formatOption('Code block')}

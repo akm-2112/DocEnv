@@ -1,10 +1,13 @@
 import type { ComponentPropsWithRef } from 'react'
 
+export const diagramLinkIcon = 'M8 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM22 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 6h1q3 0 3 3v6q0 3 3 3h1'
+
 const panel = 'M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3Z'
 
 const icons = {
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
-  link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
+  copy: 'M10 8h9q2 0 2 2v10q0 2-2 2h-9q-2 0-2-2V10q0-2 2-2ZM15 5V4q0-2-2-2H5Q3 2 3 4v10q0 2 2 2',
+  'link-diagram': diagramLinkIcon,
   minus: 'M4 12h16',
   edit: 'M15 5l4 4M4 20l4-1L21 6l-3-3L5 16z',
   unlink: 'M9 5l2-2m4 16-2 2M4 4l16 16M6 10l-2 2a5 5 0 0 0 7 7l2-2M11 7l2-2a5 5 0 0 1 7 7l-2 2',

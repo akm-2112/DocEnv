@@ -150,7 +150,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         ) : <h2 className="canvas-document-title" title={card.title}>{card.title}</h2>}
         <div className="canvas-document-status" ref={setHeader} />
         <div className="document-share">
-          <CanvasAction icon="link" label="Copy document link" onClick={copyDocumentLink} />
+          <CanvasAction icon="copy" label="Copy document link" onClick={copyDocumentLink} />
           {linkMessage && <span role="status">{linkMessage}</span>}
         </div>
       </header>
