@@ -1165,3 +1165,12 @@ button.diagram-thumbnail {
   padding: 0.7rem;
 }
 .document-search li button:is(:hover, :focus-visible) { background: var(--selected); }
+
+.document-image-error {
+  position: sticky;
+  top: 4.5rem;
+  z-index: 1;
+  background: var(--surface);
+  color: var(--invalid);
+  padding: 0.6rem;
+}

@@ -10,7 +10,8 @@ import { createPortal } from 'react-dom'
 import type { Doc } from 'yjs'
 import type { Awareness } from 'y-protocols/awareness'
 import type { Participant } from './document-presence'
-import { isDocumentLink, isWebUrl } from './document-markdown'
+import { ImageUpload, useImageUpload } from './document-images'
+import { isDocumentLink, isImageSource } from './document-markdown'
 import { connectDocument, type SaveStatus } from './document-sync'
 import { DiagramLinkMarkers } from './document-diagram-links'
 import { DocumentDiagrams } from './document-diagrams'
@@ -20,7 +21,7 @@ type Props = { url: string; title: string; canEdit: boolean; header: HTMLDivElem
 
 const WebImage = Image.extend({
   parseHTML() {
-    return [{ tag: 'img[src]', getAttrs: (element) => isWebUrl(element.getAttribute('src')) ? null : false }]
+    return [{ tag: 'img[src]', getAttrs: (element) => isImageSource(element.getAttribute('src')) ? null : false }]
   },
   addInputRules() { return [] },
 }).configure({ HTMLAttributes: { loading: 'lazy', referrerpolicy: 'no-referrer' } })
@@ -44,7 +45,8 @@ export default function DocumentContent({ url, title, canEdit, header, diagramHo
   const [state, setState] = useState<State>({ status: 'loading' })
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [drawingDirty, setDrawingDirty] = useState(false)
-  useEffect(() => { onUnsavedChange(drawingDirty || status !== 'saved') }, [drawingDirty, status, onUnsavedChange])
+  const [uploading, setUploading] = useState(false)
+  useEffect(() => { onUnsavedChange(uploading || drawingDirty || status !== 'saved') }, [uploading, drawingDirty, status, onUnsavedChange])
   const [attempt, setAttempt] = useState(0)
   const [participants, setParticipants] = useState<Participant[]>([])
   const editAccess = useRef(canEdit)
@@ -68,6 +70,7 @@ export default function DocumentContent({ url, title, canEdit, header, diagramHo
 
   if (state.status === 'ready') return <ContentEditor document={state.document} awareness={state.awareness}
     participants={participants} header={header} diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} openLinkedDiagrams={openLinkedDiagrams} showPassage={showPassage}
+    imageUrl={url.split('/documents/')[0] + '/images'} uploading={uploading} onUploading={setUploading}
     onDrawingDirtyChange={setDrawingDirty} title={title} canEdit={canEdit} status={status} />
   if (state.status === 'error') {
     return (
@@ -84,7 +87,10 @@ export default function DocumentContent({ url, title, canEdit, header, diagramHo
   return <p role="status">Loading document…</p>
 }
 
-function ContentEditor({ document, awareness, participants, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onDrawingDirtyChange, title, canEdit, status }: {
+function ContentEditor({ imageUrl, uploading, onUploading, document, awareness, participants, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onDrawingDirtyChange, title, canEdit, status }: {
+  imageUrl: string
+  uploading: boolean
+  onUploading: (busy: boolean) => void
   document: Doc; awareness: Awareness; participants: Participant[]; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; openLinkedDiagrams: () => boolean; showPassage: () => void; onDrawingDirtyChange: (dirty: boolean) => void; title: string; canEdit: boolean; status: SaveStatus
 }) {
   const editable = canEdit && status !== 'blocked'
@@ -108,6 +114,7 @@ function ContentEditor({ document, awareness, participants, header, diagramHost,
         : { class: 'rich-document', role: 'article', 'aria-label': 'Document content' },
     },
   })
+  const images = useImageUpload(editor, imageUrl, onUploading)
   useEffect(() => { editor?.setEditable(editable, false) }, [editor, editable])
   return (
     <>
@@ -130,7 +137,7 @@ function ContentEditor({ document, awareness, participants, header, diagramHost,
           )}
           {canEdit && (
             <span className="content-save" role={status === 'blocked' ? 'alert' : 'status'}>
-              {status === 'saved' && 'Saved'}
+              {status === 'saved' && (uploading ? 'Uploading image…' : 'Saved')}
               {status === 'saving' && 'Saving…'}
               {status === 'retrying' && 'Connection interrupted. Retrying unsaved changes…'}
               {status === 'blocked' && 'Changes could not be saved. Copy your changes before leaving.'}
@@ -139,9 +146,30 @@ function ContentEditor({ document, awareness, participants, header, diagramHost,
         </>,
         header,
       )}
-      {editor && <DocumentDiagrams editor={editor} title={title} editable={editable} document={document}
-        host={diagramHost} paneOpen={diagramsOpen} openPane={openDiagrams} openLinkedDiagrams={openLinkedDiagrams} showPassage={showPassage} onDrawingDirtyChange={onDrawingDirtyChange} />}
-      <EditorContent editor={editor} className="document-content" />
+      <ImageUpload.Provider value={images.upload}>
+        {editor && <DocumentDiagrams editor={editor} title={title} editable={editable} document={document}
+          host={diagramHost} paneOpen={diagramsOpen} openPane={openDiagrams} openLinkedDiagrams={openLinkedDiagrams} showPassage={showPassage} onDrawingDirtyChange={onDrawingDirtyChange} />}
+      </ImageUpload.Provider>
+      {images.error && <div role="alert" className="document-image-error">
+        {images.error} <button type="button" onClick={images.dismiss}>Dismiss</button>
+      </div>}
+      <EditorContent editor={editor} className="document-content"
+        onPasteCapture={event => {
+          if (!event.clipboardData.files.length) return
+          event.preventDefault()
+          event.stopPropagation()
+          void images.upload(event.clipboardData.files)
+        }}
+        onDragOverCapture={event => {
+          if (event.dataTransfer.types.includes('Files')) event.preventDefault()
+        }}
+        onDropCapture={event => {
+          if (!event.dataTransfer.files.length) return
+          event.preventDefault()
+          event.stopPropagation()
+          const hit = editor?.view.posAtCoords({ left: event.clientX, top: event.clientY })
+          void images.upload(event.dataTransfer.files, '', hit?.pos)
+        }} />
     </>
   )
 }

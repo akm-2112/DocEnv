@@ -1,10 +1,13 @@
 import type { Editor } from '@tiptap/react'
-import { useState, type FormEvent } from 'react'
+import { useContext, useRef, useState, type FormEvent } from 'react'
+import { acceptedImages, ImageUpload } from './document-images'
 import { isDocumentLink, isWebUrl } from './document-markdown'
 
 export type InsertKind = 'link' | 'image'
 
 export function DocumentInsert({ editor, kind, onClose }: { editor: Editor; kind: InsertKind; onClose: () => void }) {
+  const filePicker = useRef<HTMLInputElement>(null)
+  const upload = useContext(ImageUpload)
   const [editingLink] = useState(() => kind === 'link' && editor.isActive('link'))
   const [useSelection] = useState(() => kind === 'link' && (editingLink || !editor.state.selection.empty))
   const [urlValue, setUrl] = useState<string>(() => editingLink ? editor.getAttributes('link').href ?? '' : '')
@@ -49,6 +52,15 @@ export function DocumentInsert({ editor, kind, onClose }: { editor: Editor; kind
       event.stopPropagation()
       close()
     }}>
+      {kind === 'image' && <>
+        <input ref={filePicker} type="file" hidden accept={acceptedImages.join(',')} onChange={event => {
+          const files = event.currentTarget.files
+          if (!files?.length) return
+          upload(files, labelValue.trim())
+          close()
+        }} />
+        <button type="button" onClick={() => filePicker.current?.click()}>Upload image</button>
+      </>}
       <label>{kind === 'image' ? 'Image URL' : 'Link URL'}
         <input autoFocus required inputMode="url" value={urlValue}
           onChange={(event) => setUrl(event.target.value)} />
