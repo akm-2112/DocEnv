@@ -12,6 +12,7 @@ The product name is undecided. This repository contains the planning documents a
 - [Decision log](docs/decisions.md): decisions confirmed during discussion.
 - [Version 1 UI and UX decisions](docs/version-1-ui-ux.md) for the workspace, canvas, editor, and motion.
 - [Open questions](docs/open-questions.md): proposals and questions still to explore.
+- [AI integration and repository sync](docs/ai-and-repository-sync.md) covers standards, publishing routes and the planned trial with DocEnv’s own docs.
 - [API documentation walkthrough](docs/workflow-api-handoff.md): one complete workflow and the gaps it exposes.
 - [Collaboration prototype](prototype/README.md): how to try the canvas and editor in two browser sessions.
 - [Version 1 technical proposal](docs/version-1-technical-proposal.md): candidate stack and validation checks.

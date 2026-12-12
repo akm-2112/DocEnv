@@ -4,7 +4,7 @@ Date: 2026-11-21.
 
 Status: discussion walkthrough based on confirmed decisions. Open details are labeled below. This is not a first-release scope or a new implementation commitment.
 
-Update on 2026-11-22: the user proposed a local-first alternative for step 2: the AI writes Markdown in a repository directory, then syncs completed content to the system. Completed-content visibility is preferred. Sync mechanics and whether this replaces or supplements direct writing are open; the direct-write walkthrough below remains the earlier route, not the only possible workflow.
+Update on 2026-11-22: the user proposed a local-first alternative for step 2: the AI writes Markdown in a repository directory, then syncs completed content to the system. Completed-content visibility is preferred. The [2026-12-12 integration plan](ai-and-repository-sync.md) confirms both routes and distinguishes who owns each document.
 
 Subsequent agreement on 2026-11-22: for the local-first route, the documentation task includes sending the completed content to the linked project without a second upload instruction. A request to draft locally only skips sending. Sending does not publish content company-wide or mark it reviewed. The earlier direct-write route remains an alternative under discussion; transport and failure handling are open.
 
@@ -36,7 +36,7 @@ Agreed: direct AI writing, Markdown-compatible content, and optional review. AI 
 
 Follow-up confirmed: an AI-created document's card is placed automatically in an available area of the canvas and can be rearranged by people afterward. The agent does not need layout instructions.
 
-Current preference: show AI content after the completed content is saved/sent, rather than showing partial generation. Open: the integration protocol (MCP is a candidate), local-first sync alternative, creation response, exact placement algorithm, and transaction boundaries for updates.
+Current preference: show AI content after the completed content is saved/sent, rather than showing partial generation. Open: the integration protocol (MCP is a candidate), sync triggers, creation response, exact placement algorithm, and transaction boundaries for updates.
 
 ## 3. Frontend developer finds and reads the document
 

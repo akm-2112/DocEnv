@@ -41,7 +41,7 @@ A useful next discussion would follow one concrete example, such as an architect
 - Confirmed and clarified on 2026-11-21: Markdown-compatible document text, visual editing by default for people, and optional Markdown source editing. Most documentation is expected to be AI-written directly into this system. Repository Markdown is the user's current workflow, not the required storage model. No editor library is selected.
 - Which Markdown dialect and formatting features are supported? How is unsupported imported or AI-supplied syntax preserved during visual editing?
 - How are diagrams and other companion assets represented so documents remain useful outside the application?
-- How are live document updates persisted, and how do AI updates interact with concurrent human editing? Repository synchronization is not required by the clarified workflow.
+- How are live document updates persisted, and how do AI updates interact with concurrent human editing? See D071 for the two ownership models.
 - Which formats must be imported first, and what fidelity is expected?
 - How are diagrams, attachments, tables, code, and child documents represented?
 - What content must remain portable outside this application?
@@ -86,7 +86,7 @@ A useful next discussion would follow one concrete example, such as an architect
 
 ## Repositories and AI
 
-- Local-first task flow agreed on 2026-11-22: a documentation request includes writing/updating local Markdown and sending completed content to the linked project without a second instruction. Explicit local-only drafting skips sending. Does this supplement or replace direct AI writes? How are transport, failures, retries, and local directory conventions handled? Sending is not continuous file watching or necessarily tied to Git.
+- Local-first task flow agreed on 2026-11-22: a documentation request includes writing/updating local Markdown and sending completed content to the linked project without a second instruction. Explicit local-only drafting skips sending. D071 confirms both routes in the [integration plan](ai-and-repository-sync.md). How are transport, failures, retries, and local directory conventions handled? Sending is not continuous file watching or necessarily tied to Git.
 - Confirmed for local-first updates: fetch the latest portal version before updating locally, check the version again when sending, reconcile newer edits before saving, and ask the user when changes conflict. How are checks implemented, reconcilable changes identified, and conflicts presented?
 - Send failures retain local content, report “saved locally, not synced,” and allow retry; success requires system confirmation. How are pending sends tracked, are retries automatic or explicit, and how are lost confirmations reconciled without duplicate documents or updates?
 - How should an agent working in a code repository create and update documents directly in this system? MCP is a candidate, not a finalized decision.
