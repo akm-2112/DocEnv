@@ -1139,7 +1139,7 @@ button.diagram-thumbnail {
 
 .document-search {
   width: min(100% - 1.5rem, 33rem);
-  margin: min(13dvh, 8rem) auto 0;
+  margin: auto;
   padding: 0;
   border: 0;
   overflow: visible;
