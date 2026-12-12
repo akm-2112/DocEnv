@@ -1,9 +1,10 @@
+import { TableKit } from '@tiptap/extension-table'
 import { getSchema } from '@tiptap/core'
 import Image from '@tiptap/extension-image'
 import StarterKit from '@tiptap/starter-kit'
 
 // Keep these extensions aligned with the web editor.
-export const documentSchema = getSchema([StarterKit, Image])
+export const documentSchema = getSchema([StarterKit, Image, TableKit])
 const unsupportedCharacters = /[\u0000\uD800-\uDFFF]/u
 
 function isWebUrl(value: unknown, base?: string) {
@@ -28,7 +29,18 @@ export function serializeDocumentContent(input: unknown): string | null {
           throw new Error('Invalid link URL')
         }
       }
-      const attributes = [node.attrs, ...node.marks.map((mark) => mark.attrs)]
+      const attrs = { ...node.attrs }
+      if (node.type.name === 'tableCell' || node.type.name === 'tableHeader') {
+        const { colspan, rowspan, colwidth, align } = attrs
+        if (![colspan, rowspan].every(span => Number.isSafeInteger(span) && span > 0 && span <= 1000) ||
+            (colwidth !== null && (!Array.isArray(colwidth) || colwidth.length !== colspan ||
+              !colwidth.every(width => Number.isSafeInteger(width) && width >= 0))) ||
+            (align !== null && !['left', 'center', 'right'].includes(align))) {
+          throw new Error('Invalid table cell attributes')
+        }
+        delete attrs.colwidth
+      }
+      const attributes = [attrs, ...node.marks.map((mark) => mark.attrs)]
       for (const value of attributes.flatMap((attrs) => Object.values(attrs))) {
         if (value === null || Number.isFinite(value)) continue
         if (typeof value !== 'string' || unsupportedCharacters.test(value)) {

@@ -1080,3 +1080,24 @@ button.diagram-thumbnail {
   width: 2px;
   background: var(--accent);
 }
+
+.rich-document .tableWrapper {
+  margin-block: 1rem;
+  overflow-x: auto;
+}
+.rich-document table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.rich-document :is(th, td) {
+  position: relative;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+.rich-document th { background: var(--hover); font-weight: 650; }
+.rich-document :is(th, td) > p { margin: 0; }
+.rich-document .selectedCell { background: var(--selected); }
+.document-table-options { border-block: 1px solid var(--border); margin-block: 0.25rem; padding-block: 0.25rem; }

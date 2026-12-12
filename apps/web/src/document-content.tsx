@@ -1,3 +1,4 @@
+import { TableKit } from '@tiptap/extension-table'
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCaret from '@tiptap/extension-collaboration-caret'
 import Image from '@tiptap/extension-image'
@@ -94,6 +95,7 @@ function ContentEditor({ document, awareness, participants, header, diagramHost,
         link: { openOnClick: 'whenNotEditable', isAllowedUri: (url, context) => context.defaultValidate(url) && isDocumentLink(url) },
       }),
       WebImage,
+      TableKit.configure({ table: { renderWrapper: true } }),
       DiagramLinkMarkers,
       Markdown.configure({ markedOptions: { gfm: true } }),
       Collaboration.configure({ document, field: 'body' }),

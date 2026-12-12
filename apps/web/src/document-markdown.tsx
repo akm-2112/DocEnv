@@ -26,11 +26,11 @@ function importMarkdown(editor: Editor, source: string, diagramCount: number) {
 
   const lexer = markdown.instance
   lexer.walkTokens(lexer.lexer(source), (token) => {
-    if (token.type === 'html' && !/^<\/?u\s*>$/i.test(token.raw.trim())) {
+    if (token.type === 'html' && !/^(?:<\/?u\s*>|<br\s*\/?>)$/i.test(token.raw.trim())) {
       throw new Error('Remove embedded HTML before importing this file.')
     }
-    if (token.type === 'table' || (token.type === 'list_item' && token.task)) {
-      throw new Error('Markdown tables and task lists aren’t supported yet.')
+    if (token.type === 'list_item' && token.task) {
+      throw new Error('Markdown task lists aren’t supported yet.')
     }
     if (token.type === 'link' && !isDocumentLink(token.href)) {
       throw new Error('Use a web URL or a relative path for Markdown links.')

@@ -23,6 +23,11 @@ const icons = {
   'Expand formatting': 'm6 9 6 6 6-6',
   Draw: 'm15 4 5 5M4 20l5-1 12-12-5-5L4 14l-1 6Z',
   Diagram: 'M3 3h7v5H3zM14 16h7v5h-7zM6.5 8v10.5H14',
+  Table: 'M3 4h18v16H3zM3 9h18M3 14h18M12 4v16',
+  'Add row': 'M3 4h18v10H3zM3 9h18m12 9v4m-2-2h4',
+  'Remove row': 'M3 4h18v10H3zM3 9h18m12 6h4',
+  'Add column': 'M3 4h12v16H3zM9 4v16m9-8h4m-2-2v4',
+  'Remove column': 'M3 4h12v16H3zM9 4v16m9-8h4',
   More: 'M5 12h.1m6.9 0h.1m6.9 0h.1',
 }
 
@@ -72,6 +77,13 @@ function ToolOption({ label, icon, active, onClick }: {
   )
 }
 
+const tableActions = {
+  'Add row below': { icon: 'Add row', command: 'addRowAfter' },
+  'Add column to the right': { icon: 'Add column', command: 'addColumnAfter' },
+  'Remove row': { icon: 'Remove row', command: 'deleteRow' },
+  'Remove column': { icon: 'Remove column', command: 'deleteColumn' },
+} as const
+
 const formats = {
   Bold: { type: 'bold', run: (editor: Editor) => editor.chain().focus().toggleBold().run() },
   Italic: { type: 'italic', run: (editor: Editor) => editor.chain().focus().toggleItalic().run() },
@@ -109,6 +121,7 @@ export function DocumentToolbar({ editor, title, editable, onAddDiagram, onDrawD
   const toolbar = useRef<HTMLDivElement>(null)
   const active = useEditorState({ editor, selector: ({ editor }) => ({
     heading: headingLevels.find(level => editor.isActive('heading', { level })),
+    inTable: editor.isActive('table'),
     paragraph: editor.isActive('paragraph'),
     formats: Object.fromEntries(Object.entries(formats).map(([label, { type }]) => [label, editor.isActive(type)])),
   }) })
@@ -250,6 +263,21 @@ export function DocumentToolbar({ editor, title, editable, onAddDiagram, onDrawD
           <div role="group" aria-label="Formatting">
             {formatOption('Inline code')}
             {formatOption('Block quote')}
+            {active?.inTable ? (
+              <div className="document-table-options" role="group" aria-label="Table actions">
+                {Object.entries(tableActions).map(([label, { icon, command }]) => (
+                  <ToolOption key={label} label={label} icon={icon} onClick={() => {
+                    setPanel(null)
+                    editor.chain().focus()[command]().run()
+                  }} />
+                ))}
+              </div>
+            ) : (
+              <ToolOption label="Insert table" icon="Table" onClick={() => {
+                setPanel(null)
+                editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+              }} />
+            )}
             <ToolOption label="Add diagram" icon="Diagram" onClick={() => { setPanel(null); onAddDiagram() }} />
             <ToolOption label="Draw diagram" icon="Draw" onClick={() => { setPanel(null); onDrawDiagram() }} />
             <ToolOption label="Link diagram" icon="Link" onClick={() => { setPanel(null); onLinkDiagram() }} />
