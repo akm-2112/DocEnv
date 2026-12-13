@@ -13,6 +13,7 @@ import type { Participant } from './document-presence'
 import { ImageUpload, useImageUpload } from './document-images'
 import { isDocumentLink, isImageSource } from './document-markdown'
 import { connectDocument, type SaveStatus } from './document-sync'
+import { SectionIds } from './section-ids'
 import { DiagramLinkMarkers } from './document-diagram-links'
 import { DocumentDiagrams } from './document-diagrams'
 
@@ -114,6 +115,8 @@ function ContentEditor({ imageUrl, uploading, onUploading, document, awareness, 
   const editor = useEditor({
     extensions: [
       ...documentExtensions(document),
+      // History compares visible content, so internal IDs belong only to the live schema.
+      SectionIds,
       CollaborationCaret.configure({ provider: { awareness }, render: renderCaret }),
     ],
     editable,

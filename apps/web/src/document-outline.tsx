@@ -7,7 +7,8 @@ function readingInset(scroller: HTMLElement) {
 }
 export const narrowOutlineQuery = '(max-width: 900px)'
 
-type Heading = { node: HTMLElement; title: string; level: number }
+type Heading = { id?: string; node: HTMLElement; title: string; level: number }
+type Branch = Heading & { children: Branch[] }
 type Outline = { headings: Heading[]; current: HTMLElement | null }
 
 function headingTitle(node: HTMLElement) {
@@ -46,7 +47,7 @@ export function DocumentOutline({ page, sidebarOpen, sheetOpen, onSheetClose }: 
         needsScan = false
         headings = Array.from(scroller.querySelectorAll<HTMLElement>(headingSelector)).flatMap((node) => {
           const title = headingTitle(node)
-          return title ? [{ node, title, level: Number(node.tagName[1]) }] : []
+          return [{ node, id: node.dataset.sectionId, title: title || 'Untitled section', level: Number(node.tagName[1]) }]
         })
         const nextEditor = scroller.querySelector('.rich-document')
         if (editor !== nextEditor) {
@@ -68,7 +69,7 @@ export function DocumentOutline({ page, sidebarOpen, sheetOpen, onSheetClose }: 
         }
       }
       setOutline((previous) => previous.current === current && previous.headings.length === headings.length &&
-        previous.headings.every((item, index) => item.node === headings[index].node && item.title === headings[index].title && item.level === headings[index].level)
+        previous.headings.every((item, index) => item.node === headings[index].node && item.id === headings[index].id && item.title === headings[index].title && item.level === headings[index].level)
         ? previous : { headings, current })
     }
 
@@ -79,7 +80,7 @@ export function DocumentOutline({ page, sidebarOpen, sheetOpen, onSheetClose }: 
     const geometry = new ResizeObserver(schedule)
     const changes = new MutationObserver(() => { needsScan = true; schedule() })
     geometry.observe(scroller)
-    changes.observe(scroller, { childList: true, subtree: true, characterData: true })
+    changes.observe(scroller, { attributes: true, attributeFilter: ['data-section-id'], childList: true, subtree: true, characterData: true })
     scroller.addEventListener('scroll', schedule, { passive: true })
     schedule()
     return () => {
@@ -108,28 +109,35 @@ export function DocumentOutline({ page, sidebarOpen, sheetOpen, onSheetClose }: 
     })
   }
 
-  const baseLevel = outline.headings.reduce((lowest, { level }) => Math.min(lowest, level), 6)
+  const roots: Branch[] = []
+  const stack: Branch[] = []
+  for (const heading of outline.headings) {
+    while (stack.length && stack.at(-1)!.level >= heading.level) stack.pop()
+    const children = stack.at(-1)?.children ?? roots
+    const branch: Branch = { ...heading, children: [] }
+    children.push(branch)
+    stack.push(branch)
+  }
+
   function navigation(inSheet: boolean) {
-    return (
-      <nav aria-label="On this page">
-        {outline.headings.length ? (
-          <ul>
-            {outline.headings.map(({ node, level, title }, index) => (
-              <li key={index}>
-                <button type="button" style={{ paddingInlineStart: `${0.55 + (level - baseLevel) * 0.8}rem` }}
-                  aria-current={outline.current === node ? 'location' : undefined} onClick={() => {
-                    if (inSheet) {
-                      dialog.current?.close()
-                      onSheetClose()
-                    }
-                    jumpTo(node)
-                  }}>{title}</button>
-              </li>
-            ))}
-          </ul>
-        ) : <p>No headings yet.</p>}
-      </nav>
-    )
+    function list(branches: Branch[], depth: number): React.ReactNode {
+      return <ul>
+        {branches.map(({ node, id, title, children }, index) => <li key={id ?? index}>
+          <button type="button" data-section-id={id} style={{ paddingInlineStart: `${0.55 + depth * 0.8}rem` }}
+            aria-current={outline.current === node ? 'location' : undefined} onClick={() => {
+              if (inSheet) {
+                dialog.current?.close()
+                onSheetClose()
+              }
+              jumpTo(node)
+            }}>{title}</button>
+          {children.length > 0 && list(children, depth + 1)}
+        </li>)}
+      </ul>
+    }
+    return <nav aria-label="On this page">
+      {roots.length ? list(roots, 0) : <p>No headings yet.</p>}
+    </nav>
   }
 
   return (

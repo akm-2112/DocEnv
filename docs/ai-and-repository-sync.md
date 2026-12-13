@@ -79,6 +79,8 @@ Check permissions and the expected document version at write time. Reject stale 
 
 ### Section identity and boundaries
 
+Implemented the [outline and individual section reads](../apps/api/README.md#document-sections) for signed-in users. The editor displays a nested outline on desktop and mobile. Internal IDs stay out of the visible heading text, Markdown and revision comparisons. Moving a complete heading with its body inside DocEnv retains its ID. A duplicate in the same document receives a new ID. Plain text and Markdown transfers do not carry identity.
+
 Under D088, the outline shows the heading hierarchy and each section’s stable internal ID. An agent uses the hierarchy to choose between identically named headings, then passes the document and section IDs to read or update the target. Keep IDs in DocEnv and out of Markdown.
 
 Renaming or moving a section preserves its ID. A default body update replaces only the content after the target heading and before the next heading of any level or the end of the document. Preserve the heading and all subsections. If the target no longer exists, stop and retrieve the current outline. Never silently substitute a section with the same title.
