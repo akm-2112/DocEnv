@@ -8,6 +8,7 @@ import { registerRevisionRetention } from './revision-retention.js'
 import { registerRevisionScheduler } from './revision-scheduler.js'
 import { editDocument } from './revision-storage.js'
 import { registerDocumentRevisions } from './document-revisions.js'
+import { needsSectionIds, readSections } from './document-sections.js'
 import { syncDocument } from './document-collaboration.js'
 import { searchDocuments } from './document-search.js'
 import { serializeDocumentContent } from './document-content.js'
@@ -407,6 +408,38 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       }
     },
   )
+
+  for (const path of ['outline', 'sections/:sectionId']) {
+    app.get<{ Params: DocumentParams & { sectionId?: string } }>(
+      '/projects/:projectId/documents/:documentId/' + path, async (request, reply) => {
+        const session = await requireSession(request, reply)
+        if (!session) return reply
+        const { projectId, documentId, sectionId } = request.params
+        const missing = { message: 'Document or section not found. Refresh the outline.' }
+        if (![projectId, documentId].every(id => projectIdSchema.safeParse(id).success) ||
+            (sectionId !== undefined && !z.uuid().safeParse(sectionId).success)) {
+          return reply.code(404).send(missing)
+        }
+        // Normal reads only need the saved projection. Take a write lock
+        // through the sync path only for legacy headings that still need IDs.
+        const { rows: [saved] } = await database.query<{ content: unknown; liveVersion: string }>(
+          `SELECT d.content, d.live_version AS "liveVersion" FROM documents d
+           WHERE d.project_id = $2 AND d.id = $3 AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2)`,
+          [session.user.id, projectId, documentId],
+        )
+        if (!saved) return reply.code(404).send(missing)
+        let version = saved
+        if (needsSectionIds(saved.content)) {
+          const result = await syncDocument(database, projectAccess, session.user.id, projectId, documentId)
+          if (result.status !== 'ready') return reply.code(404).send(missing)
+          version = result
+        }
+        const sections = readSections(version.content, sectionId)
+        if (!sections) return reply.code(404).send(missing)
+        return { documentId, liveVersion: version.liveVersion, ...sections }
+      },
+    )
+  }
 
   app.get<{ Params: DocumentParams }>('/projects/:projectId/documents/:documentId/content', async (request, reply) => {
     try {

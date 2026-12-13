@@ -1,12 +1,18 @@
 import { prosemirrorJSONToYDoc } from '@tiptap/y-tiptap'
 import * as Y from 'yjs'
 import { TableKit } from '@tiptap/extension-table'
-import { getSchema } from '@tiptap/core'
+import { Extension, getSchema } from '@tiptap/core'
 import Image from '@tiptap/extension-image'
 import StarterKit from '@tiptap/starter-kit'
 
 // Keep these extensions aligned with the web editor.
-export const documentSchema = getSchema([StarterKit, Image, TableKit])
+const sectionIds = Extension.create({
+  name: 'sectionIds',
+  addGlobalAttributes() {
+    return [{ types: ['heading'], attributes: { sectionId: { default: null } } }]
+  },
+})
+export const documentSchema = getSchema([StarterKit, Image, TableKit, sectionIds])
 const projectImage = /^\/api\/projects\/[a-f0-9-]{36}\/images\/[a-f0-9-]{36}$/i
 const unsupportedCharacters = /[\u0000\uD800-\uDFFF]/u
 
@@ -25,6 +31,7 @@ export function serializeDocumentContent(input: unknown): string | null {
     if (document.type !== documentSchema.topNodeType) return null
     document.check()
     document.descendants((node) => {
+      if (node.type.name === 'heading' && ![1, 2, 3, 4, 5, 6].includes(node.attrs.level)) throw new Error('Invalid heading level')
       if (node.text && unsupportedCharacters.test(node.text)) throw new Error('Invalid document text')
       if (node.type.name === 'image' && !isWebUrl(node.attrs.src) && !projectImage.test(node.attrs.src)) throw new Error('Invalid image URL')
       for (const mark of node.marks) {

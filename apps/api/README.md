@@ -57,6 +57,17 @@ Open the [web app](../web/README.md) and sign in with the admin account. Keep th
 
 Project images are stored in PostgreSQL. Editors upload a still PNG, JPEG, or WebP as the request body of `POST /projects/:projectId/images` with its image content type. The limit is 8 MiB and 25 megapixels. The returned `src` uses the web app’s API prefix. View and Edit members can read the image. Removing an image from a document retains the file for undo and other references.
 
+## Document sections
+
+View and Edit sessions can read these routes under `/projects/:projectId/documents/:documentId`. Both responses include `documentId` and the decimal string `liveVersion` from the same saved state. A client should refresh its outline if the version changes between reads.
+
+- `GET /outline` returns an `outline` array in reading order. Each entry has `id`, `title`, `level` (1–6) and nested `children`. The nearest preceding heading of a lower numeric level is the parent. Skipped levels create no placeholder parents. A document without headings returns an empty array.
+- `GET /sections/:sectionId` returns `section` with `id`, `title`, `level` and `parentId`, plus a ProseMirror slice as `body` (an array of nodes), `openStart` and `openEnd`. The body starts after the heading and stops at the very next heading, including a child heading. Introductory text before the first heading has no section ID. Missing sections return 404. Refresh the outline instead of matching by title.
+
+IDs are scoped to a document. The editor stores them in Yjs heading attributes and the API validates uniqueness on save. Opening an older document or reading its sections initializes missing IDs under the document lock. This may advance the live version once without scheduling a human revision. No SQL migration is needed. Markdown import creates new identities and export omits them. Keep the rich heading block when moving a section inside DocEnv.
+
+These endpoints provide session-based reads. AI credentials and section writes are still pending.
+
 ## Document revision checkpoints
 
 Migration 014 enables automatic capture. The first changed save on a document without history preserves the previous state as a baseline. The first change after a checkpoint starts a 10-minute window. Contributors accumulate once per user across title, body, diagram and passage-link edits. Subsequent edits keep the original deadline. A manual checkpoint captures pending contributions and clears that deadline.

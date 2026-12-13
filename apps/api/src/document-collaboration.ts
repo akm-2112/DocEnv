@@ -3,6 +3,7 @@ import type { Pool } from 'pg'
 import * as Y from 'yjs'
 import { recordEdit, stateFields, type DocumentState } from './revision-storage.js'
 import { initialDocumentState, serializeDocumentContent } from './document-content.js'
+import { ensureSectionIds, needsSectionIds, sectionOwners } from './document-sections.js'
 import { validDocumentDiagrams } from './document-diagrams.js'
 
 const field = 'body'
@@ -11,11 +12,13 @@ const maxStateBytes = 2 * 1024 * 1024
 export function decodeState(state: Buffer, update?: Buffer) {
   const document = new Y.Doc()
   try {
-    document.getXmlFragment(field)
+    const body = document.getXmlFragment(field)
     Y.applyUpdate(document, state)
+    const owners = update ? sectionOwners(body) : undefined
     if (update) Y.applyUpdate(document, update)
     if (document.store.pendingStructs || document.store.pendingDs || !validDocumentDiagrams(document)) return null
 
+    ensureSectionIds(body, owners)
     const snapshot = yDocToProsemirrorJSON(document, field)
     const content = serializeDocumentContent(snapshot.content.length ? snapshot : {
       type: 'doc', content: [{ type: 'paragraph' }],
@@ -50,6 +53,20 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
       return { status: 'restored' } as const
     }
     let state = record.collaboration_state ?? initialDocumentState(record.content)
+    // Upgrade old headings once under the same lock as edits. Preserve Yjs
+    // identities and diagram anchors, without attributing a human edit.
+    if (needsSectionIds(record.content)) {
+      const upgraded = decodeState(state)
+      if (!upgraded) throw new Error('Cannot initialize document sections')
+      const { rows: [saved] } = await client.query(
+        `UPDATE documents SET collaboration_state = $2, content = $3::jsonb, content_version = content_version + 1
+         WHERE id = $1 RETURNING live_version, content`, [documentId, upgraded.state, upgraded.content],
+      )
+      state = upgraded.state
+      record.collaboration_state = state
+      record.live_version = saved.live_version
+      record.content = saved.content
+    }
     // Persist the seed before merging even when the first request is a write.
     if (!record.collaboration_state) {
       await client.query('UPDATE documents SET collaboration_state = $2 WHERE id = $1', [documentId, state])
@@ -70,11 +87,13 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
         [documentId, state, merged.content],
       )
       await recordEdit(client, record, saved.live_version, userId)
+      record.live_version = saved.live_version
+      record.content = JSON.parse(merged.content)
       previewChanged = saved.content_preview !== record.content_preview
     }
 
     await client.query('COMMIT')
-    return { status: 'ready', state, previewChanged, generation: record.collaboration_generation, liveVersion: record.live_version, title: record.title } as const
+    return { status: 'ready', state, content: record.content, previewChanged, generation: record.collaboration_generation, liveVersion: record.live_version, title: record.title } as const
   } catch (error) {
     await client.query('ROLLBACK')
     throw error
