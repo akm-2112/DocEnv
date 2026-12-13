@@ -4,11 +4,12 @@ import { initialDocumentState } from './document-content.js'
 
 export const revisionMetadata = `r.id, r.revision_number AS "revisionNumber", r.live_version AS "liveVersion",
   r.title, r.name, r.source, r.created_at AS "createdAt", r.created_by AS "createdBy",
-  r.contributor_ids AS "contributorIds"`
+  r.contributor_ids AS "contributorIds", r.restored_from_id AS "restoredFromId"`
 
 export type DocumentState = {
   id: string
   title: string
+  collaboration_generation: string
   live_version: string
   revision_number: string
   content: unknown
@@ -16,7 +17,7 @@ export type DocumentState = {
   pending_contributors: string[]
 }
 
-export const stateFields = `d.id, d.title, d.live_version, d.revision_number, d.content,
+export const stateFields = `d.id, d.title, d.collaboration_generation, d.live_version, d.revision_number, d.content,
   d.collaboration_state, d.pending_contributors`
 
 export async function transaction<T>(database: Pool, work: (client: PoolClient) => Promise<T>) {
@@ -36,7 +37,7 @@ export async function transaction<T>(database: Pool, work: (client: PoolClient) 
 
 // Caller holds the document row lock. A baseline can intentionally represent
 // the state immediately before the first edit in this transaction.
-export async function captureRevision(client: PoolClient, doc: DocumentState, manual?: { name: string; userId: string }) {
+export async function captureRevision(client: PoolClient, doc: DocumentState, action?: { name: string; userId: string } | { restoredFrom: string; userId: string }) {
   const snapshot = doc.collaboration_state ?? initialDocumentState(doc.content)
   const { rows: [revision] } = await client.query(
     `WITH numbered AS (
@@ -45,11 +46,12 @@ export async function captureRevision(client: PoolClient, doc: DocumentState, ma
        WHERE id = $1 RETURNING id, revision_number
      )
      INSERT INTO document_revisions AS r
-       (id, document_id, revision_number, live_version, title, snapshot, source, name, created_by, contributor_ids)
-     SELECT $2, id, revision_number, $3, $4, $5, $6, $7, $8, $9 FROM numbered
+       (id, document_id, revision_number, live_version, title, snapshot, source, name, created_by, contributor_ids, restored_from_id)
+     SELECT $2, id, revision_number, $3, $4, $5, $6, $7, $8, $9, $10 FROM numbered
      RETURNING ${revisionMetadata}`,
-    [doc.id, randomUUID(), doc.live_version, doc.title, snapshot, manual ? 'manual' : 'automatic',
-      manual?.name ?? null, manual?.userId ?? null, doc.pending_contributors],
+    [doc.id, randomUUID(), doc.live_version, doc.title, snapshot, !action ? 'automatic' : 'name' in action ? 'manual' : 'restore',
+      action && 'name' in action ? action.name : null, action?.userId ?? null, doc.pending_contributors,
+      action && 'restoredFrom' in action ? action.restoredFrom : null],
   )
   return revision
 }

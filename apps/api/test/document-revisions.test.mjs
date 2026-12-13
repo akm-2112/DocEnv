@@ -35,7 +35,7 @@ async function fixture(t) {
   app = createApp(url.href, auth)
   async function send(cookie, method, url, payload, status = 200) {
     const response = await app.inject({ method, url, headers: { cookie, origin: auth.origin }, payload })
-    assert.equal(response.statusCode, status, response.body)
+    assert([status].flat().includes(response.statusCode), response.statusCode + " " + response.body)
     return response.body ? response.json() : null
   }
   async function login(payload) {
@@ -237,4 +237,83 @@ test('daily retention protects recent, named and per-document latest revisions',
   assert(results.includes(80))
   assert.deepEqual(await remaining(quiet.id), [2, 82, 84, 86, 88, 90, 92, 94, 96, 98, 100])
   assert.equal((await remaining(busy.id)).length, 11)
+})
+
+test('restore preserves unsnapshotted work and rejects stale previews and old clients', { skip: !connectionString }, async t => {
+  const { db, editor, viewer, root, send, restart, login, credentials } = await fixture(t)
+  const create = async () => root + '/documents/' + (await send(editor, 'POST', root + '/documents', {}, 201)).id
+  const path = await create()
+  const sync = path + '/collaboration'
+  const revisions = path + '/revisions'
+  const checkpoint = await send(editor, 'POST', revisions, { name: 'Original' }, 201)
+  const restore = revisions + '/' + checkpoint.id + '/restore'
+  const read = () => send(editor, 'GET', sync)
+  const history = async () => (await send(editor, 'GET', revisions)).revisions
+  const first = await read()
+  const expected = { expectedLiveVersion: first.liveVersion }
+  await send(viewer, 'POST', restore, expected, 403)
+  await send(editor, 'POST', restore, {}, 400)
+  await send(editor, 'POST', (await create()) + '/revisions/' + checkpoint.id + '/restore', expected, 404)
+  await send(editor, 'PATCH', path, { title: 'New title' })
+  await send(editor, 'POST', restore, expected, 409)
+  const renamed = await read()
+  const live = new Y.Doc()
+  live.getXmlFragment('body')
+  Y.applyUpdate(live, Buffer.from(renamed.state, 'base64'))
+  live.getMap('diagrams').set(randomUUID(), { title: 'Flow', source: 'graph LR; A-->B' })
+  const update = Buffer.from(Y.encodeStateAsUpdate(live)).toString('base64')
+  await send(editor, 'POST', sync, { update }, 204)
+  await send(editor, 'POST', restore, { expectedLiveVersion: renamed.liveVersion }, 409)
+  const latest = await read()
+  assert.equal((await history()).length, 1)
+  const payload = { expectedLiveVersion: latest.liveVersion }
+  await db.query('ALTER TABLE document_revisions ADD CONSTRAINT fail_restore CHECK (source != \'restore\')')
+  await send(editor, 'POST', restore, payload, 500)
+  assert.deepEqual(await read(), latest)
+  assert.equal((await history()).length, 1)
+  await db.query('ALTER TABLE document_revisions DROP CONSTRAINT fail_restore')
+  const result = await send(editor, 'POST', restore, payload, 201)
+  await send(editor, 'POST', restore, payload, 409)
+  const restored = await read()
+  assert.equal(restored.generation, '2')
+  assert.equal(restored.title, first.title)
+  assert.equal(restored.state, (await send(editor, 'GET', revisions + '/' + checkpoint.id)).snapshot)
+  const backup = await send(editor, 'GET', revisions + '/' + result.backupId)
+  assert.equal(backup.snapshot, latest.state)
+  assert.equal(backup.title, 'New title')
+  assert.equal(result.revision.restoredFromId, checkpoint.id)
+  assert.equal(result.revision.source, 'restore')
+  assert.equal((await history()).length, 3)
+  await send(editor, 'POST', sync, { update }, 409)
+  await send(editor, 'POST', sync, { update, generation: '1' }, 409)
+  await send(editor, 'PATCH', path, { title: 'Late', generation: '1' }, 409)
+  assert.deepEqual(await read(), restored)
+  const reverse = await send(editor, 'POST', revisions + '/' + backup.id + '/restore', { expectedLiveVersion: restored.liveVersion }, 201)
+  assert.equal(reverse.backupId, result.revision.id)
+  assert.equal((await history()).length, 4)
+  await restart()
+  const after = await send(await login(credentials), 'GET', sync)
+  assert.equal(after.state, latest.state)
+  assert.equal(after.generation, '3')
+  live.destroy()
+})
+
+test('restore checks project assets and only one concurrent confirmation can succeed', { skip: !connectionString }, async t => {
+  const { db, editor, project, root, send } = await fixture(t)
+  const doc = await send(editor, 'POST', root + '/documents', {}, 201)
+  const path = root + '/documents/' + doc.id
+  const imageId = randomUUID()
+  const content = { type: 'doc', content: [{ type: 'image', attrs: { src: '/api' + root + '/images/' + imageId } }] }
+  await send(editor, 'PUT', path + '/content', { content, version: 0 })
+  const checkpoint = await send(editor, 'POST', path + '/revisions', { name: 'With image' }, 201)
+  await send(editor, 'PATCH', path, { title: 'Later' })
+  const before = await send(editor, 'GET', path + '/collaboration')
+  const url = path + '/revisions/' + checkpoint.id + '/restore'
+  const body = { expectedLiveVersion: before.liveVersion }
+  await send(editor, 'POST', url, body, 422)
+  assert.deepEqual(await send(editor, 'GET', path + '/collaboration'), before)
+  await db.query("INSERT INTO project_images (id,project_id,media_type,data) VALUES ($1,$2,'image/png',$3)", [imageId, project.id, Buffer.from('fixture')])
+  const attempts = await Promise.all([1, 2].map(() => send(editor, 'POST', url, body, [201, 409])))
+  assert.equal(attempts.filter(result => result.revision).length, 1)
+  assert.equal((await send(editor, 'GET', path + '/collaboration')).generation, '2')
 })

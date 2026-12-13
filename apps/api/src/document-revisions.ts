@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Pool } from 'pg'
+import { restoreRevision } from './revision-restore.js'
 import { z } from 'zod'
 import { captureRevision, revisionMetadata, stateFields, transaction } from './revision-storage.js'
 
@@ -10,6 +11,7 @@ const base = '/projects/:projectId/documents/:documentId/revisions'
 export function registerDocumentRevisions(
   app: FastifyInstance, database: Pool, origin: string, accessSql: string,
   requireSession: (request: FastifyRequest, reply: FastifyReply) => Promise<{ user: { id: string } } | null>,
+  notify: (projectId: string, documentId: string) => void,
 ) {
   const available = `d.project_id = $2 AND d.id = $3 AND EXISTS (SELECT 1 ${accessSql} AND p.id = $2)`
   const missing = { message: 'Project, document or revision not found' }
@@ -38,6 +40,22 @@ export function registerDocumentRevisions(
       const revision = await captureRevision(client, doc, { name: body.data.name, userId: session.user.id })
       return { status: 201, body: revision }
     })
+    return reply.code(result.status).send(result.body)
+  })
+
+  app.post(base + '/:revisionId/restore', async (request, reply) => {
+    if (request.headers.origin && request.headers.origin !== origin) return reply.code(403).send({ message: 'Origin is not allowed' })
+    const session = await requireSession(request, reply)
+    if (!session) return reply
+    const ids = params.extend({ revisionId: z.uuid() }).safeParse(request.params)
+    if (!ids.success) return reply.code(404).send(missing)
+    const body = z.object({ expectedLiveVersion: z.string().regex(/^\d{1,19}$/) }).strict().safeParse(request.body)
+    if (!body.success) return reply.code(400).send({ message: 'A preview version is required' })
+    const { projectId, documentId, revisionId } = ids.data
+    const result = await transaction(database, client => restoreRevision(
+      client, accessSql, session.user.id, projectId, documentId, revisionId, body.data.expectedLiveVersion,
+    ))
+    if (result.status === 201) notify(projectId, documentId)
     return reply.code(result.status).send(result.body)
   })
 

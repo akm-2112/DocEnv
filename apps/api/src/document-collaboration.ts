@@ -8,12 +8,12 @@ import { validDocumentDiagrams } from './document-diagrams.js'
 const field = 'body'
 const maxStateBytes = 2 * 1024 * 1024
 
-function mergeUpdate(state: Buffer, update: Buffer) {
+export function decodeState(state: Buffer, update?: Buffer) {
   const document = new Y.Doc()
   try {
     document.getXmlFragment(field)
     Y.applyUpdate(document, state)
-    Y.applyUpdate(document, update)
+    if (update) Y.applyUpdate(document, update)
     if (document.store.pendingStructs || document.store.pendingDs || !validDocumentDiagrams(document)) return null
 
     const snapshot = yDocToProsemirrorJSON(document, field)
@@ -30,7 +30,7 @@ function mergeUpdate(state: Buffer, update: Buffer) {
   }
 }
 
-export async function syncDocument(database: Pool, accessSql: string, userId: string, projectId: string, documentId: string, update?: Buffer) {
+export async function syncDocument(database: Pool, accessSql: string, userId: string, projectId: string, documentId: string, update?: Buffer, generation = '1') {
   const client = await database.connect()
   try {
     await client.query('BEGIN')
@@ -45,6 +45,10 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
       return { status: record ? 'forbidden' : 'unavailable' } as const
     }
 
+    if (update && generation !== record.collaboration_generation) {
+      await client.query('ROLLBACK')
+      return { status: 'restored' } as const
+    }
     let state = record.collaboration_state ?? initialDocumentState(record.content)
     // Persist the seed before merging even when the first request is a write.
     if (!record.collaboration_state) {
@@ -53,7 +57,7 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
 
     let previewChanged = false
     if (update) {
-      const merged = mergeUpdate(state, update)
+      const merged = decodeState(state, update)
       if (!merged) {
         await client.query('ROLLBACK')
         return { status: 'invalid' } as const
@@ -70,7 +74,7 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
     }
 
     await client.query('COMMIT')
-    return { status: 'ready', state, previewChanged } as const
+    return { status: 'ready', state, previewChanged, generation: record.collaboration_generation, liveVersion: record.live_version, title: record.title } as const
   } catch (error) {
     await client.query('ROLLBACK')
     throw error

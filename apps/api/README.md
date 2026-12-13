@@ -22,6 +22,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/012_add_project_i
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/013_document_revisions.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/014_automatic_revisions.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/015_revision_retention.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/016_revision_restore.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -67,6 +68,15 @@ Migration 013 adds revision storage. These session-authenticated routes use the 
 - Editors can POST `{"name":"Before release"}` to capture the last server-saved title and full Yjs document. Wait for pending local saves first. The response contains checkpoint metadata and HTTP 201.
 - Viewers and editors can GET up to 50 entries, newest first. When `hasMore` is true, request `?before=<last revisionNumber>` for older entries. PostgreSQL bigint counters are returned as decimal strings.
 - GET `/:revisionId` under the base path returns metadata, `formatVersion` and a base64 Yjs `snapshot`. Decode in an isolated document for preview. Reading a checkpoint never changes live state.
+
+### Restoring a revision
+
+Migration 016 records the source revision ID even if retention later removes that revision. Deploy the updated API and web client together and reload old tabs before using restore.
+
+1. Read the collaboration endpoint for one consistent snapshot of `state`, `title`, `liveVersion` and `generation`. Both counters are decimal strings. Include `generation` in collaboration POST and title PATCH bodies. Older clients that omit it are treated as generation 1.
+2. After human confirmation, an editor can POST `{"expectedLiveVersion":"42"}` to `/:revisionId/restore` under the revisions base path. Use the actual preview version. A 409 requires reviewing the latest version and confirming again. A 422 means the snapshot cannot be restored, for example because an uploaded image is missing.
+3. HTTP 201 returns `revision`, `backupId` and the new `generation`. The transaction reuses an exact current checkpoint or creates one, replaces live state and appends a restore revision. The backup follows normal retention. External image URLs remain references.
+4. On a generation change or a 409 restore conflict from a live writer, stop that session. Never reapply pending updates to the new generation. Preserve drafts locally and reconnect with an empty Y.Doc and fresh undo history.
 
 Run the integration test from apps/api after building. Set TEST_DATABASE_URL to a PostgreSQL test database where the test can create and remove its own temporary schema.
 

@@ -23,6 +23,7 @@ const inviteTokenSchema = z.string().regex(/^[a-zA-Z0-9_-]{43}$/)
 const projectIdSchema = z.uuid()
 const documentTitleSchema = z.string().trim().min(1).max(120).regex(/^[^\u0000]+$/)
 const contentVersionSchema = z.number().int().min(0).max(2_147_483_647)
+const generationSchema = z.string().regex(/^[1-9]\d{0,18}$/).default('1')
 const documentUpdateSchema = z.base64().min(4)
 type DocumentCard = { id: string; title: string }
 type CanvasDocumentCard = DocumentCard & { x: number | null; y: number | null; preview: string | null }
@@ -361,7 +362,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     }
   })
 
-  app.patch<{ Params: DocumentParams; Body: { title?: unknown; previousTitle?: unknown } | null }>(
+  app.patch<{ Params: DocumentParams; Body: { title?: unknown; previousTitle?: unknown; generation?: unknown } | null }>(
     '/projects/:projectId/documents/:documentId', async (request, reply) => {
       try {
         if (request.headers.origin && request.headers.origin !== authConfig.origin) {
@@ -375,28 +376,30 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         }
         const title = documentTitleSchema.safeParse(request.body?.title)
         if (!title.success) return reply.code(400).send({ message: 'Enter a title of 1–120 characters' })
+        const generation = generationSchema.safeParse(request.body?.generation)
+        if (!generation.success) return reply.code(400).send({ message: 'Invalid generation' })
         const previousTitle = documentTitleSchema.optional().safeParse(request.body?.previousTitle)
         if (!previousTitle.success) return reply.code(400).send({ message: 'Invalid previous title' })
 
         const saved = await editDocument<DocumentCard>(
           database, projectAccess, session.user.id, projectId, documentId,
-          `UPDATE documents SET title = $2 WHERE id = $1
+          `UPDATE documents SET title = $2 WHERE id = $1 AND collaboration_generation::text = $4
            AND ($3::text IS NULL OR title = $3 OR title = $2)
            RETURNING id, title, live_version`,
-          [title.data, previousTitle.data ?? null],
+          [title.data, previousTitle.data ?? null, generation.data],
         )
         if (!saved) {
-          if (previousTitle.data !== undefined) {
-            const { rows: [current] } = await database.query<{ title: string }>(
-              `SELECT title FROM documents WHERE project_id = $2 AND id = $3
-               AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')`,
-              [session.user.id, projectId, documentId],
-            )
-            if (current) return reply.code(409).send({ message: 'The title changed while you were editing', title: current.title })
-          }
+          const { rows: [current] } = await database.query<{ title: string; generation: string }>(
+            `SELECT title, collaboration_generation AS generation FROM documents WHERE project_id = $2 AND id = $3
+             AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')`,
+            [session.user.id, projectId, documentId],
+          )
+          if (current && current.generation !== generation.data) return reply.code(409).send({ restored: true, title: current.title })
+          if (current) return reply.code(409).send({ message: 'The title changed while you were editing', title: current.title })
           return await documentWriteUnavailable(session.user.id, projectId, reply)
         }
         canvasEvents.publish(projectId)
+        documentEvents.publish(documentId)
         return saved
       } catch (error) {
         request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not rename document')
@@ -471,7 +474,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     },
   )
 
-  app.route<{ Params: DocumentParams; Body: { update?: unknown } | null }>({
+  app.route<{ Params: DocumentParams; Body: { update?: unknown; generation?: unknown } | null }>({
     method: ['GET', 'POST'],
     url: '/projects/:projectId/documents/:documentId/collaboration',
     async handler(request, reply) {
@@ -492,12 +495,17 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           if (!parsed.success) return reply.code(400).send({ message: 'Invalid document update' })
           update = Buffer.from(parsed.data, 'base64')
         }
-        const result = await syncDocument(database, projectAccess, session.user.id, projectId, documentId, update)
+        const generation = generationSchema.safeParse(request.body?.generation)
+        if (!generation.success) return reply.code(400).send({ message: 'Invalid generation' })
+        const result = await syncDocument(database, projectAccess, session.user.id, projectId, documentId, update, generation.data)
+        if (result.status === 'restored') return reply.code(409).send({ restored: true })
         if (result.status === 'unavailable') return reply.code(404).send({ message: 'Project or document not found' })
         if (result.status === 'forbidden') return reply.code(403).send({ message: 'Edit access is required' })
         if (result.status === 'invalid') return reply.code(400).send({ message: 'Invalid document update' })
         if (result.status !== 'ready') return reply.code(500).send({ message: 'Could not sync document' })
-        if (!update) return { state: result.state.toString('base64') }
+        if (!update) return {
+          state: result.state.toString('base64'), generation: result.generation, liveVersion: result.liveVersion, title: result.title,
+        }
         documentEvents.publish(documentId)
         if (result.previewChanged) canvasEvents.publish(projectId)
         return reply.code(204).send()
@@ -619,7 +627,10 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
 
   registerRevisionScheduler(app, database)
   registerRevisionRetention(app, database, authConfig.origin, requireAdminWorkspace)
-  registerDocumentRevisions(app, database, authConfig.origin, projectAccess, requireSession)
+  registerDocumentRevisions(app, database, authConfig.origin, projectAccess, requireSession, (projectId, documentId) => {
+    documentEvents.publish(documentId)
+    canvasEvents.publish(projectId)
+  })
   registerProjectImages(app, database, authConfig.origin, requireSession, readProjectRole)
   registerProjectInvites(app, database, authConfig.origin, requireAdminWorkspace)
 
