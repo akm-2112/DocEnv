@@ -5,6 +5,7 @@ import { CanvasAction } from './canvas-action'
 import { documentExtensions } from './document-content'
 import { DocumentDiagrams } from './document-diagrams'
 import { DocumentPaneDivider } from './document-pane-divider'
+import { RevisionComparison } from './revision-comparison'
 import { RevisionSidebar } from './revision-sidebar'
 import type { Revision } from './revision-timeline'
 import './revision-history.css'
@@ -12,7 +13,8 @@ import './revision-history.css'
 const narrow = '(max-width: 900px)'
 const noop = () => false
 
-function Preview({ snapshot, title, host, diagrams, toggle, position }: {
+function Preview({ compare, snapshot, title, host, diagrams, toggle, position }: {
+  compare: { title: string; bytes: Uint8Array } | null
   snapshot: Y.Doc
   title: string
   host: HTMLElement | null
@@ -29,6 +31,8 @@ function Preview({ snapshot, title, host, diagrams, toggle, position }: {
     const page = editor?.view.dom.closest('.canvas-document-page')
     if (page) page.scrollTop = position
   }, [editor, position])
+  if (compare && editor) return <RevisionComparison snapshot={snapshot} schema={editor.schema}
+    current={compare} title={title} openDiagrams={() => toggle(true)} host={diagrams ? host : null} />
   return <>
     {editor && <DocumentDiagrams preview editor={editor} document={snapshot} title={title} editable={false}
       host={host} paneOpen={diagrams} openPane={() => toggle(true)} openLinkedDiagrams={noop}
@@ -48,6 +52,7 @@ export default function RevisionHistory({ live, title, position, url, canEdit, o
 }) {
   const [selected, setSelected] = useState<Revision | null>(null)
   const [current, setCurrent] = useState(() => ({ title, bytes: Y.encodeStateAsUpdate(live) }))
+  const [comparing, setComparing] = useState(false)
   const [changed, setChanged] = useState(false)
   const [snapshot, setSnapshot] = useState<Y.Doc | null>(null)
   const [failed, setFailed] = useState(false)
@@ -66,6 +71,7 @@ export default function RevisionHistory({ live, title, position, url, canEdit, o
   function choose(entry: Revision | null) {
     setSheet(false)
     back.current?.focus()
+    setComparing(false)
     setSnapshot(null)
     setFailed(false)
     setSelected(entry ? { ...entry } : null)
@@ -120,9 +126,17 @@ export default function RevisionHistory({ live, title, position, url, canEdit, o
         onSessionExpired={onSessionExpired} closeSheet={() => { setSheet(false); back.current?.focus() }} />
       <DocumentPaneDivider pane="outline" width={width} onResize={setWidth} />
       <div className="canvas-document-page">
-        <div className="revision-stamp">{selected ? [selected.name, new Date(selected.createdAt).toLocaleString()].filter(Boolean).join(' · ') : 'Current version'} · Read only</div>
+        <div className="revision-stamp">
+          <span>{selected ? [selected.name, new Date(selected.createdAt).toLocaleString()].filter(Boolean).join(' · ') : 'Current version · Read only'}</span>
+          {selected && snapshot && <button type="button" aria-pressed={comparing} onClick={() => setComparing(!comparing)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              <path d="M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4" />
+            </svg>
+            Compare
+          </button>}
+        </div>
         {failed ? <p role="alert">Couldn’t load this version. <button onClick={() => choose(selected)}>Retry</button></p>
-          : snapshot ? <Preview key={snapshot.guid} snapshot={snapshot} title={heading} position={selected ? 0 : position}
+          : snapshot ? <Preview compare={comparing ? current : null} key={snapshot.guid} snapshot={snapshot} title={heading} position={selected ? 0 : position}
             host={host} diagrams={diagrams} toggle={setDiagrams} /> : <p role="status">Loading preview…</p>}
       </div>
       {diagrams && <DocumentPaneDivider pane="diagrams" width={visualWidth} onResize={setVisualWidth} />}

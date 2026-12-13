@@ -419,14 +419,18 @@ export function DocumentDiagrams({ preview, editor, document, title, editable, h
                     </div>
                   })}
                 </div>}
-                {'source' in diagram ? <MermaidPreview source={diagram.source} title={diagram.title} /> :
-                  <Suspense fallback={<p role="status">Loading drawing preview…</p>}>
-                    <DrawingPreview scene={diagram.scene} title={diagram.title} />
-                  </Suspense>}
+                <VisualPreview diagram={diagram} />
               </article>
             )
           })}
         </div>
       </>, host)}
   </>
+}
+
+export function VisualPreview({ diagram }: { diagram: Diagram }) {
+  return 'source' in diagram ? <MermaidPreview source={diagram.source} title={diagram.title} /> :
+    <Suspense fallback={<p role="status">Loading drawing preview…</p>}>
+      <DrawingPreview scene={diagram.scene} title={diagram.title} />
+    </Suspense>
 }

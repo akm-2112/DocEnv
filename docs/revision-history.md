@@ -1,6 +1,6 @@
 # Document revision history
 
-Architecture agreed · 2026-12-13 · [Manual and automatic checkpoint APIs](../apps/api/README.md#document-revision-checkpoints) implemented. [Daily retention cleanup](../apps/api/README.md#revision-retention) is active. The timeline, named checkpoints, source filters and read-only previews are available. Comparison and restore are pending.
+Architecture agreed · 2026-12-13 · [Manual and automatic checkpoint APIs](../apps/api/README.md#document-revision-checkpoints) implemented. [Daily retention cleanup](../apps/api/README.md#revision-retention) is active. The timeline, named checkpoints, source filters and read-only previews are available. Inline comparison is available. Restore is pending.
 
 [Decisions D089–D101](decisions.md) cover the agreed workflow. See the [restore rules](ai-and-repository-sync.md#restoring-a-revision) for permissions and ownership. D094 confirms standalone full Yjs checkpoints in PostgreSQL, separate counters for live changes, history and collaboration generations, and a fresh collaboration session on restoration. D095 confirms the simple retention policy. Schema and scheduling implementation details remain proposals.
 
@@ -85,7 +85,9 @@ D096 confirms the desktop layout. Revision history temporarily replaces the outl
 
 D097 confirms a read-only preview first. Selecting a revision shows its formatted content without change marks. A floating history toolbar replaces the formatting toolbar. Compare toggles an inline diff from the selected revision to the current document. Turning it off returns to the same preview. Comparing never modifies the live document.
 
-Proposed controls include previous and next revision, the revision timestamp, Compare and a permission-aware Restore action. Show additions in green with a plus sign and removals in red with a minus sign and strikethrough. Keep unchanged text readable.
+Select a saved revision and toggle **Compare** in the floating toolbar. The reference is the current version captured when history opened or when you last chose **Current version**. Incoming changes offer **View latest** without shifting the comparison. Select the revision again after refreshing to compare against that newer state.
+
+The comparison shows title and formatted body changes. Green plus signs mark additions and red minus signs with strikethrough mark removals. Document structure and formatting are part of the comparison. Moved blocks can appear as a removal and an addition. For a change that would split a Unicode grapheme, the whole text block is shown in both versions.
 
 ### Comparing visuals
 
