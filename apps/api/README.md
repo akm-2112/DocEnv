@@ -19,6 +19,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/009_add_document_
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/010_add_document_card_previews.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/011_add_canvas_connection_labels.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/012_add_project_images.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/013_document_revisions.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api

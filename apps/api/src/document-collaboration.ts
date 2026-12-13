@@ -7,6 +7,15 @@ import { validDocumentDiagrams } from './document-diagrams.js'
 const field = 'body'
 const maxStateBytes = 2 * 1024 * 1024
 
+export function initialDocumentState(content: unknown) {
+  const seeded = prosemirrorJSONToYDoc(documentSchema, content, field)
+  try {
+    return Buffer.from(Y.encodeStateAsUpdate(seeded))
+  } finally {
+    seeded.destroy()
+  }
+}
+
 function mergeUpdate(state: Buffer, update: Buffer) {
   const document = new Y.Doc()
   try {
@@ -44,15 +53,10 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
       return { status: record ? 'forbidden' : 'unavailable' } as const
     }
 
-    let state = record.collaboration_state
-    if (!state) {
-      // Assign the original content one durable Yjs identity before clients edit it.
-      const seeded = prosemirrorJSONToYDoc(documentSchema, record.content, field)
-      try {
-        state = Buffer.from(Y.encodeStateAsUpdate(seeded))
-      } finally {
-        seeded.destroy()
-      }
+    let state = record.collaboration_state ?? initialDocumentState(record.content)
+    // Persist the seed before merging even when the first request is a write.
+    if (!record.collaboration_state) {
+      await client.query('UPDATE documents SET collaboration_state = $2 WHERE id = $1', [documentId, state])
     }
 
     let previewChanged = false
@@ -70,8 +74,6 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
         [documentId, state, merged.content],
       )
       previewChanged = saved.content_preview !== record.content_preview
-    } else if (!record.collaboration_state) {
-      await client.query('UPDATE documents SET collaboration_state = $2 WHERE id = $1', [documentId, state])
     }
 
     await client.query('COMMIT')
