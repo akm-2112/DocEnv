@@ -1,6 +1,6 @@
 # Document revision history
 
-Architecture agreed · 2026-12-13 · No implementation yet
+Architecture agreed · 2026-12-13 · [Manual checkpoint API](../apps/api/README.md#manual-revision-checkpoints) implemented. Scheduled capture, history UI and restore are pending.
 
 [Decisions D089–D101](decisions.md) cover the agreed workflow. See the [restore rules](ai-and-repository-sync.md#restoring-a-revision) for permissions and ownership. D094 confirms standalone full Yjs checkpoints in PostgreSQL, separate counters for live changes, history and collaboration generations, and a fresh collaboration session on restoration. D095 confirms the simple retention policy. Schema and scheduling implementation details remain proposals.
 

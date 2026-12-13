@@ -53,3 +53,18 @@ Open the [web app](../web/README.md) and sign in with the admin account. Keep th
 - `POST /invites/register` accepts an invite token, name, email, and password. It returns HTTP 201 with the project ID and role after creating the account, granting access, and consuming the invite in one transaction. HTTP 409 means the email belongs to an existing account. The recipient can sign in and accept the same invite.
 
 Project images are stored in PostgreSQL. Editors upload a still PNG, JPEG, or WebP as the request body of `POST /projects/:projectId/images` with its image content type. The limit is 8 MiB and 25 megapixels. The returned `src` uses the web app’s API prefix. View and Edit members can read the image. Removing an image from a document retains the file for undo and other references.
+
+## Manual revision checkpoints
+
+Migration 013 adds revision storage. These session-authenticated routes use the base path `/projects/:projectId/documents/:documentId/revisions`.
+
+- Editors can POST `{"name":"Before release"}` to capture the last server-saved title and full Yjs document. Wait for pending local saves first. The response contains checkpoint metadata and HTTP 201.
+- Viewers and editors can GET up to 50 entries, newest first. When `hasMore` is true, request `?before=<last revisionNumber>` for older entries. PostgreSQL bigint counters are returned as decimal strings.
+- GET `/:revisionId` under the base path returns metadata, `formatVersion` and a base64 Yjs `snapshot`. Decode in an isolated document for preview. Reading a checkpoint never changes live state.
+
+Run the integration test from apps/api after building. Set TEST_DATABASE_URL to a PostgreSQL test database where the test can create and remove its own temporary schema.
+
+```sh
+npm run build
+node --test test/document-revisions.test.mjs
+```

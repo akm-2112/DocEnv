@@ -4,6 +4,7 @@ import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
+import { registerDocumentRevisions } from './document-revisions.js'
 import { syncDocument } from './document-collaboration.js'
 import { searchDocuments } from './document-search.js'
 import { serializeDocumentContent } from './document-content.js'
@@ -614,6 +615,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     }
   })
 
+  registerDocumentRevisions(app, database, authConfig.origin, projectAccess, requireSession)
   registerProjectImages(app, database, authConfig.origin, requireSession, readProjectRole)
   registerProjectInvites(app, database, authConfig.origin, requireAdminWorkspace)
 
