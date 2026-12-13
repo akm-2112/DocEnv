@@ -8,6 +8,10 @@ React, Tiptap, and Yjs are confirmed under D068. D069 confirms Vite, Node.js, Ty
 
 `prototype/` is a separate reference that demonstrates shared card placement, connections, editing, and cursors with demo identities. Use it to compare behavior as each feature is built in the app. Its browser entry point, shared project snapshot, and development WebSocket server belong to the experiment.
 
+## Current collaboration implementation
+
+As of 2026-12-13, the app uses HTTP updates and server-sent events with PostgreSQL-backed Yjs state. The Hocuspocus and WebSocket references below are earlier candidate designs. See [revision history architecture](revision-history.md) for the current save path and proposed next steps.
+
 ## Repository layout
 
 | Path | Responsibility |

@@ -2,7 +2,7 @@
 
 Status: evolving planning document.
 
-Last updated: 2026-11-23.
+Last updated: 2026-12-13.
 
 ## Problem and purpose
 
@@ -131,29 +131,28 @@ The user's long-term goal is broad file-format coverage so people can open their
 
 ### Authoring and integrations
 
-The user expects most documentation to be written by AI. On 2026-11-21, they clarified that repository Markdown describes their current workflow, not a requirement for the new product. The intended workflow is for an AI agent working on code to create or update documentation directly in this system, possibly through MCP. Documentation does not have to be written into a code repository's `docs/` directory or synchronized from Git.
+DocEnv supports human authors and agents. The [integration plan](ai-and-repository-sync.md) describes two planned routes for sharing completed documentation.
 
-On 2026-11-22, the user proposed an alternative: let the AI write documentation in a local repository directory first, then sync the completed content into the system. The current preference is for readers to see completed AI content rather than partial generation. This local-first route is under discussion; it does not yet replace direct writing or require a hosted Git integration. Sync triggers, local directory conventions, source ownership, and handling later portal edits remain open. The underlying goal is still to remove manual copying and file-sharing work.
+- Edit repository Markdown and optional Mermaid blocks in Git. Sync through the CLI or CI on a configured branch. DocEnv editors can enrich the read-only source with separately managed visuals.
+- Author directly in DocEnv through the visual editor or authorized MCP tools. For existing documents, agents target stable section IDs and check the expected version. Reconcile newer edits before writing and ask when conflicts cannot be resolved.
 
-For updates through this local-first route, the AI must fetch the latest portal version before updating its local document, preserving teammates' current contributions rather than treating a stale local file as authoritative. When sending, check the portal version again. If it changed, reconcile the newer portal edits before saving; if changes conflict, ask the user rather than overwrite them. The implementation of version checks, reconciliation, and conflict presentation remains open.
-
-In the agreed local-first task workflow, asking the AI to document something includes writing or updating local Markdown and sending the completed content to the linked documentation project, without a second upload instruction. An explicit request to draft locally only stops before sending. Sending respects the document's access permissions and does not automatically publish it company-wide or mark it reviewed. This is task-completion sending, not continuous file watching or a requirement to sync every repository change. The transport and whether direct writing is also supported remain open.
+A documentation task includes delivery to the linked project unless the user requests a local draft. Delivery respects permissions and does not automatically publish company-wide or imply review.
 
 If sending fails, retain the local document and clearly report “saved locally, not synced,” with the ability to retry. The agent must report sync success only after the system confirms it. Automatic retry policy, pending-state storage, and handling uncertain outcomes such as a lost confirmation remain to be designed; this decision does not imply a background sync service.
 
-Confirmed format direction: Markdown-compatible document text, with a visual editor as the default human writing experience and optional Markdown source editing. People can type normally and format directly without learning Markdown syntax. AI can supply Markdown to the system, and people can read it as a formatted document. Visual edits should remain representable as supported Markdown. The exact dialect, supported features, internal collaboration storage, and integration interface remain open. No editor library has been selected.
+Confirmed format direction: Markdown-compatible document text, with a visual editor as the default human writing experience and optional Markdown source editing. People can type normally and format directly without learning Markdown syntax. AI can supply Markdown to the system, and people can read it as a formatted document. Visual edits should remain representable as supported Markdown. The current editor uses Tiptap and Yjs. Markdown conversion coverage continues to evolve.
 
 ### Initial workflow: API documentation handoff
 
 Today, an AI agent implements API code and, when asked, writes Markdown documentation for frontend developers, including request and response details. The user then has to send the Markdown file manually or move its content into a shared tool such as Google Docs so others can read it.
 
-The desired experience removes that extra handoff: the agent writes the API documentation into the appropriate project in this system, and authorized frontend developers read it there. The agent should also be able to read project documentation when needed. MCP is a proposed integration mechanism, not a finalized protocol decision. How an agent identifies the right project/document, authenticates, and handles updates remains to be discussed. Writing documentation on request does not yet imply automatic documentation updates after every code change.
+The desired experience removes that extra handoff: the agent writes the API documentation into the appropriate project in this system, and authorized frontend developers read it there. The agent should also be able to read project documentation when needed. The planned MCP tools use scoped permissions and progressive document discovery. Writing documentation on request does not yet imply automatic documentation updates after every code change.
 
-A working code project can be linked once to a documentation project as its reusable default destination for AI reading and writing. The user can explicitly choose another destination for a particular task. Several code projects can point to the same documentation project. This link identifies documentation context; it does not require writing documents into code repositories or synchronizing Git files. For non-coding work, an AI tool can likewise operate within a selected documentation project. Configuration location, access controls, and document selection within that project remain open.
+A working code project can be linked once to a documentation project as its reusable default destination for AI reading and writing. The user can explicitly choose another destination for a particular task. Several code projects can point to the same documentation project. This link identifies documentation context; it does not require writing documents into code repositories or synchronizing Git files. For non-coding work, an AI tool can likewise operate within a selected documentation project. D073–D078 and D085–D088 cover configuration, credentials and targeting.
 
-When asked to update documentation, the agent should identify and update the existing document rather than create a duplicate, preserving its identity, links, and history. If it cannot confidently identify the intended document, it should ask the user rather than overwrite an uncertain match. Document identifiers, lookup behavior, and concurrent-update handling remain to be designed.
+When asked to update documentation, the agent should identify and update the existing document rather than create a duplicate, preserving its identity, links, and history. If it cannot confidently identify the intended document, it should ask the user rather than overwrite an uncertain match. D073–D074 describe repository file identity and moves.
 
-AI updates should change the relevant sections and preserve unrelated content, including teammates' notes, rather than replace the whole document by default. How sections are targeted and how concurrent or overlapping edits are reconciled remains open.
+AI updates should change the relevant sections and preserve unrelated content, including teammates' notes, rather than replace the whole document by default. The agent must refresh stale versions before retrying.
 
 Diagrams, freeform drawings, canvas layout, and study annotations may require companion assets or metadata beyond the Markdown text. How those assets are stored, linked, and kept portable is undecided. Moving between AI-supplied Markdown, source editing, and visual editing should preserve supported content; handling unsupported syntax must be considered.
 
@@ -182,7 +181,7 @@ An optional review indicator should reflect the version actually reviewed. If a 
 
 ## Document history
 
-Keep a history of document changes showing who changed what and when, including changes made by AI agents. Users should be able to view earlier versions and restore one when needed, subject to access permissions. Version grouping during live editing, attribution details, history retention, restoration behavior, and the history UI remain open. This decision concerns document history; history for study spaces, canvas layouts, and uploaded file replacements has not yet been specified.
+Keep a history of document changes showing who changed what and when, including changes made by AI agents. Users should be able to view earlier versions and restore one when needed, subject to access permissions. D089–D092 define checkpoint timing and human-only restoration. See the [proposed architecture](revision-history.md) for recovery during live editing. D095 sets retention defaults. D096 places revision history on the left, the document in the center and historical visuals on the right. This decision concerns document history; history for study spaces, canvas layouts, and uploaded file replacements has not yet been specified.
 
 ## Archiving
 

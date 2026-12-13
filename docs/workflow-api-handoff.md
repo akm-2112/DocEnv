@@ -6,7 +6,7 @@ Status: discussion walkthrough based on confirmed decisions. Open details are la
 
 Update on 2026-11-22: the user proposed a local-first alternative for step 2: the AI writes Markdown in a repository directory, then syncs completed content to the system. Completed-content visibility is preferred. The [2026-12-12 integration plan](ai-and-repository-sync.md) confirms both routes and distinguishes who owns each document.
 
-Subsequent agreement on 2026-11-22: for the local-first route, the documentation task includes sending the completed content to the linked project without a second upload instruction. A request to draft locally only skips sending. Sending does not publish content company-wide or mark it reviewed. The earlier direct-write route remains an alternative under discussion; transport and failure handling are open.
+Subsequent agreement on 2026-11-22: for the local-first route, the documentation task includes sending the completed content to the linked project without a second upload instruction. A request to draft locally only skips sending. Sending does not publish content company-wide or mark it reviewed. D071 confirms direct publishing alongside repository sync. D087–D093 cover update scope, history and policies.
 
 Failure-handling agreement: if sending fails, keep the local document, clearly report “saved locally, not synced,” and allow retry. The agent reports sync success only after system confirmation. Retry policy and handling uncertain results remain open.
 

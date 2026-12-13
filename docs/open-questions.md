@@ -71,7 +71,8 @@ A useful next discussion would follow one concrete example, such as an architect
 ## Collaboration and access
 
 - Normal document editing has immediate shared updates. Version 1 includes presence and live cursors. Shared study recipients initially view and comment. Collaborative study editing is deferred. What live comment updates are needed?
-- Document history with human/AI attribution, earlier-version viewing, and restoration is confirmed. How are live edits grouped into versions, how long is history retained, and who can view or restore it? How does restoration interact with live editing, review status, and existing study spaces?
+- D089–D092 define revision timing, access and recovery. Review the [architecture proposal](revision-history.md). How should disconnected editors recover unsent work? D095 sets retention defaults. D097–D098 cover inline text and visual comparison. Should ending a session create a checkpoint?
+
 - Do study spaces, canvas layouts, and uploaded file replacements need their own history? Normal-document comments are confirmed separately from shared-study comments; how do permissions, anchoring, threads, resolution, and notifications work in each context?
 - Review is confirmed as optional and independent of saving/access, with a version-aware review indicator. Who can mark a version reviewed, which statuses are needed, and how are subsequent unreviewed changes presented?
 - Workspace membership and project access are confirmed: projects admit all workspace members or selected people/groups, documents normally inherit access, and company-wide access is separate. Which roles and actions are needed? How do document exceptions, global-document access, AI access, and company-wide sharing work? Personal studies remain private by default.
@@ -86,19 +87,14 @@ A useful next discussion would follow one concrete example, such as an architect
 
 ## Repositories and AI
 
-- Local-first task flow agreed on 2026-11-22: a documentation request includes writing/updating local Markdown and sending completed content to the linked project without a second instruction. Explicit local-only drafting skips sending. D071 confirms both routes in the [integration plan](ai-and-repository-sync.md). How are transport, failures, retries, and local directory conventions handled? Sending is not continuous file watching or necessarily tied to Git.
-- Confirmed for local-first updates: fetch the latest portal version before updating locally, check the version again when sending, reconcile newer edits before saving, and ask the user when changes conflict. How are checks implemented, reconcilable changes identified, and conflicts presented?
-- Send failures retain local content, report “saved locally, not synced,” and allow retry; success requires system confirmation. How are pending sends tracked, are retries automatic or explicit, and how are lost confirmations reconciled without duplicate documents or updates?
-- How should an agent working in a code repository create and update documents directly in this system? MCP is a candidate, not a finalized decision.
-- A reusable code-project-to-documentation-project destination link, with explicit per-task override, is confirmed. Where is this configuration kept, how is it scoped to users/teams, and how does authorization apply? How does an agent identify the existing document within that project without unwanted duplicates?
-- How are conflicting AI and human edits handled?
-- AI updates preserve unrelated sections and teammates' notes. How are relevant sections identified and updated without overwriting concurrent human changes?
-- AI updates must preserve the existing document's identity, links, and history, and ask when targeting is unclear. What identifiers and lookup behavior support this without accidental overwrites or duplicates?
-- Is optional direct Git integration useful later? It is not required for the initial API documentation handoff and should not be assumed.
-- How do AI tools discover project scope, read documentation, and submit changes?
-- When can AI write directly, and when should review be required?
-- How are descriptive documents distinguished from instructions intended for AI agents?
-- How are canvas relationships and diagram meaning made accessible to AI?
+[The integration plan](ai-and-repository-sync.md) consolidates D070–D093. Remaining questions include the following.
+
+- How should sync recognize a rename combined with edits, distinguish an incomplete scan from a missing file and retry a lost confirmation without duplicating changes?
+- How should CLI and CI coordinate when both could deliver the same change?
+- How should agents present unresolved concurrent edits and ambiguous document matches?
+- How should the CLI distinguish trusted instructions from ordinary document text?
+- Which MCP transport and tool schemas should we implement first? How should tools describe visual relationships?
+- How should the later Review policy handle proposals when the document changes during review?
 
 ## Delivery and project setup
 
