@@ -150,3 +150,27 @@
 @media (prefers-reduced-motion: no-preference) {
   .revision-history .revision-comparison { animation-duration: 250ms; }
 }
+
+.restore-dialog {
+  box-sizing: border-box;
+  width: min(28rem, 94vw);
+  background: var(--editor-glass);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
+  padding: 1.5rem;
+  box-shadow: 0 12px 52px var(--editor-shadow);
+  backdrop-filter: blur(24px);
+  overflow-wrap: anywhere;
+}
+.restore-dialog::backdrop { background: #0006; }
+.restore-dialog h2 { font-size: 1.15rem; margin-bottom: 1rem; }
+.restore-dialog p { font-size: .9rem; color: var(--muted); }
+.restore-dialog [role="alert"] { color: var(--modified); }
+.restore-dialog footer { display: flex; flex-wrap: wrap; justify-content: end; gap: .55rem; margin-top: 1.4rem; }
+.restore-dialog footer button { border-radius: 2rem; font-size: .9rem; }
+.restore-dialog footer button:last-child { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+@container (max-width: 26rem) {
+  .revision-stamp:has(button) { gap: .1rem; padding-left: .6rem; }
+  .revision-stamp button { padding-inline: .45rem; }
+}

@@ -41,6 +41,10 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
     }
   }
 
+  const [generation, setGeneration] = useState('')
+  const [session, setSession] = useState(0)
+  const [others, setOthers] = useState(false)
+  const [notice, setNotice] = useState<'restored' | 'draft' | null>(null)
   const [live, setLive] = useState<Doc | null>(null)
   const [position, setPosition] = useState<number | null>(null)
   const [dirty, setDirty] = useState(false)
@@ -113,6 +117,24 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
     setFullScreen(!fullScreen)
   }
 
+  function reopenRestored() {
+    setPosition(null)
+    setGeneration('')
+    setLive(null)
+    setNotice('restored')
+    setSession(value => value + 1)
+  }
+
+  // Keep the sync subscription stable while local drafts and save status change.
+  const pendingDraft = useRef(false)
+  useLayoutEffect(() => { pendingDraft.current = dirty || titleDirty }, [dirty, titleDirty])
+  const handleRestore = useCallback((pending: boolean) => {
+    if (pending || pendingDraft.current) {
+      setPosition(null)
+      setNotice('draft')
+    } else reopenRestored()
+  }, [])
+
   function closeHistory() {
     setPosition(null)
     requestAnimationFrame(() => historyTrigger.current?.focus({ preventScroll: true }))
@@ -162,17 +184,29 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         {!onPhone && <CanvasAction icon={fullScreen ? 'exit-full-screen' : 'full-screen'}
           label={fullScreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullScreen} />}
         {canEdit ? (
-          <DocumentTitle card={card} url={`${documentsUrl}/${card.id}`} onSaved={onSaved}
+          <DocumentTitle key={session} generation={generation} paused={notice === 'draft'} card={card} url={`${documentsUrl}/${card.id}`} onSaved={onSaved}
             onSessionExpired={onSessionExpired} onUnsavedChange={trackTitle} />
         ) : <h2 className="canvas-document-title" title={card.title}>{card.title}</h2>}
         <div className="canvas-document-status" ref={setHeader} />
-        <CanvasAction ref={historyTrigger} icon="history" label="Revision history" disabled={!live || dirty || titleDirty}
+        <CanvasAction ref={historyTrigger} icon="history" label="Revision history" disabled={!live || dirty || titleDirty || notice === 'draft'}
           onClick={() => setPosition(page.current?.scrollTop ?? 0)} />
         <div className="document-share">
           <CanvasAction icon="copy" label="Copy document link" onClick={copyDocumentLink} />
           {linkMessage && <span role="status">{linkMessage}</span>}
         </div>
       </header>
+      {notice && !history && <div className="restore-notice" role={notice === 'draft' ? 'alert' : 'status'}>
+        {notice === 'draft' ? <>
+          <span>Another session restored this document. Sync paused. Your edits are only in this tab. Copy or export them before leaving.</span>
+          <button onClick={() => {
+            if (window.confirm('Discard your local draft and open the restored version?')) reopenRestored()
+          }}>Open restored version</button>
+        </> : <>
+          <span>Revision restored successfully</span>
+          <button disabled={!live || dirty || titleDirty} onClick={() => { setNotice(null); setPosition(0) }}>View history</button>
+          <CanvasAction icon="close" label="Dismiss restore notice" onClick={() => setNotice(null)} />
+        </>}
+      </div>}
       <div className="canvas-document-body"
         style={{ '--outline-width': `${outlineWidth}%`, '--diagram-width': `${diagramWidth}%` } as CSSProperties}>
         {expanded && <div className="document-outline-toggle">
@@ -184,7 +218,8 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         {expanded && outlineOpen && <DocumentPaneDivider pane="outline" width={outlineWidth} onResize={setOutlineWidth} />}
         <div ref={page} className="canvas-document-page">
           <Suspense fallback={<p role="status">Loading editor…</p>}>
-            <DocumentContent onLive={setLive} url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} header={header}
+            <DocumentContent key={session} onRestore={handleRestore} onGeneration={setGeneration} onOthers={setOthers}
+              onLive={setLive} url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} header={header}
               diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} openLinkedDiagrams={openLinkedDiagrams}
               showPassage={() => { if (window.matchMedia(diagramTabsQuery).matches) closeDiagrams() }}
               onSessionExpired={onSessionExpired} onUnsavedChange={trackContent} />
@@ -198,7 +233,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         <aside className="document-diagram-pane" aria-label="Diagrams" ref={setDiagramHost} hidden={!diagramsOpen} />
       </div>
       {history && <Suspense fallback={<p role="status">Opening history…</p>}>
-        <RevisionHistory live={live} title={card.title} position={position} canEdit={canEdit}
+        <RevisionHistory others={others} onRestored={reopenRestored} live={live} title={card.title} position={position} canEdit={canEdit}
           url={`${documentsUrl}/${card.id}/revisions`} onSessionExpired={onSessionExpired} onBack={closeHistory} />
       </Suspense>}
     </section>

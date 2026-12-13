@@ -26,7 +26,8 @@ type DrawingDraft = { id?: string; original?: DrawingDiagram; imported?: boolean
 type Draft = { id?: string; title: string; source: string }
 type LinkDraft = { range: DiagramRange; diagramId: string; linkId?: string }
 
-export function DocumentDiagrams({ preview, editor, document, title, editable, host, paneOpen, openPane, openLinkedDiagrams, showPassage, onDrawingDirtyChange }: {
+export function DocumentDiagrams({ local, preview, editor, document, title, editable, host, paneOpen, openPane, openLinkedDiagrams, showPassage, onDrawingDirtyChange }: {
+  local?: boolean
   preview?: boolean
   editor: Editor
   document: Doc
@@ -46,6 +47,9 @@ export function DocumentDiagrams({ preview, editor, document, title, editable, h
   const fileInput = useRef<HTMLInputElement>(null)
   const [drawing, setDrawing] = useState<DrawingDraft | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
+  useEffect(() => {
+    if (!drawing) onDrawingDirtyChange(Boolean(draft || importing))
+  }, [draft, drawing, importing, onDrawingDirtyChange])
   const [linkDraft, setLinkDraft] = useState<LinkDraft | null>(null)
   const [follow, setFollow] = useState(true)
   const [error, setError] = useState('')
@@ -338,7 +342,7 @@ export function DocumentDiagrams({ preview, editor, document, title, editable, h
         {error && <p className="document-diagram-error" role="alert">{error}</p>}
         {editable && drawing && (
           <Suspense fallback={<p role="status">Loading drawing tools…</p>}>
-            <DrawingEditor original={drawing.original} imported={drawing.imported} onSave={saveDrawing} onCancel={cancelDrawing}
+            <DrawingEditor local={local} original={drawing.original} imported={drawing.imported} onSave={saveDrawing} onCancel={cancelDrawing}
               onDirtyChange={onDrawingDirtyChange} />
           </Suspense>
         )}
@@ -395,6 +399,8 @@ export function DocumentDiagrams({ preview, editor, document, title, editable, h
                   </div>
                   <div className="diagram-card-actions">
                     {passages.length > 0 && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
+                    {local && 'scene' in diagram && <CanvasAction icon="download" label="Download drawing"
+                      onClick={async () => (await loadDrawing()).downloadDrawing(diagram.title, JSON.parse(diagram.scene))} />}
                     {editable && <CanvasAction icon="link-diagram" label="Link selected passage" onClick={() => beginLink(id)} />}
                     {editable && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
                         if ('scene' in diagram) beginDrawing(id, diagram)

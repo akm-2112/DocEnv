@@ -17,7 +17,11 @@ import { DiagramLinkMarkers } from './document-diagram-links'
 import { DocumentDiagrams } from './document-diagrams'
 
 type State = { status: 'loading' | 'unavailable' | 'error' } | { status: 'ready'; document: Doc; awareness: Awareness }
-type Props = { onLive: (doc: Doc | null) => void; url: string; title: string; canEdit: boolean; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; openLinkedDiagrams: () => boolean; showPassage: () => void; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
+type Props = {
+  onGeneration: (generation: string) => void
+  onRestore: (pending: boolean) => void
+  onOthers: (others: boolean) => void
+  onLive: (doc: Doc | null) => void; url: string; title: string; canEdit: boolean; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; openLinkedDiagrams: () => boolean; showPassage: () => void; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
 
 const WebImage = Image.extend({
   parseHTML() {
@@ -41,7 +45,7 @@ function renderCaret(user: Record<string, unknown>) {
   return caret
 }
 
-export default function DocumentContent({ onLive, url, title, canEdit, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onSessionExpired, onUnsavedChange }: Props) {
+export default function DocumentContent({ onGeneration, onRestore, onOthers, onLive, url, title, canEdit, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onSessionExpired, onUnsavedChange }: Props) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [drawingDirty, setDrawingDirty] = useState(false)
@@ -54,7 +58,11 @@ export default function DocumentContent({ onLive, url, title, canEdit, header, d
 
   useEffect(() => {
     const disconnect = connectDocument(url, {
-      onReady: (document, awareness) => setState({ status: 'ready', document, awareness }),
+      onReady: (document, awareness, generation) => {
+        onGeneration(generation)
+        setState({ status: 'ready', document, awareness })
+      },
+      onRestore,
       onParticipants: setParticipants,
       onStatus: setStatus,
       onUnavailable: () => setState({ status: 'unavailable' }),
@@ -66,7 +74,11 @@ export default function DocumentContent({ onLive, url, title, canEdit, header, d
       disconnect()
       onUnsavedChange(false)
     }
-  }, [url, attempt, onSessionExpired, onUnsavedChange])
+  }, [url, attempt, onSessionExpired, onUnsavedChange, onGeneration, onRestore])
+
+  useEffect(() => {
+    onOthers(state.status === 'ready' && participants.some(p => p.clientId !== state.awareness.clientID))
+  }, [state, participants, onOthers])
 
   useEffect(() => {
     onLive(state.status === 'ready' ? state.document : null)
@@ -111,7 +123,7 @@ function ContentEditor({ imageUrl, uploading, onUploading, document, awareness, 
         : { class: 'rich-document', role: 'article', 'aria-label': 'Document content' },
     },
   })
-  const images = useImageUpload(editor, imageUrl, onUploading)
+  const images = useImageUpload(status === 'local' ? null : editor, imageUrl, onUploading)
   useEffect(() => { editor?.setEditable(editable, false) }, [editor, editable])
   return (
     <>
@@ -135,6 +147,7 @@ function ContentEditor({ imageUrl, uploading, onUploading, document, awareness, 
           {canEdit && (
             <span className="content-save" role={status === 'blocked' ? 'alert' : 'status'}>
               {status === 'saved' && (uploading ? 'Uploading image…' : 'Saved')}
+              {status === 'local' && 'Local draft'}
               {status === 'saving' && 'Saving…'}
               {status === 'retrying' && 'Connection interrupted. Retrying unsaved changes…'}
               {status === 'blocked' && 'Changes could not be saved. Copy your changes before leaving.'}
@@ -144,7 +157,7 @@ function ContentEditor({ imageUrl, uploading, onUploading, document, awareness, 
         header,
       )}
       <ImageUpload.Provider value={images.upload}>
-        {editor && <DocumentDiagrams editor={editor} title={title} editable={editable} document={document}
+        {editor && <DocumentDiagrams local={status === 'local'} editor={editor} title={title} editable={editable} document={document}
           host={diagramHost} paneOpen={diagramsOpen} openPane={openDiagrams} openLinkedDiagrams={openLinkedDiagrams} showPassage={showPassage} onDrawingDirtyChange={onDrawingDirtyChange} />}
       </ImageUpload.Provider>
       {images.error && <div role="alert" className="document-image-error">

@@ -60,7 +60,17 @@ export async function importDrawing(file: File): Promise<DrawingDiagram> {
   return { type: 'excalidraw', title, scene: serializeDrawing(restored) }
 }
 
-export function DrawingEditor({ original, imported = false, onSave, onCancel, onDirtyChange }: {
+export function downloadDrawing(title: string, elements: readonly ExcalidrawElement[]) {
+  const data = JSON.stringify({ type: 'excalidraw', version: 2, elements, files: {} })
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
+  link.download = (title.trim().replace(/[^\p{L}\p{N} _-]/gu, '-') || 'Local drawing') + '.excalidraw'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
+export function DrawingEditor({ local, original, imported = false, onSave, onCancel, onDirtyChange }: {
+  local?: boolean
   original?: DrawingDiagram
   imported?: boolean
   onSave: (diagram: DrawingDiagram) => string | undefined
@@ -108,7 +118,9 @@ export function DrawingEditor({ original, imported = false, onSave, onCancel, on
       <div className="document-drawing-actions">
         <input aria-label="Drawing title" placeholder="Drawing title" value={title} maxLength={120}
           onChange={event => setTitle(event.target.value)} />
-        <button type="button" disabled={!ready} onClick={save}>Save drawing</button>
+        {local ? <button type="button" disabled={!ready} onClick={() => {
+          if (api.current) downloadDrawing(title, api.current.getSceneElements())
+        }}>Download drawing</button> : <button type="button" disabled={!ready} onClick={save}>Save drawing</button>}
         <button type="button" onClick={onCancel}>Cancel</button>
       </div>
       {error && <p className="document-diagram-error" role="alert">{error}</p>}

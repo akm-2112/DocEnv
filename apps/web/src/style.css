@@ -1294,3 +1294,16 @@ button.diagram-thumbnail {
 .canvas-document-body:has(.diagram-connections) .rich-document > :not(:has(.diagram-related)) {
   opacity: 0.62;
 }
+
+.restore-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem;
+  padding: .5rem 1rem;
+  background: var(--selected);
+  font-size: .875rem;
+}
+.restore-notice span { max-width: 52rem; }
+.restore-notice button { padding: .3rem .55rem; }

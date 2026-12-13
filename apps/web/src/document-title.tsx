@@ -10,7 +10,9 @@ const errors: Record<SaveError, string> = {
   invalid: 'Enter a title of 1–120 characters.',
 }
 
-export function DocumentTitle({ card, url, onSaved, onSessionExpired, onUnsavedChange }: {
+export function DocumentTitle({ generation, paused, card, url, onSaved, onSessionExpired, onUnsavedChange }: {
+  generation: string
+  paused: boolean
   card: DocumentCard
   url: string
   onSaved: (card: DocumentCard) => void
@@ -34,7 +36,7 @@ export function DocumentTitle({ card, url, onSaved, onSessionExpired, onUnsavedC
   useEffect(() => () => onUnsavedChange(false), [onUnsavedChange])
 
   useEffect(() => {
-    if (!draft || !title || saving || error) return
+    if (paused || !generation || !draft || !title || saving || error) return
     if (title === card.title) {
       const discard = window.setTimeout(() => setDraft((current) => current === draft ? null : current), 450)
       return () => window.clearTimeout(discard)
@@ -49,7 +51,7 @@ export function DocumentTitle({ card, url, onSaved, onSessionExpired, onUnsavedC
         const response = await fetch(url, {
           method: 'PATCH', signal,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title, previousTitle: draft?.previousTitle }),
+          body: JSON.stringify({ title, generation, previousTitle: draft?.previousTitle }),
         })
         if (signal?.aborted) return
         if (response.status === 401) {
@@ -57,8 +59,9 @@ export function DocumentTitle({ card, url, onSaved, onSessionExpired, onUnsavedC
           return
         }
         if (response.status === 409) {
-          const current: { title: string } = await response.json()
+          const current: { title: string; restored?: boolean } = await response.json()
           if (signal?.aborted) return
+          if (current.restored) return setError('failed')
           onSaved({ id: card.id, title: current.title })
           return setError('conflict')
         }
@@ -79,18 +82,18 @@ export function DocumentTitle({ card, url, onSaved, onSessionExpired, onUnsavedC
 
     const timer = window.setTimeout(() => void save(), saveNow ? 0 : 450)
     return () => window.clearTimeout(timer)
-  }, [draft, title, card.id, card.title, error, saving, saveNow, url, onSaved, onSessionExpired])
+  }, [paused, generation, draft, title, card.id, card.title, error, saving, saveNow, url, onSaved, onSessionExpired])
 
   return (
     <form className="document-title-form" onSubmit={(event) => { event.preventDefault(); setSaveNow(true) }}>
-      <input aria-label="Document title" autoFocus value={draft?.value ?? card.title} required maxLength={120}
+      <input aria-label="Document title" readOnly={!generation} autoFocus value={draft?.value ?? card.title} required maxLength={120}
         onBlur={() => { if (draft && !saving) setSaveNow(true) }}
         onChange={(event) => {
           setDraft({ value: event.target.value, previousTitle: draft?.previousTitle ?? card.title })
           if (error === 'invalid') setError(null)
           setSaveNow(false)
         }} />
-      {error ? (
+      {paused ? null : error ? (
         <div className="document-title-feedback">
           <p role="alert">{errors[error]}</p>
           {error === 'conflict' && (

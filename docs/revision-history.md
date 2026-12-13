@@ -1,8 +1,8 @@
 # Document revision history
 
-Architecture agreed · 2026-12-13 · [Manual and automatic checkpoint APIs](../apps/api/README.md#document-revision-checkpoints) implemented. [Daily retention cleanup](../apps/api/README.md#revision-retention) is active. The timeline, named checkpoints, source filters and read-only previews are available. Inline comparison is available. Restore is pending.
+Architecture agreed · 2026-12-13 · [Manual and automatic checkpoint APIs](../apps/api/README.md#document-revision-checkpoints) implemented. [Daily retention cleanup](../apps/api/README.md#revision-retention) is active. The timeline, named checkpoints, source filters and read-only previews are available. Inline comparison and confirmed restore are available for DocEnv-owned documents. Repository visual-only restore is pending.
 
-[Decisions D089–D101](decisions.md) cover the agreed workflow. See the [restore rules](ai-and-repository-sync.md#restoring-a-revision) for permissions and ownership. D094 confirms standalone full Yjs checkpoints in PostgreSQL, separate counters for live changes, history and collaboration generations, and a fresh collaboration session on restoration. D095 confirms the simple retention policy. Schema and scheduling implementation details remain proposals.
+[Decisions D089–D101](decisions.md) cover the agreed workflow. See the [restore rules](ai-and-repository-sync.md#restoring-a-revision) for permissions and ownership. D094 confirms standalone full Yjs checkpoints in PostgreSQL, separate counters for live changes, history and collaboration generations, and a fresh collaboration session on restoration. D095 confirms the simple retention policy. Repository ownership and asset cleanup remain future work.
 
 ## Current save path
 
@@ -112,6 +112,11 @@ Back or Escape returns to the latest live document. Restore the original card or
 Initial timings are 300 ms for entering or leaving history, 180 ms for switching previews, 200 ms for expanding timeline groups and 250 ms for toggling comparison. Respect reduced-motion preferences.
 
 ## Restore confirmation
+
+For a DocEnv document, select a revision and choose **Restore**. After confirmation, the version immediately before the restore is available in the timeline directly below the new restore entry. The [API](../apps/api/README.md#restoring-a-revision) preserves that version using the normal retention policy.
+
+Tabs without pending work reconnect automatically. A paused draft lives only in its tab. Before leaving, copy title or Mermaid drafts, export text through **More → Export Markdown**, and download unsaved drawings as Excalidraw files. **Open restored version** asks before discarding the draft. A reload or closing the tab can lose local work.
+
 
 D101 uses a centered, rounded glass dialog. Show the document title, selected timestamp, author and checkpoint name when present. Explain that the current state will be saved automatically. Warn when other people are editing. Use explicit **Cancel** and **Restore document** buttons without requiring typed confirmation. For a synced document use **Restore visuals** and explain that repository content stays unchanged.
 

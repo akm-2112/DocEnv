@@ -2,10 +2,13 @@ import * as Y from 'yjs'
 import { Awareness } from 'y-protocols/awareness'
 import { connectPresence, type Participant } from './document-presence'
 
-export type SaveStatus = 'saved' | 'saving' | 'retrying' | 'blocked'
+export type SavedVersion = { title: string; state: string; liveVersion: string; generation: string }
+
+export type SaveStatus = 'local' | 'saved' | 'saving' | 'retrying' | 'blocked'
 
 export function connectDocument(url: string, callbacks: {
-  onReady: (document: Y.Doc, awareness: Awareness) => void
+  onReady: (document: Y.Doc, awareness: Awareness, generation: string) => void
+  onRestore: (pending: boolean) => void
   onParticipants: (people: Participant[]) => void
   onStatus: (status: SaveStatus) => void
   onUnavailable: () => void
@@ -28,6 +31,19 @@ export function connectDocument(url: string, callbacks: {
   let pulling = false
   let pullAgain = false
   let loaded = false
+  let generation = ''
+
+  function restored() {
+    if (requests.signal.aborted) return
+    requests.abort()
+    stream?.close()
+    presence.pause()
+    window.clearTimeout(retryPull)
+    window.clearTimeout(retrySave)
+    callbacks.onStatus('local')
+    callbacks.onRestore(saving || blocked || pending.length > 0)
+    blocked = true
+  }
 
   async function pull() {
     if (requests.signal.aborted) return
@@ -54,12 +70,14 @@ export function connectDocument(url: string, callbacks: {
       }
       if (!response.ok) throw new Error('Document request failed')
 
-      const { state }: { state: string } = await response.json()
+      const version: SavedVersion = await response.json()
       if (requests.signal.aborted) return
-      Y.applyUpdate(document, Uint8Array.from(atob(state), (character) => character.charCodeAt(0)), remote)
+      if (loaded && generation !== version.generation) return restored()
+      generation = version.generation
+      Y.applyUpdate(document, Uint8Array.from(atob(version.state), (character) => character.charCodeAt(0)), remote)
       if (!loaded) {
         loaded = true
-        callbacks.onReady(document, awareness)
+        callbacks.onReady(document, awareness, generation)
         startStream()
       }
     } catch {
@@ -101,7 +119,7 @@ export function connectDocument(url: string, callbacks: {
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ update: btoa(binary) }),
+        body: JSON.stringify({ update: btoa(binary), generation }),
         signal: requests.signal,
       })
       if (requests.signal.aborted) return
@@ -110,6 +128,7 @@ export function connectDocument(url: string, callbacks: {
         callbacks.onSessionExpired()
         return
       }
+      if (response.status === 409) return restored()
       if (response.status >= 400 && response.status < 500) {
         blocked = true
         callbacks.onStatus('blocked')
