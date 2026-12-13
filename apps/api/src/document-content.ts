@@ -1,3 +1,5 @@
+import { prosemirrorJSONToYDoc } from '@tiptap/y-tiptap'
+import * as Y from 'yjs'
 import { TableKit } from '@tiptap/extension-table'
 import { getSchema } from '@tiptap/core'
 import Image from '@tiptap/extension-image'
@@ -52,5 +54,14 @@ export function serializeDocumentContent(input: unknown): string | null {
     return JSON.stringify(document.toJSON())
   } catch {
     return null
+  }
+}
+
+export function initialDocumentState(content: unknown) {
+  const seeded = prosemirrorJSONToYDoc(documentSchema, content, 'body')
+  try {
+    return Buffer.from(Y.encodeStateAsUpdate(seeded))
+  } finally {
+    seeded.destroy()
   }
 }

@@ -20,6 +20,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/010_add_document_
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/011_add_canvas_connection_labels.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/012_add_project_images.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/013_document_revisions.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/014_automatic_revisions.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -54,7 +55,11 @@ Open the [web app](../web/README.md) and sign in with the admin account. Keep th
 
 Project images are stored in PostgreSQL. Editors upload a still PNG, JPEG, or WebP as the request body of `POST /projects/:projectId/images` with its image content type. The limit is 8 MiB and 25 megapixels. The returned `src` uses the web app’s API prefix. View and Edit members can read the image. Removing an image from a document retains the file for undo and other references.
 
-## Manual revision checkpoints
+## Document revision checkpoints
+
+Migration 014 enables automatic capture. The first changed save on a document without history preserves the previous state as a baseline. The first change after a checkpoint starts a 10-minute window. Contributors accumulate once per user across title, body, diagram and passage-link edits. Subsequent edits keep the original deadline. A manual checkpoint captures pending contributions and clears that deadline.
+
+The API scans on startup and every 15 seconds, using PostgreSQL deadlines and row locks. Idle documents, duplicate updates, presence and layout changes do not schedule checkpoints. History entries include contributor IDs and the list endpoint resolves current display names. The person naming a checkpoint is recorded separately. Scheduled retention cleanup is pending.
 
 Migration 013 adds revision storage. These session-authenticated routes use the base path `/projects/:projectId/documents/:documentId/revisions`.
 

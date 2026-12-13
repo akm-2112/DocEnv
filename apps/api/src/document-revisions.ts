@@ -1,14 +1,11 @@
-import { randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Pool } from 'pg'
 import { z } from 'zod'
-import { initialDocumentState } from './document-collaboration.js'
+import { captureRevision, revisionMetadata, stateFields, transaction } from './revision-storage.js'
 
 const params = z.object({ projectId: z.uuid(), documentId: z.uuid() })
 const checkpoint = z.object({ name: z.string().trim().min(1).max(120).regex(/^[^\u0000\r\n]+$/) }).strict()
 const base = '/projects/:projectId/documents/:documentId/revisions'
-const metadata = `r.id, r.revision_number AS "revisionNumber", r.live_version AS "liveVersion",
-  r.title, r.name, r.source, r.created_at AS "createdAt", r.created_by AS "createdBy"`
 
 export function registerDocumentRevisions(
   app: FastifyInstance, database: Pool, origin: string, accessSql: string,
@@ -29,40 +26,19 @@ export function registerDocumentRevisions(
     if (!body.success) return reply.code(400).send({ message: 'Enter a checkpoint name of 1–120 characters' })
 
     const { projectId, documentId } = ids.data
-    const client = await database.connect()
-    try {
-      await client.query('BEGIN')
-      // Serialize checkpoint numbering with live saves. Only snapshot server-owned state.
+    const result = await transaction(database, async client => {
       const { rows: [doc] } = await client.query(
-        `SELECT d.content, d.collaboration_state, access.role FROM documents d
+        `SELECT ${stateFields}, access.role FROM documents d
          JOIN LATERAL (SELECT COALESCE(g.role, 'view') AS role ${accessSql} AND p.id = $2) access ON true
          WHERE d.project_id = $2 AND d.id = $3 FOR UPDATE OF d`,
         [session.user.id, projectId, documentId],
       )
-      if (!doc || doc.role !== 'edit') {
-        await client.query('ROLLBACK')
-        return doc ? reply.code(403).send({ message: 'Edit access is required' }) : reply.code(404).send(missing)
-      }
-      const snapshot = doc.collaboration_state ?? initialDocumentState(doc.content)
-      const { rows: [revision] } = await client.query(
-        `WITH current_document AS (
-           UPDATE documents SET revision_number = revision_number + 1 WHERE id = $1
-           RETURNING id, revision_number, live_version, title
-         )
-         INSERT INTO document_revisions AS r
-           (id, document_id, revision_number, live_version, title, snapshot, source, name, created_by)
-         SELECT $2, id, revision_number, live_version, title, $3, 'manual', $4, $5 FROM current_document
-         RETURNING ${metadata}`,
-        [documentId, randomUUID(), snapshot, body.data.name, session.user.id],
-      )
-      await client.query('COMMIT')
-      return reply.code(201).send(revision)
-    } catch (error) {
-      await client.query('ROLLBACK')
-      throw error
-    } finally {
-      client.release()
-    }
+      if (!doc) return { status: 404, body: missing }
+      if (doc.role !== 'edit') return { status: 403, body: { message: 'Edit access is required' } }
+      const revision = await captureRevision(client, doc, { name: body.data.name, userId: session.user.id })
+      return { status: 201, body: revision }
+    })
+    return reply.code(result.status).send(result.body)
   })
 
   app.get(base, async (request, reply) => {
@@ -74,7 +50,9 @@ export function registerDocumentRevisions(
     if (!query.success) return reply.code(400).send({ message: 'Invalid revision cursor' })
     const { projectId, documentId } = ids.data
     const { rows } = await database.query(
-      `SELECT ${metadata}, u.name AS "authorName"
+      `SELECT ${revisionMetadata}, u.name AS "authorName",
+         ARRAY(SELECT person.name FROM unnest(r.contributor_ids) WITH ORDINALITY AS contributor(id, pos)
+               LEFT JOIN "user" person ON person.id = contributor.id ORDER BY contributor.pos) AS "contributorNames"
        FROM documents d
        LEFT JOIN document_revisions r ON r.document_id = d.id AND ($4::bigint IS NULL OR r.revision_number < $4)
        LEFT JOIN "user" u ON u.id = r.created_by
@@ -92,7 +70,7 @@ export function registerDocumentRevisions(
     if (!ids.success) return reply.code(404).send(missing)
     const { projectId, documentId, revisionId } = ids.data
     const { rows: [revision] } = await database.query(
-      `SELECT ${metadata}, r.snapshot, r.format_version AS "formatVersion"
+      `SELECT ${revisionMetadata}, r.snapshot, r.format_version AS "formatVersion"
        FROM documents d JOIN document_revisions r ON r.document_id = d.id
        WHERE ${available} AND r.id = $4`,
       [session.user.id, projectId, documentId, revisionId],

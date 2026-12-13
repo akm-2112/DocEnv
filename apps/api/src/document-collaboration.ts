@@ -1,20 +1,12 @@
-import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from '@tiptap/y-tiptap'
+import { yDocToProsemirrorJSON } from '@tiptap/y-tiptap'
 import type { Pool } from 'pg'
 import * as Y from 'yjs'
-import { documentSchema, serializeDocumentContent } from './document-content.js'
+import { recordEdit, stateFields, type DocumentState } from './revision-storage.js'
+import { initialDocumentState, serializeDocumentContent } from './document-content.js'
 import { validDocumentDiagrams } from './document-diagrams.js'
 
 const field = 'body'
 const maxStateBytes = 2 * 1024 * 1024
-
-export function initialDocumentState(content: unknown) {
-  const seeded = prosemirrorJSONToYDoc(documentSchema, content, field)
-  try {
-    return Buffer.from(Y.encodeStateAsUpdate(seeded))
-  } finally {
-    seeded.destroy()
-  }
-}
 
 function mergeUpdate(state: Buffer, update: Buffer) {
   const document = new Y.Doc()
@@ -42,8 +34,8 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
   const client = await database.connect()
   try {
     await client.query('BEGIN')
-    const { rows: [record] } = await client.query<{ content: unknown; collaboration_state: Buffer | null; content_preview: string | null; role: 'view' | 'edit' }>(
-      `SELECT d.content, d.collaboration_state, d.content_preview, access.role FROM documents d
+    const { rows: [record] } = await client.query<DocumentState & { content_preview: string | null; role: 'view' | 'edit' }>(
+      `SELECT ${stateFields}, d.content_preview, access.role FROM documents d
        JOIN LATERAL (SELECT COALESCE(g.role, 'view') AS role ${accessSql} AND p.id = $2) access ON true
        WHERE d.project_id = $2 AND d.id = $3 FOR UPDATE OF d`,
       [userId, projectId, documentId],
@@ -67,12 +59,13 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
         return { status: 'invalid' } as const
       }
       state = merged.state
-      const { rows: [saved] } = await client.query<{ content_preview: string | null }>(
+      const { rows: [saved] } = await client.query<{ content_preview: string | null; live_version: string }>(
         `UPDATE documents SET collaboration_state = $2, content = $3::jsonb,
          content_version = CASE WHEN content = $3::jsonb THEN content_version ELSE content_version + 1 END
-         WHERE id = $1 RETURNING content_preview`,
+         WHERE id = $1 RETURNING content_preview, live_version`,
         [documentId, state, merged.content],
       )
+      await recordEdit(client, record, saved.live_version, userId)
       previewChanged = saved.content_preview !== record.content_preview
     }
 

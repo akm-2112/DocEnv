@@ -4,6 +4,8 @@ import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
+import { registerRevisionScheduler } from './revision-scheduler.js'
+import { editDocument } from './revision-storage.js'
 import { registerDocumentRevisions } from './document-revisions.js'
 import { syncDocument } from './document-collaboration.js'
 import { searchDocuments } from './document-search.js'
@@ -375,14 +377,14 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         const previousTitle = documentTitleSchema.optional().safeParse(request.body?.previousTitle)
         if (!previousTitle.success) return reply.code(400).send({ message: 'Invalid previous title' })
 
-        const result = await database.query<DocumentCard>(
-          `UPDATE documents SET title = $4 WHERE id = $3 AND project_id = $2
-           AND ($5::text IS NULL OR title = $5 OR title = $4)
-           AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')
-           RETURNING id, title`,
-          [session.user.id, projectId, documentId, title.data, previousTitle.data ?? null],
+        const saved = await editDocument<DocumentCard>(
+          database, projectAccess, session.user.id, projectId, documentId,
+          `UPDATE documents SET title = $2 WHERE id = $1
+           AND ($3::text IS NULL OR title = $3 OR title = $2)
+           RETURNING id, title, live_version`,
+          [title.data, previousTitle.data ?? null],
         )
-        if (!result.rows[0]) {
+        if (!saved) {
           if (previousTitle.data !== undefined) {
             const { rows: [current] } = await database.query<{ title: string }>(
               `SELECT title FROM documents WHERE project_id = $2 AND id = $3
@@ -394,7 +396,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           return await documentWriteUnavailable(session.user.id, projectId, reply)
         }
         canvasEvents.publish(projectId)
-        return result.rows[0]
+        return saved
       } catch (error) {
         request.log.error({ code: (error as { code?: unknown })?.code }, 'Could not rename document')
         return reply.code(500).send({ message: 'Could not rename document' })
@@ -441,18 +443,17 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         const content = serializeDocumentContent(request.body?.content)
         if (!version.success || content === null) return reply.code(400).send({ message: 'Invalid document content or version' })
 
-        const result = await database.query<{ version: number }>(
-          `UPDATE documents SET content = $4::jsonb,
-             content_version = CASE WHEN content = $4::jsonb THEN content_version ELSE content_version + 1 END
-           WHERE project_id = $2 AND id = $3
-           AND ((collaboration_state IS NULL AND content_version = $5) OR content = $4::jsonb)
-           AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')
-           RETURNING content_version AS version`,
-          [session.user.id, projectId, documentId, content, version.data],
+        const saved = await editDocument<{ version: number }>(
+          database, projectAccess, session.user.id, projectId, documentId,
+          `UPDATE documents SET content = $2::jsonb,
+             content_version = CASE WHEN content = $2::jsonb THEN content_version ELSE content_version + 1 END
+           WHERE id = $1 AND ((collaboration_state IS NULL AND content_version = $3) OR content = $2::jsonb)
+           RETURNING content_version AS version, live_version`,
+          [content, version.data],
         )
-        if (result.rows[0]) {
+        if (saved) {
           canvasEvents.publish(projectId)
-          return result.rows[0]
+          return saved
         }
 
         const current = await database.query(
@@ -615,6 +616,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     }
   })
 
+  registerRevisionScheduler(app, database)
   registerDocumentRevisions(app, database, authConfig.origin, projectAccess, requireSession)
   registerProjectImages(app, database, authConfig.origin, requireSession, readProjectRole)
   registerProjectInvites(app, database, authConfig.origin, requireAdminWorkspace)

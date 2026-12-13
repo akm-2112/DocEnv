@@ -5,10 +5,11 @@ import test from 'node:test'
 import { Pool } from 'pg'
 import * as Y from 'yjs'
 import { createApp } from '../dist/app.js'
+import { captureDueRevisions } from '../dist/revision-scheduler.js'
 import { initializeWorkspace } from '../dist/initialize-workspace.js'
 
 const connectionString = process.env.TEST_DATABASE_URL
-test('named checkpoints preserve server state and enforce project permissions', { skip: !connectionString }, async t => {
+test('manual and automatic checkpoints preserve state, attribution and permissions', { skip: !connectionString }, async t => {
   const schema = 'trial_' + randomUUID().replaceAll('-', '')
   const admin = new Pool({ connectionString })
   const url = new URL(connectionString)
@@ -62,10 +63,21 @@ test('named checkpoints preserve server state and enforce project permissions', 
     { type: 'text', marks: [{ type: 'bold' }], text: 'Request' }
   ] }] }
   await send(editor, 'PUT', path + '/content', { content, version: 0 })
+  const pending = async () => (await db.query(
+    'SELECT revision_due_at AS due, pending_contributors AS people FROM documents WHERE id = $1', [doc.id],
+  )).rows[0]
+  const { rows: [creator] } = await db.query('SELECT id FROM "user" WHERE email = $1', [credentials.email])
+  assert.deepEqual((await pending()).people, [creator.id])
   const initial = await save(' Initial ')
+  assert.equal(initial.revisionNumber, '2')
+  assert.deepEqual(initial.contributorIds, [creator.id])
+  assert.deepEqual(await pending(), { due: null, people: [] })
   assert.equal(initial.name, 'Initial')
   assert.equal(initial.liveVersion, '1')
   await send(editor, 'PATCH', path, { title: 'New title' })
+  const firstDeadline = (await pending()).due
+  const { rows: [clock] } = await db.query('SELECT clock_timestamp() AS time')
+  assert(Math.abs(firstDeadline - clock.time - 600_000) < 5000)
   const sync = path + '/collaboration'
   const live = new Y.Doc()
   live.getXmlFragment('body')
@@ -79,15 +91,51 @@ test('named checkpoints preserve server state and enforce project permissions', 
   const update = Buffer.from(Y.encodeStateAsUpdate(live)).toString('base64')
   await send(editor, 'POST', sync, { update }, 204)
   await send(editor, 'POST', sync, { update }, 204)
+  assert.deepEqual(await pending(), { due: firstDeadline, people: [creator.id] })
+  assert.equal(await captureDueRevisions(db), 0)
   const [a, b] = await Promise.all([save('First'), save('Second')])
   assert.equal(a.liveVersion, '3')
   assert.equal(b.liveVersion, '3')
-  assert.deepEqual([a.revisionNumber, b.revisionNumber].sort(), ['2', '3'])
+  assert.deepEqual([a.revisionNumber, b.revisionNumber].sort(), ['3', '4'])
+  await send(editor, 'POST', sync, { update }, 204)
+  await send(editor, 'PATCH', path, { title: 'New title' })
+  assert.deepEqual(await pending(), { due: null, people: [] })
   text.insert(7, ' changed')
   await send(editor, 'POST', sync, { update: Buffer.from(Y.encodeStateAsUpdate(live)).toString('base64') }, 204)
-  await send(editor, 'PATCH', path, { title: 'Later title' })
+  const secondInvite = await send(editor, 'POST', root + '/invites', { role: 'edit' }, 201)
+  const secondToken = new URLSearchParams(new URL(secondInvite.url).hash.slice(1)).get('token')
+  const otherUser = { email: 'second@example.com', password: randomUUID() }
+  await send('', 'POST', '/invites/register', { token: secondToken, name: 'Second', ...otherUser }, 201)
+  const second = await login(otherUser)
+  const { rows: [secondUser] } = await db.query('SELECT id FROM "user" WHERE email = $1', [otherUser.email])
+  const deadline = (await pending()).due
+  await send(second, 'PATCH', path, { title: 'Later title' })
+  assert.deepEqual(await pending(), { due: deadline, people: [creator.id, secondUser.id] })
   await app.close()
   app = createApp(url.href, auth)
+  // Advance just this document's deadline while the server is offline.
+  const expire = () => db.query("UPDATE documents SET revision_due_at = now() - interval '1 second' WHERE id = $1", [doc.id])
+  await expire()
+  const timeline = (await send(viewer, 'GET', revisions)).revisions
+  assert.equal(timeline.length, 5)
+  const latest = timeline[0]
+  assert.equal(latest.source, 'automatic')
+  assert.equal(latest.createdBy, null)
+  assert.deepEqual(latest.contributorIds, [creator.id, secondUser.id])
+  assert.deepEqual(latest.contributorNames, ['Editor', 'Second'])
+  assert.equal(latest.title, 'Later title')
+  const auto = await send(viewer, 'GET', revisions + '/' + latest.id)
+  const restored = new Y.Doc()
+  restored.getXmlFragment('body')
+  Y.applyUpdate(restored, Buffer.from(auto.snapshot, 'base64'))
+  assert.match(restored.getXmlFragment('body').toString(), /changed/)
+  assert.deepEqual(await pending(), { due: null, people: [] })
+  assert.equal(await captureDueRevisions(db), 0)
+  await send(second, 'PATCH', path, { title: 'Next window' })
+  await expire()
+  const counts = await Promise.all([captureDueRevisions(db), captureDueRevisions(db)])
+  assert.equal(counts[0] + counts[1], 1)
+  assert.deepEqual((await send(editor, 'GET', revisions)).revisions[0].contributorIds, [secondUser.id])
   const list = await send(viewer, 'GET', revisions + '?before=3')
   assert.deepEqual(list.revisions.map(r => r.revisionNumber), ['2','1'])
   assert.equal(list.revisions[0].authorName, 'Editor')
