@@ -5,11 +5,12 @@ import test from 'node:test'
 import { Pool } from 'pg'
 import * as Y from 'yjs'
 import { createApp } from '../dist/app.js'
+import { pruneRevisionBatch } from '../dist/revision-retention.js'
 import { captureDueRevisions } from '../dist/revision-scheduler.js'
 import { initializeWorkspace } from '../dist/initialize-workspace.js'
 
 const connectionString = process.env.TEST_DATABASE_URL
-test('manual and automatic checkpoints preserve state, attribution and permissions', { skip: !connectionString }, async t => {
+async function fixture(t) {
   const schema = 'trial_' + randomUUID().replaceAll('-', '')
   const admin = new Pool({ connectionString })
   const url = new URL(connectionString)
@@ -50,6 +51,16 @@ test('manual and automatic checkpoints preserve state, attribution and permissio
   const user = { email: 'viewer@example.com', password: randomUUID() }
   await send('', 'POST', '/invites/register', { token, name: 'Viewer', ...user }, 201)
   const viewer = await login(user)
+  async function restart() {
+    await app.close()
+    app = createApp(url.href, auth)
+    await app.ready()
+  }
+  return { db, editor, viewer, project, root, send, login, restart, credentials }
+}
+
+test('manual and automatic checkpoints preserve state, attribution and permissions', { skip: !connectionString }, async t => {
+  const { db, editor, viewer, root, send, login, restart, credentials } = await fixture(t)
   const doc = await send(editor, 'POST', root + '/documents', {}, 201)
   const path = root + '/documents/' + doc.id
   const revisions = path + '/revisions'
@@ -111,11 +122,10 @@ test('manual and automatic checkpoints preserve state, attribution and permissio
   const deadline = (await pending()).due
   await send(second, 'PATCH', path, { title: 'Later title' })
   assert.deepEqual(await pending(), { due: deadline, people: [creator.id, secondUser.id] })
-  await app.close()
-  app = createApp(url.href, auth)
-  // Advance just this document's deadline while the server is offline.
+  // Simulate a missed deadline and check that startup catches up.
   const expire = () => db.query("UPDATE documents SET revision_due_at = now() - interval '1 second' WHERE id = $1", [doc.id])
   await expire()
+  await restart()
   const timeline = (await send(viewer, 'GET', revisions)).revisions
   assert.equal(timeline.length, 5)
   const latest = timeline[0]
@@ -166,4 +176,65 @@ test('manual and automatic checkpoints preserve state, attribution and permissio
   await db.query("DELETE FROM project_access_grants WHERE role = 'view'")
   await send(viewer, 'GET', revisions, undefined, 404)
   await send(viewer, 'GET', revisions + '/' + a.id, undefined, 404)
+})
+
+test('daily retention protects recent, named and per-document latest revisions', { skip: !connectionString }, async t => {
+  const { db, editor, viewer, root, project, send, restart } = await fixture(t)
+  const path = '/workspace/revision-retention'
+  const defaults = { days: 90, keepLatest: 50 }
+  assert.deepEqual(await send(editor, 'GET', path), defaults)
+  await send('', 'GET', path, undefined, 401)
+  for (const method of ['GET', 'POST', 'PUT']) {
+    await send(viewer, method, path, method === 'GET' ? undefined : defaults, 403)
+  }
+  await send(editor, 'PUT', path, { days: 0, keepLatest: 1 }, 400)
+  await send(editor, 'PUT', path, { days: 1, keepLatest: 1.5 }, 400)
+
+  const busy = await send(editor, 'POST', root + '/documents', {}, 201)
+  const quiet = await send(editor, 'POST', root + '/documents', {}, 201)
+  for (const [id, count] of [[busy.id, 310], [quiet.id, 50]]) {
+    // Gaps and out-of-order dates catch policies based on max(number) or age alone.
+    await db.query(
+      `INSERT INTO document_revisions
+         (id, document_id, revision_number, live_version, title, snapshot, source, name, created_at)
+       SELECT gen_random_uuid(), $1, n * 2, n, 'Test', 'bytes',
+              CASE WHEN n = 1 THEN 'manual' ELSE 'automatic' END,
+              CASE WHEN n = 1 THEN 'Release' END,
+              now() - CASE WHEN n = 2 THEN interval '89 days' ELSE interval '91 days' END
+       FROM generate_series(1, $2::int) n`, [id, count],
+    )
+    await db.query('UPDATE documents SET revision_number = $2 WHERE id = $1', [id, count * 2])
+  }
+  await db.query("INSERT INTO project_images VALUES (gen_random_uuid(), $1, 'image/png', 'image', now())", [project.id])
+  const live = () => db.query('SELECT * FROM documents ORDER BY id').then(result => result.rows)
+  const before = await live()
+  const remaining = async id => (await db.query(
+    'SELECT revision_number::int AS n FROM document_revisions WHERE document_id = $1 ORDER BY revision_number', [id],
+  )).rows.map(row => row.n)
+  const preview = await send(editor, 'POST', path, defaults)
+  assert.equal(preview.count, '258')
+  assert(Number(preview.snapshotBytes) > 0)
+  assert.equal((await remaining(busy.id)).length, 310)
+  assert.equal(await pruneRevisionBatch(db), null)
+
+  const nextDay = () => db.query("UPDATE workspaces SET revision_cleanup_day = current_date - 2")
+  await nextDay()
+  assert.equal(await pruneRevisionBatch(db), 250)
+  // Simulate stopping between batches. The startup scan completes the same run.
+  await restart()
+  assert.equal(await pruneRevisionBatch(db), null)
+  assert.deepEqual(await remaining(busy.id), [2, 4, ...Array.from({ length: 50 }, (_, i) => 522 + i * 2)])
+  assert.equal((await remaining(quiet.id)).length, 50)
+  assert.deepEqual(await live(), before)
+  assert.equal((await db.query('SELECT * FROM project_images')).rowCount, 1)
+
+  const shorter = { days: 30, keepLatest: 10 }
+  assert.deepEqual(await send(editor, 'PUT', path, shorter), shorter)
+  assert.equal(await pruneRevisionBatch(db), null)
+  await nextDay()
+  const results = await Promise.all([pruneRevisionBatch(db), pruneRevisionBatch(db)])
+  assert(results.includes(null))
+  assert(results.includes(80))
+  assert.deepEqual(await remaining(quiet.id), [2, 82, 84, 86, 88, 90, 92, 94, 96, 98, 100])
+  assert.equal((await remaining(busy.id)).length, 11)
 })

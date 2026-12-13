@@ -4,6 +4,7 @@ import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
 import { registerAuth, type AuthConfig } from './auth.js'
+import { registerRevisionRetention } from './revision-retention.js'
 import { registerRevisionScheduler } from './revision-scheduler.js'
 import { editDocument } from './revision-storage.js'
 import { registerDocumentRevisions } from './document-revisions.js'
@@ -617,6 +618,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   })
 
   registerRevisionScheduler(app, database)
+  registerRevisionRetention(app, database, authConfig.origin, requireAdminWorkspace)
   registerDocumentRevisions(app, database, authConfig.origin, projectAccess, requireSession)
   registerProjectImages(app, database, authConfig.origin, requireSession, readProjectRole)
   registerProjectInvites(app, database, authConfig.origin, requireAdminWorkspace)

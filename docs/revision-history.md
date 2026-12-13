@@ -1,6 +1,6 @@
 # Document revision history
 
-Architecture agreed · 2026-12-13 · [Manual and automatic checkpoint APIs](../apps/api/README.md#document-revision-checkpoints) implemented. Retention cleanup, history UI and restore are pending.
+Architecture agreed · 2026-12-13 · [Manual and automatic checkpoint APIs](../apps/api/README.md#document-revision-checkpoints) implemented. [Daily retention cleanup](../apps/api/README.md#revision-retention) is active. History UI and restore are pending.
 
 [Decisions D089–D101](decisions.md) cover the agreed workflow. See the [restore rules](ai-and-repository-sync.md#restoring-a-revision) for permissions and ownership. D094 confirms standalone full Yjs checkpoints in PostgreSQL, separate counters for live changes, history and collaboration generations, and a fresh collaboration session on restoration. D095 confirms the simple retention policy. Schema and scheduling implementation details remain proposals.
 
@@ -40,7 +40,7 @@ Use a common transaction helper for all writers. Lock the document row, check cu
 
 Start with full snapshots so reading or pruning one revision does not require replaying a chain. Measure actual encoded sizes and revision counts during the trial. For example, 48 distinct 100 KiB checkpoints take about 4.7 MiB before database overhead or compression. Keep large uploaded files separate. Excalidraw scenes currently live inside the encoded state and therefore repeat in full snapshots.
 
-Under D095, daily cleanup removes a revision only if it is older than 90 days, outside the latest 50 for that document and unnamed. Workspace admins can configure retention. A final snapshot on session end remains a proposal.
+Under D095, daily cleanup removes a revision only if it is older than 90 days, outside the latest 50 for that document and unnamed. Workspace admins can preview eligible counts and snapshot bytes and configure retention through the API. Cleanup runs once per UTC day in batches of up to 250 revisions. A final snapshot on session end remains a proposal.
 
 ## Storage growth discussion
 

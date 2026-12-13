@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import type { Pool } from 'pg'
+import { pruneRevisionBatch, retentionBatchSize } from './revision-retention.js'
 import { captureRevision, stateFields, transaction, type DocumentState } from './revision-storage.js'
 
 // A short transaction per document keeps unrelated editors free to save.
@@ -24,16 +25,26 @@ export async function captureDueRevisions(database: Pool) {
 }
 
 export function registerRevisionScheduler(app: FastifyInstance, database: Pool) {
+  schedule(app, 'capture', 15_000, async () => (await captureDueRevisions(database)) === 50)
+  schedule(app, 'retention', 60_000, async () => {
+    const removed = await pruneRevisionBatch(database)
+    if (removed) app.log.info({ removed }, 'Pruned expired document revisions')
+    return removed === retentionBatchSize
+  })
+}
+
+// Each job runs independently, with a short pause between full batches.
+function schedule(app: FastifyInstance, job: string, interval: number, work: () => Promise<boolean>) {
   let timer: NodeJS.Timeout | undefined
   let stopped = false
   let running: Promise<void> | undefined
 
   async function scan() {
-    let delay = 15_000
+    let delay = interval
     try {
-      if (await captureDueRevisions(database) === 50) delay = 0
+      if (await work()) delay = 100
     } catch (error) {
-      app.log.error(error, 'Could not capture scheduled document revisions')
+      app.log.error({ err: error, job }, 'Revision job failed')
     }
     if (!stopped) {
       timer = setTimeout(() => { running = scan() }, delay)

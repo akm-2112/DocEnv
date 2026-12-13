@@ -21,6 +21,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/011_add_canvas_co
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/012_add_project_images.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/013_document_revisions.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/014_automatic_revisions.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/015_revision_retention.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -59,7 +60,7 @@ Project images are stored in PostgreSQL. Editors upload a still PNG, JPEG, or We
 
 Migration 014 enables automatic capture. The first changed save on a document without history preserves the previous state as a baseline. The first change after a checkpoint starts a 10-minute window. Contributors accumulate once per user across title, body, diagram and passage-link edits. Subsequent edits keep the original deadline. A manual checkpoint captures pending contributions and clears that deadline.
 
-The API scans on startup and every 15 seconds, using PostgreSQL deadlines and row locks. Idle documents, duplicate updates, presence and layout changes do not schedule checkpoints. History entries include contributor IDs and the list endpoint resolves current display names. The person naming a checkpoint is recorded separately. Scheduled retention cleanup is pending.
+The API scans on startup and every 15 seconds, using PostgreSQL deadlines and row locks. Idle documents, duplicate updates, presence and layout changes do not schedule checkpoints. History entries include contributor IDs and the list endpoint resolves current display names. The person naming a checkpoint is recorded separately.
 
 Migration 013 adds revision storage. These session-authenticated routes use the base path `/projects/:projectId/documents/:documentId/revisions`.
 
@@ -73,3 +74,15 @@ Run the integration test from apps/api after building. Set TEST_DATABASE_URL to 
 npm run build
 node --test test/document-revisions.test.mjs
 ```
+
+## Revision retention
+
+Migration 015 enables daily cleanup per workspace. The API checks for due work on startup and every minute. PostgreSQL tracks the last completed UTC day. Each transaction deletes up to 250 eligible revisions. After an interruption, the next run resumes with the remaining eligible rows.
+
+The default policy protects every revision from the last 90 days, the latest 50 revisions of each document regardless of age, and every named checkpoint indefinitely. A revision must be older than the cutoff, outside the protected count and unnamed to be deleted. The job never deletes live documents or uploaded assets.
+
+Workspace admins can use `/workspace/revision-retention` with their existing session.
+
+- GET returns the current policy.
+- POST previews the impact of a proposed policy such as `{"days":90,"keepLatest":50}` without changing anything. The result includes decimal strings for `count` and `snapshotBytes`. This estimates eligible snapshot payloads, not disk space reclaimed.
+- PUT saves the same policy format for future cleanup batches. It does not trigger deletion. Days must be an integer from 1 to 36500 and keepLatest from 1 to 1000000. Preview before shortening either protection. Deletion is permanent.
