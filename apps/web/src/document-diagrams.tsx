@@ -26,7 +26,8 @@ type DrawingDraft = { id?: string; original?: DrawingDiagram; imported?: boolean
 type Draft = { id?: string; title: string; source: string }
 type LinkDraft = { range: DiagramRange; diagramId: string; linkId?: string }
 
-export function DocumentDiagrams({ editor, document, title, editable, host, paneOpen, openPane, openLinkedDiagrams, showPassage, onDrawingDirtyChange }: {
+export function DocumentDiagrams({ preview, editor, document, title, editable, host, paneOpen, openPane, openLinkedDiagrams, showPassage, onDrawingDirtyChange }: {
+  preview?: boolean
   editor: Editor
   document: Doc
   title: string
@@ -314,9 +315,9 @@ export function DocumentDiagrams({ editor, document, title, editable, host, pane
   }
 
   return <>
-    <DocumentToolbar editor={editor} title={title} editable={editable}
+    {!preview && <DocumentToolbar editor={editor} title={title} editable={editable}
       onAddDiagram={beginDiagram} onDrawDiagram={() => beginDrawing()} onLinkDiagram={() => beginLink()} diagramSources={ordered.map(([, diagram]) => diagram)}
-      onImportDiagrams={importDiagrams} />
+      onImportDiagrams={importDiagrams} />}
     {host && (paneOpen || drawing) && createPortal(
       <>
         <header className="document-diagram-heading">

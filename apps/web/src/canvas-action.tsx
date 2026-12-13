@@ -5,6 +5,8 @@ export const diagramLinkIcon = 'M8 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM22 18a3 3 0 1 
 const panel = 'M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3Z'
 
 const icons = {
+  history: 'M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l4 2',
+  back: 'M20 12H4m7-7-7 7 7 7',
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
   copy: 'M10 8h9q2 0 2 2v10q0 2-2 2h-9q-2 0-2-2V10q0-2 2-2ZM15 5V4q0-2-2-2H5Q3 2 3 4v10q0 2 2 2',
   'link-diagram': diagramLinkIcon,

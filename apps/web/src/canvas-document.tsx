@@ -4,6 +4,9 @@ import { animateDocument, phoneEditorQuery } from './document-motion'
 import { DocumentOutline, narrowOutlineQuery } from './document-outline'
 import { DocumentPaneDivider, useDocumentPaneWidth } from './document-pane-divider'
 import { DocumentTitle } from './document-title'
+import type { Doc } from 'yjs'
+
+const RevisionHistory = lazy(() => import('./revision-history'))
 
 const diagramTabsQuery = '(max-width: 700px)'
 const DocumentContent = lazy(() => import('./document-content'))
@@ -38,6 +41,14 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
     }
   }
 
+  const [live, setLive] = useState<Doc | null>(null)
+  const [position, setPosition] = useState<number | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const [titleDirty, setTitleDirty] = useState(false)
+  const trackContent = useCallback((value: boolean) => { setDirty(value); onUnsavedChange(value) }, [onUnsavedChange])
+  const trackTitle = useCallback((value: boolean) => { setTitleDirty(value); onTitleUnsavedChange(value) }, [onTitleUnsavedChange])
+  const historyTrigger = useRef<HTMLButtonElement>(null)
+  const history = position !== null && live !== null
   const [fullScreen, setFullScreen] = useState(false)
   const [onPhone, setOnPhone] = useState(() => window.matchMedia(phoneEditorQuery).matches)
   const [header, setHeader] = useState<HTMLDivElement | null>(null)
@@ -102,6 +113,11 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
     setFullScreen(!fullScreen)
   }
 
+  function closeHistory() {
+    setPosition(null)
+    requestAnimationFrame(() => historyTrigger.current?.focus({ preventScroll: true }))
+  }
+
   function closeDiagrams() {
     diagramsChosen.current = true
     setDiagramsOpen(false)
@@ -123,11 +139,12 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
 
   return (
     <section ref={dialog} className="canvas-document" role="dialog" aria-label={card.title}
-      aria-modal={expanded || undefined} data-full-screen={expanded || undefined} data-diagrams-open={diagramsOpen || undefined}
+      aria-modal={expanded || history || undefined} data-full-screen={expanded || history || undefined} data-history={history || undefined} data-diagrams-open={!history && diagramsOpen || undefined}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return
         event.stopPropagation()
-        if (diagramsOpen && event.target instanceof Node && diagramHost?.contains(event.target)) {
+        if (history) closeHistory()
+        else if (diagramsOpen && event.target instanceof Node && diagramHost?.contains(event.target)) {
           closeDiagrams()
           const trigger = window.matchMedia(diagramTabsQuery).matches ? diagramTab : diagramToggle
           trigger.current?.focus({ preventScroll: true })
@@ -146,9 +163,11 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
           label={fullScreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullScreen} />}
         {canEdit ? (
           <DocumentTitle card={card} url={`${documentsUrl}/${card.id}`} onSaved={onSaved}
-            onSessionExpired={onSessionExpired} onUnsavedChange={onTitleUnsavedChange} />
+            onSessionExpired={onSessionExpired} onUnsavedChange={trackTitle} />
         ) : <h2 className="canvas-document-title" title={card.title}>{card.title}</h2>}
         <div className="canvas-document-status" ref={setHeader} />
+        <CanvasAction ref={historyTrigger} icon="history" label="Revision history" disabled={!live || dirty || titleDirty}
+          onClick={() => setPosition(page.current?.scrollTop ?? 0)} />
         <div className="document-share">
           <CanvasAction icon="copy" label="Copy document link" onClick={copyDocumentLink} />
           {linkMessage && <span role="status">{linkMessage}</span>}
@@ -165,10 +184,10 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         {expanded && outlineOpen && <DocumentPaneDivider pane="outline" width={outlineWidth} onResize={setOutlineWidth} />}
         <div ref={page} className="canvas-document-page">
           <Suspense fallback={<p role="status">Loading editor…</p>}>
-            <DocumentContent url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} header={header}
+            <DocumentContent onLive={setLive} url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} header={header}
               diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} openLinkedDiagrams={openLinkedDiagrams}
               showPassage={() => { if (window.matchMedia(diagramTabsQuery).matches) closeDiagrams() }}
-              onSessionExpired={onSessionExpired} onUnsavedChange={onUnsavedChange} />
+              onSessionExpired={onSessionExpired} onUnsavedChange={trackContent} />
           </Suspense>
         </div>
         {diagramsOpen && <DocumentPaneDivider pane="diagrams" width={diagramWidth} onResize={setDiagramWidth} />}
@@ -178,6 +197,10 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         </div>
         <aside className="document-diagram-pane" aria-label="Diagrams" ref={setDiagramHost} hidden={!diagramsOpen} />
       </div>
+      {history && <Suspense fallback={<p role="status">Opening history…</p>}>
+        <RevisionHistory live={live} title={card.title} position={position} canEdit={canEdit}
+          url={`${documentsUrl}/${card.id}/revisions`} onSessionExpired={onSessionExpired} onBack={closeHistory} />
+      </Suspense>}
     </section>
   )
 }

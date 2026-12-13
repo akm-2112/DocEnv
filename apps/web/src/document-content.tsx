@@ -17,7 +17,7 @@ import { DiagramLinkMarkers } from './document-diagram-links'
 import { DocumentDiagrams } from './document-diagrams'
 
 type State = { status: 'loading' | 'unavailable' | 'error' } | { status: 'ready'; document: Doc; awareness: Awareness }
-type Props = { url: string; title: string; canEdit: boolean; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; openLinkedDiagrams: () => boolean; showPassage: () => void; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
+type Props = { onLive: (doc: Doc | null) => void; url: string; title: string; canEdit: boolean; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; openLinkedDiagrams: () => boolean; showPassage: () => void; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
 
 const WebImage = Image.extend({
   parseHTML() {
@@ -41,7 +41,7 @@ function renderCaret(user: Record<string, unknown>) {
   return caret
 }
 
-export default function DocumentContent({ url, title, canEdit, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onSessionExpired, onUnsavedChange }: Props) {
+export default function DocumentContent({ onLive, url, title, canEdit, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onSessionExpired, onUnsavedChange }: Props) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [drawingDirty, setDrawingDirty] = useState(false)
@@ -67,6 +67,11 @@ export default function DocumentContent({ url, title, canEdit, header, diagramHo
       onUnsavedChange(false)
     }
   }, [url, attempt, onSessionExpired, onUnsavedChange])
+
+  useEffect(() => {
+    onLive(state.status === 'ready' ? state.document : null)
+    return () => onLive(null)
+  }, [state, onLive])
 
   if (state.status === 'ready') return <ContentEditor document={state.document} awareness={state.awareness}
     participants={participants} header={header} diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} openLinkedDiagrams={openLinkedDiagrams} showPassage={showPassage}
@@ -96,15 +101,7 @@ function ContentEditor({ imageUrl, uploading, onUploading, document, awareness, 
   const editable = canEdit && status !== 'blocked'
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({
-        undoRedo: false,
-        link: { openOnClick: 'whenNotEditable', isAllowedUri: (url, context) => context.defaultValidate(url) && isDocumentLink(url) },
-      }),
-      WebImage,
-      TableKit.configure({ table: { renderWrapper: true } }),
-      DiagramLinkMarkers,
-      Markdown.configure({ markedOptions: { gfm: true } }),
-      Collaboration.configure({ document, field: 'body' }),
+      ...documentExtensions(document),
       CollaborationCaret.configure({ provider: { awareness }, render: renderCaret }),
     ],
     editable,
@@ -172,4 +169,18 @@ function ContentEditor({ imageUrl, uploading, onUploading, document, awareness, 
         }} />
     </>
   )
+}
+
+export function documentExtensions(document: Doc) {
+  return [
+    StarterKit.configure({
+      undoRedo: false,
+      link: { openOnClick: 'whenNotEditable', isAllowedUri: (url, context) => context.defaultValidate(url) && isDocumentLink(url) },
+    }),
+    WebImage,
+    TableKit.configure({ table: { renderWrapper: true } }),
+    DiagramLinkMarkers,
+    Markdown.configure({ markedOptions: { gfm: true } }),
+    Collaboration.configure({ document, field: 'body' }),
+  ]
 }
