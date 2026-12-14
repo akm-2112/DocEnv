@@ -1,7 +1,7 @@
 # AI integration and repository sync
 
-Planning notes for the work after the Version 1 editor trial. Updated 2026-12-13.
-The CLI, token API, sync and MCP tools described here are planned features.
+Planning notes for the work after the Version 1 editor trial. Updated 2026-12-14.
+Personal tokens, scoped reads and AI policy controls are available locally. Section writes, repository tokens, CLI, sync and MCP tools are planned.
 
 ## Write once, share with the team
 
@@ -173,6 +173,8 @@ Defer local watch mode.
 ## Access tokens
 
 Confirmed in D050 and D076. Both token types support the local CLI. Neither can manage permissions.
+
+In the workspace, open the key icon and choose **New token**. Select projects individually and copy the secret once. Tokens expire after 30 days by default. Revoke a token from the same dialog. Workspace admins can open a project's **AI permissions** menu to set Direct or Read only and restrict individual documents. Write scope records eligibility for a future section update. Today agents can discover projects, search and read content, outlines and sections. See the [API reference](../apps/api/README.md#personal-access-tokens-and-ai-permissions).
 
 | Token | Intended use | Access boundary |
 | --- | --- | --- |

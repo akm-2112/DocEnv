@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { PersonalTokens, AiPermissions } from './ai-access'
 import { CanvasAction } from './canvas-action'
 import { ProjectInviteForm } from './project-invite'
 import { ProjectPreview, type ProjectPreviewLayout } from './project-preview'
@@ -8,6 +9,7 @@ type Project = {
   name: string
   preview?: ProjectPreviewLayout
   canManageInvites: boolean
+  canEdit: boolean
 }
 
 type ProjectListData = {
@@ -21,9 +23,9 @@ type ProjectList =
   | ({ status: 'ready' } & ProjectListData)
   | { status: 'error' }
 
-type ActiveDialog = { kind: 'create' } | { kind: 'invites'; project: Project }
+type ActiveDialog = { kind: 'create' | 'tokens' } | { kind: 'invites' | 'policy'; project: Project }
 
-function ProjectActions({ project, onInvite }: { project: Project; onInvite: () => void }) {
+function ProjectActions({ project, onInvite, onPolicy }: { project: Project; onInvite: () => void; onPolicy: () => void }) {
   const [open, setOpen] = useState(false)
   const actions = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -59,6 +61,7 @@ function ProjectActions({ project, onInvite }: { project: Project; onInvite: () 
             closeMenu()
             onInvite()
           }}>Manage invitations</button>
+          <button type="button" onClick={() => { closeMenu(); onPolicy() }}>AI permissions</button>
         </div>
       )}
     </div>
@@ -103,6 +106,7 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
   const [name, setName] = useState('')
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState('')
+  const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState<ActiveDialog | null>(null)
 
   useEffect(() => {
@@ -176,6 +180,8 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
     <section aria-labelledby="projects-heading">
       <header className="workspace-projects-heading">
         <h1 id="projects-heading">Projects</h1>
+        {list.status === 'ready' && <CanvasAction icon="key" label="Personal access tokens" aria-haspopup="dialog"
+          onClick={() => setDialog({ kind: 'tokens' })} />}
         {list.status === 'ready' && list.canCreateProject && (
           <button className="primary-action" type="button" aria-haspopup="dialog" onClick={openCreate}>Create project</button>
         )}
@@ -200,12 +206,23 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
                       <ProjectPreview layout={project.preview} />
                       <span className="project-card-name">{project.name}</span>
                     </a>
-                    {canInvite && <ProjectActions project={project} onInvite={() => setDialog({ kind: 'invites', project })} />}
+                    {canInvite && <ProjectActions project={project} onInvite={() => setDialog({ kind: 'invites', project })}
+                      onPolicy={() => setDialog({ kind: 'policy', project })} />}
                   </li>
                 )
               })}
             </ul>
           )
+      )}
+      {dialog?.kind === 'tokens' && list.status === 'ready' && (
+        <WorkspaceDialog title="Personal access tokens" busy={busy} onClose={() => setDialog(null)}>
+          <PersonalTokens projects={list.projects} busy={busy} setBusy={setBusy} onSessionExpired={onSessionExpired} />
+        </WorkspaceDialog>
+      )}
+      {dialog?.kind === 'policy' && (
+        <WorkspaceDialog title="AI permissions" context={dialog.project.name} busy={busy} onClose={() => setDialog(null)}>
+          <AiPermissions projectId={dialog.project.id} busy={busy} setBusy={setBusy} onSessionExpired={onSessionExpired} />
+        </WorkspaceDialog>
       )}
       {dialog?.kind === 'create' && (
         <WorkspaceDialog title="Create project" busy={creating} onClose={() => setDialog(null)}>

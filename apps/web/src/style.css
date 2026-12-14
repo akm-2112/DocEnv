@@ -1307,3 +1307,33 @@ button.diagram-thumbnail {
 }
 .restore-notice span { max-width: 52rem; }
 .restore-notice button { padding: .3rem .55rem; }
+
+.workspace-projects-heading h1 { margin-inline-end: auto; }
+.project-action-options { display: grid; }
+.project-action-options button { text-align: start; }
+.ai-settings { display: grid; gap: .9rem; margin-top: 1rem; font-size: .9rem; }
+.ai-settings > * { min-width: 0; }
+.ai-settings p, .ai-settings small { margin: 0; color: var(--muted); }
+.ai-settings small { display: block; }
+.ai-settings [role="alert"] { color: var(--invalid); }
+.ai-settings input, .ai-settings select {
+  min-width: 0;
+  font: inherit;
+  padding: .5rem;
+  border: 1px solid var(--control-border);
+  border-radius: .55rem;
+}
+.ai-settings [readonly] { font-family: monospace; }
+.ai-settings footer { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: end; }
+.ai-settings .project-form { margin: 0; }
+.ai-list { max-height: 36dvh; overflow: auto; }
+.ai-settings .ai-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  padding: .65rem .25rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ai-row > span { min-width: 0; overflow-wrap: anywhere; }
+.ai-row select { max-width: 60%; }
