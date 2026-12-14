@@ -1,6 +1,6 @@
 # Open questions
 
-Last updated: 2026-11-23.
+Last updated: 2026-12-14.
 
 This is a discussion backlog, not a request to answer everything at once. Work through one topic at a time.
 
@@ -39,6 +39,7 @@ A useful next discussion would follow one concrete example, such as an architect
 - Long-term ambition: broad format support, explicitly opening PowerPoint inside the system. Which formats matter first, and what does support mean for each: storage/download, preview/playback, conversion, or editing? For presentations, what fidelity is required for slides, speaker notes, animations, and embedded media? These details are not yet requirements.
 - How does study mode work for uploaded files, and which formats support it? Does conversion keep a navigable relationship between the original upload and the resulting native document?
 - Confirmed and clarified on 2026-11-21: Markdown-compatible document text, visual editing by default for people, and optional Markdown source editing. Most documentation is expected to be AI-written directly into this system. Repository Markdown is the user's current workflow, not the required storage model. No editor library is selected.
+- Future editor support for ChatGPT-style responses. Should we start with pasting a formatted answer, importing an exported conversation or matching the reading layout? Try a response with headings, lists, a table, code and a Mermaid block. Decide how to preserve editable content, handle unsupported formatting and place diagrams. Use the [CLI walkthrough](cli-and-mcp.md) as a sample.
 - Which Markdown dialect and formatting features are supported? How is unsupported imported or AI-supplied syntax preserved during visual editing?
 - How are diagrams and other companion assets represented so documents remain useful outside the application?
 - How are live document updates persisted, and how do AI updates interact with concurrent human editing? See D071 for the two ownership models.

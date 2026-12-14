@@ -14,6 +14,7 @@ The product name is undecided. This repository contains the planning documents a
 - [Open questions](docs/open-questions.md): proposals and questions still to explore.
 - [Revision history architecture](docs/revision-history.md) describes the current save path and proposed recovery design.
 - [How an AI agent updates one section](docs/ai-section-updates.md) walks through permissions, conflicts and recovery.
+- [CLI and MCP walkthrough](docs/cli-and-mcp.md) explains the Go executable, team setup and performance goals.
 - [AI integration and repository sync](docs/ai-and-repository-sync.md) covers standards, publishing routes and the planned trial with DocEnv’s own docs.
 - [API documentation walkthrough](docs/workflow-api-handoff.md): one complete workflow and the gaps it exposes.
 - [Collaboration prototype](prototype/README.md): how to try the canvas and editor in two browser sessions.

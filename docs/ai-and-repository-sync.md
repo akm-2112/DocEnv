@@ -50,6 +50,20 @@ For each DocEnv-managed connection, store the selected text and surrounding cont
 
 Restore a link automatically only when one candidate is a confident match. If the passage disappears or several candidates remain plausible, keep the visual available in the panel and mark the affected connection **Needs relinking**. Let an editor select a replacement passage. Preserve other valid links to the same visual.
 
+## Essential context and search
+
+D116 gives project administrators control over [which documents agents consider first](cli-and-mcp.md#how-does-an-agent-know-what-to-read-first). Filter the list and every subsequent search or read by current account access and token scope. Use document versions to identify stale results. Keep ordinary document content separate from trusted agent instructions.
+
+### Search architecture
+
+D117 confirms the planned default. The [current search implementation](../apps/api/src/document-search.ts) still matches literal substrings in titles and document text.
+
+- **Default** — Use indexed PostgreSQL full-text search. Retain literal matching for API paths, error codes and identifiers. The base installation must work without pgvector, model downloads or external AI services.
+- **Optional** — When an administrator enables semantic search and configures an embedding provider, combine [pgvector](https://github.com/pgvector/pgvector#hybrid-search) matches with full-text results. Generate embeddings for changed sections in the background. Keep full-text search available while indexing or when the provider is unavailable.
+- **Shared access** — The web app, CLI and MCP use the same server search. Scope retrieval to authorized content before returning titles, snippets or section IDs. Check access again on subsequent reads.
+
+Evaluate local and external providers, multilingual retrieval and ranking separately. Compare the top five results, latency and indexing costs against the full-text baseline using literal identifiers, paraphrases and English and Myanmar queries.
+
 ## Related document discovery
 
 D085 gives the agent control over which connections to follow. A related-document request lists accessible neighbors without fetching their bodies, embedded visuals or further connections. The agent can stop at the list or explicitly request an outline, section or complete document. Check current user permissions and token scope on every request.
@@ -61,6 +75,10 @@ Proposed initial list fields are document ID, title and optional connection labe
 D086 separates reading from writing. Search the connected project by default. Agents may also consult authorized workspace standards, global guides and explicitly configured related projects. Configuration selects context within the user's current permissions and personal token scope.
 
 For example, a Travel agent can consult a configured Payment Gateway project while drafting a Travel guide. Write to Travel by default. Writing to Payment Gateway requires an explicit user instruction naming the destination and write access for both the user and token. Repository sync tokens remain limited to their own mapping under D076.
+
+## When should an agent update documentation?
+
+D115 defines [three update modes](cli-and-mcp.md#will-my-agent-update-the-docs-after-a-code-change). Use the repository override when present, otherwise the project setting, falling back to `suggest`. For implementation-only requests, check for changes to documented behavior such as API contracts, business rules, configuration or architecture before loading templates or fetching documents. Skip unrelated changes. Explicit documentation requests already cover delivery through the configured workflow under D041. Keep local-only drafts local. All modes respect D086, D093, D109 and D111.
 
 ## AI publishing policies
 
@@ -124,12 +142,12 @@ Restore the selected revision’s DocEnv-managed diagrams, drawings, images, att
 
 ## Connecting a repository
 
-Confirmed in D077. These commands describe the planned CLI.
+See [the Go CLI and MCP walkthrough](cli-and-mcp.md) for the architecture and team setup agreed in D077 and D102–D118. These commands illustrate the planned CLI.
 
-1. Run `npx docenv init` in the source repository. Enter the DocEnv server URL and a personal token, then select an accessible project.
-2. Confirm the detected repository name, documentation directory and sync branch. Save the stable repository mapping and non-secret settings in `.docenv/config.json`.
-3. Download documentation templates to `.docenv/templates/`. Offer to install `.agents/skills/docenv/SKILL.md` and add DocEnv guidance to `AGENTS.md` while preserving existing instructions.
-4. Share the configuration, templates and opted-in instructions through Git. After cloning, teammates run `npx docenv login` with their own credentials and reuse the mapping.
+1. Run `npx docenv init` in the source repository. Confirm the DocEnv server URL, reuse the current login or authenticate with SSH or a personal token and select one accessible primary project. Related projects are optional and follow D086.
+2. Confirm the repository name. Hybrid is the default under D106. For optional sync, confirm the detected `docs/` directory or choose a custom path and select the sync branch. Offer a separate opt-in for the root `README.md`. Allow setup to continue without configuring sync or creating a documentation directory. Save the stable repository mapping and non-secret settings in `.docenv/config.json`. Initialization uploads no documents.
+3. Download documentation templates to `.docenv/templates/`. Offer [Codex, Claude Code and generic AGENTS.md](cli-and-mcp.md#which-agent-files-will-setup-offer) individually or together. Allow skipping agent setup. Use [managed instruction blocks](cli-and-mcp.md#what-happens-to-our-existing-instructions) and one shared `.docenv/instructions.md` under D114.
+4. Share the configuration, templates and opted-in instructions through Git. After cloning, teammates reuse the mapping and their own login for that server. Run `npx docenv login` only when the server needs a new login.
 
 Build CLI setup first. Later, project admins can manage connected repositories, issue repository tokens and inspect sync status in the web UI through the same APIs.
 
@@ -160,13 +178,36 @@ mode: extend
 
 The mode applies to template composition only. Section-by-section merging is deferred.
 
+## File selection
+
+Under D107, dry runs, manual sync and CI apply both `.gitignore` and `.docenvignore` to eligible Markdown. An exclusion from either file wins. Opting into the root `README.md` still respects both filters.
+
+D108 and D110 define [the source states](cli-and-mcp.md#how-do-i-know-whether-a-document-is-current). Preview exclusions during a dry run without changing status. On sync, mark a previously published file **Sync paused** if either ignore file excludes it. Keep its last published version and existing permissions. Reserve **Source missing** for missing sources under D074. When an eligible file returns, reuse its mapping and mark it **Synced** after successful synchronization, even if its content hash is unchanged.
+
 ## Sync triggers
 
-Confirmed in D075. The planned CLI supports manual and automatic sync.
+D075 and D109 cover manual and automatic sync. Manual sync reads the current commit (`HEAD`) by default, including when the index or working directory has changes. Use `--working-tree` explicitly to read current files on disk, including eligible untracked files. Both modes respect file selection rules. CI always uses the checked-out commit.
 
 - Run `npx docenv sync --dry-run` to preview creations, updates, unchanged files, missing sources and possible renames without changing DocEnv.
-- Run `npx docenv sync` to apply changes manually.
+- Run `npx docenv sync` to publish committed documentation manually.
+- Use `npx docenv sync --working-tree --dry-run` to preview local changes before publishing with `npx docenv sync --working-tree`.
 - Configure CI to run the same command after a push or merge to the repository’s selected branch, such as `main` or `develop`. Changes on other branches do not trigger automatic sync.
+
+### Protecting a working-tree publication
+
+D110 applies per file to incoming committed content, including manual sync and CI. Keep the last Git content hash and the pending published hash separately. For a newly published untracked file, the previous Git state is absence. Evaluate eligible files before applying ordinary update or missing-source rules.
+
+| Incoming Git state while pending | Outcome |
+| --- | --- |
+| Matches the pending publication | Clear **Pending Git sync** and record the match without another content revision. |
+| Matches the previous Git state, including absence for a new file | Skip this file and keep the publication protected. |
+| Differs from both | Report a conflict and preserve the published content until Git matches or a developer explicitly resolves it. |
+
+Continue processing unaffected files. A dry run previews these outcomes without clearing protection. Ordinary Git changes and reverts resume after protection ends.
+
+### Resolving a conflict
+
+D111 defines [interactive resolution](cli-and-mcp.md#how-will-i-resolve-a-conflict) through `docenv resolve`. Review one file at a time. Show both sources clearly and preserve the current publication while the user reviews, edits locally or skips. Only an explicit choice can replace protected content with a divergent Git version. AI suggestions require explicit human approval. CI reports conflicts without prompting and continues processing unaffected files.
 
 Defer local watch mode.
 
@@ -200,13 +241,20 @@ Open questions include how to handle a file moved and edited in the same commit,
 
 Run this trial once one-way sync is implemented. Use a disposable local DocEnv project and a temporary copy of this repository's docs directory for edits.
 
-- Initialize the temporary repository with existing agent instructions. Verify they survive setup, inspect the Git diff for secrets and test login from a second clone without creating another mapping.
+- Compare the default list with `docenv docs list --json --fields id,title`. Parse the result as JSON and verify only the requested fields appear. Check quiet and color-free output. Trigger a conflict in JSON mode and verify a predictable exit code, no prompt and no implicit approval.
+- Run the same API contract change under each update mode. Check project inheritance and repository overrides, an explicit documentation request, a local-only draft and an internal refactor. Confirm automatic mode respects read-only access and stops at unresolved conflicts.
+- Try each agent integration alone, all three together and no integrations. Check that Codex and generic setup share one DocEnv section, both coding tools reference the same standards and skipping leaves all agent files untouched.
+- Run setup twice with existing `AGENTS.md` and `CLAUDE.md`. Check for one managed block per selected file pointing to the same shared instructions. Edit a block and decline its replacement. Check that the file stays unchanged. Remove the integration and verify all surrounding team instructions survive.
+- Initialize the temporary repository with existing agent instructions. Verify they survive setup, inspect the Git diff for secrets and test login from a second clone without creating another mapping. Switch to a second repository on the same server and check that the project changes without another login. Verify that a different server never receives the first server’s credentials.
 - Add a local override and update a shared template on the server. Confirm the CLI reports the new version without changing files. Run the pull command and check that only the inherited template changes in the Git diff.
 - Test both omitted mode and explicit `mode: extend`. Verify inherited sections appear first, followed by the local sections. Switch to `mode: replace` and verify only local sections appear, including after a pull.
 - Verify an explicit choice wins over existing metadata, and metadata wins over an inferred match. Try a new API handoff with no metadata and an unrelated note with no matching template. Check that the agent loads only the relevant template files and leaves the note as ordinary Markdown.
 - Test front matter and plain Markdown copies with and without headings. Verify title and preview fallbacks, hidden metadata and unchanged source files.
 - Test Mermaid after a paragraph and at the start of a file. Verify reading order, automatic links, standalone display and read-only source. Confirm separate visual files are excluded.
 - Add a screenshot and drawing in DocEnv. Test default panel and optional inline placement. Move a linked paragraph, lightly rewrite it, duplicate it with indistinguishable context and finally remove it. Verify confident matches reconnect, unresolved links show **Needs relinking**, and manual repair survives the next sync. Confirm the visuals and their other links survive throughout.
+- Initialize with sync deferred and verify no documentation folder is created or uploaded. Configure `docs/`, then preview twice. The root `README.md` should appear only after explicit inclusion.
+- Exclude one local Markdown file via `.gitignore`, a tracked draft via `.docenvignore` and a third file via both. Verify preview and sync skip all three. Remove only one of the overlapping exclusions and check the third file stays excluded.
+- After publishing a test file, add it to `.docenvignore`, edit it and preview again. Verify no new content is uploaded. Apply sync and check **Sync paused**, unchanged access and the previous content. Remove the exclusion and sync again. Verify **Synced**, updated content and the same URL, history and connections. Repeat without editing the file and verify status resumes without a new content revision.
 - Preview the Markdown files to send. Check that credentials, source code and unrelated files are excluded.
 - Sync the docs. Open the decision log, the API handoff and this plan. Check headings, tables, lists, relative links and access from a second account.
 - Move two cards and connect them. Repeat the same sync. Expect no duplicate cards or content changes.
@@ -227,5 +275,8 @@ Run this trial once one-way sync is implemented. Use a disposable local DocEnv p
 - Once MCP is available, connect the integration plan to the decision log and another document. Verify discovery returns a list without loading either body. Request one section and confirm the other document stays unread. Revoke access and verify subsequent requests disclose no restricted content.
 - Verify repository content is read-only in DocEnv. Try a revoked token and a different project. Expect no writes. Retry after an interrupted send and check for duplicates.
 - Remove a test user's project access and verify their personal token loses access. Verify the repository token still syncs its own files, cannot access another repository in the same project and cannot use MCP or manage permissions.
+- Publish a modified file and a new file from the working tree. Sync the previous Git state with an unrelated change. Verify only the unrelated change lands. Try divergent content and confirm the conflict preserves both pending publications. Preview matching content and verify only a real sync clears the indicators without duplicate revisions.
+- Exercise each resolution choice on a conflicting file. Verify that viewing a diff, skipping and receiving an AI suggestion leave published content unchanged. Require explicit human approval for an AI resolution. Confirm that accepting Git preserves history and keeping DocEnv preserves protection. Verify that CI still processes an unrelated file.
+- Stage a draft, edit it again on disk and add an untracked Markdown file. Verify the default preview uses the committed content and the working-tree preview uses the latest on-disk content plus the new file. Confirm both exclude ignored files. Confirm CI skips local changes.
 - Verify the dry run leaves DocEnv unchanged. In a test pipeline, check that a feature branch skips automatic sync and merging into the configured branch runs it.
 - Record results and gaps here before enabling any automatic sync.
