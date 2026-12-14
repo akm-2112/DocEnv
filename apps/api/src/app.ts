@@ -3,6 +3,8 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
+import { registerAiPolicy } from './ai-policy.js'
+import { aiAccess, personalAccess, registerPersonalTokens } from './personal-tokens.js'
 import { registerAuth, type AuthConfig } from './auth.js'
 import { registerRevisionRetention } from './revision-retention.js'
 import { registerRevisionScheduler } from './revision-scheduler.js'
@@ -77,9 +79,28 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
 
   async function requireSession(request: FastifyRequest, reply: FastifyReply) {
     reply.header('Cache-Control', 'no-store')
+    if (request.headers.authorization !== undefined) {
+      reply.code(403).send({ message: 'This operation requires a browser session' })
+      return null
+    }
     const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) })
     if (!session) reply.code(401).send({ message: 'Sign in to continue' })
     return session
+  }
+
+  async function requireProjectRead(request: FastifyRequest, reply: FastifyReply, projectId: string) {
+    if (request.headers.authorization === undefined) {
+      const session = await requireSession(request, reply)
+      return session && { user: session.user, grant: null }
+    }
+    const principal = await personalAccess(database, request, reply)
+    if (!principal) return null
+    const grant = principal.projects.find(item => item.projectId === projectId.toLowerCase())
+    if (!grant) {
+      reply.code(404).send({ message: 'Project not found' })
+      return null
+    }
+    return { user: { id: principal.userId }, grant }
   }
 
   async function findAdminWorkspaces(userId: string) {
@@ -101,16 +122,26 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     return { workspaceId: workspaces[0].workspace_id, userId: session.user.id }
   }
 
+  registerPersonalTokens(app, database, authConfig.origin, projectAccess, requireSession)
+  registerAiPolicy(app, database, authConfig.origin, requireAdminWorkspace)
+
   app.get('/health', async () => {
     return { status: 'ok' }
   })
 
   app.get('/projects', async (request, reply) => {
     try {
+      if (request.headers.authorization !== undefined) {
+        const principal = await personalAccess(database, request, reply)
+        if (!principal) return reply
+        return { projects: principal.projects.map(grant => ({
+          id: grant.projectId, name: grant.name, aiAccess: aiAccess(grant),
+        })) }
+      }
       const session = await requireSession(request, reply)
       if (!session) return reply
-      const result = await database.query<{ id: string; name: string; canManageInvites: boolean; preview: ProjectPreview }>(
-        `SELECT p.id, p.name, (m.role = 'admin') AS "canManageInvites",
+      const result = await database.query<{ id: string; name: string; canManageInvites: boolean; canEdit: boolean; preview: ProjectPreview }>(
+        `SELECT p.id, p.name, (m.role = 'admin') AS "canManageInvites", COALESCE(g.role = 'edit', false) AS "canEdit",
            json_build_object(
              'cards', COALESCE((SELECT json_agg(json_build_object('id', d.id, 'x', d.canvas_x, 'y', d.canvas_y)
                                                ORDER BY d.created_at, d.id)
@@ -133,12 +164,22 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
 
   app.get<{ Params: { projectId: string } }>('/projects/:projectId', async (request, reply) => {
     try {
-      const session = await requireSession(request, reply)
+      const session = await requireProjectRead(request, reply, request.params.projectId)
       if (!session) return reply
 
       const { projectId } = request.params
       if (!projectIdSchema.safeParse(projectId).success) {
         return reply.code(404).send({ message: 'Project not found' })
+      }
+      const grant = session.grant
+      if (grant) {
+        const documents = await database.query(
+          'SELECT id, title, ai_policy FROM documents WHERE project_id = $1 ORDER BY created_at, id', [projectId],
+        )
+        return {
+          id: grant.projectId, name: grant.name, aiAccess: aiAccess(grant),
+          documents: documents.rows.map(doc => ({ id: doc.id, title: doc.title, aiAccess: aiAccess(grant, doc.ai_policy) })),
+        }
       }
       const result = await database.query<{ id: string; name: string; role: 'view' | 'edit'; documents: CanvasDocumentCard[]; connections: CanvasConnection[] }>(
         `SELECT p.id, p.name, COALESCE(g.role, 'view') AS role,
@@ -169,7 +210,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   }
 
   app.post<{ Params: { projectId: string } }>('/projects/:projectId/search', async (request, reply) => {
-    const session = await requireSession(request, reply)
+    const session = await requireProjectRead(request, reply, request.params.projectId)
     if (!session) return reply
     const { projectId } = request.params
     if (!projectIdSchema.safeParse(projectId).success || !await readProjectRole(session.user.id, projectId)) {
@@ -412,7 +453,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   for (const path of ['outline', 'sections/:sectionId']) {
     app.get<{ Params: DocumentParams & { sectionId?: string } }>(
       '/projects/:projectId/documents/:documentId/' + path, async (request, reply) => {
-        const session = await requireSession(request, reply)
+        const session = await requireProjectRead(request, reply, request.params.projectId)
         if (!session) return reply
         const { projectId, documentId, sectionId } = request.params
         const missing = { message: 'Document or section not found. Refresh the outline.' }
@@ -443,7 +484,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
 
   app.get<{ Params: DocumentParams }>('/projects/:projectId/documents/:documentId/content', async (request, reply) => {
     try {
-      const session = await requireSession(request, reply)
+      const session = await requireProjectRead(request, reply, request.params.projectId)
       if (!session) return reply
       const { projectId, documentId } = request.params
       if (!projectIdSchema.safeParse(projectId).success || !projectIdSchema.safeParse(documentId).success) {

@@ -23,6 +23,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/013_document_revi
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/014_automatic_revisions.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/015_revision_retention.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/016_revision_restore.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/017_personal_access_tokens.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -66,7 +67,17 @@ View and Edit sessions can read these routes under `/projects/:projectId/documen
 
 IDs are scoped to a document. The editor stores them in Yjs heading attributes and the API validates uniqueness on save. Opening an older document or reading its sections initializes missing IDs under the document lock. This may advance the live version once without scheduling a human revision. No SQL migration is needed. Markdown import creates new identities and export omits them. Keep the rich heading block when moving a section inside DocEnv.
 
-These endpoints provide session-based reads. AI credentials and section writes are still pending.
+## Personal access tokens and AI permissions
+
+Migration 017 adds personal tokens and AI policies. Use a signed-in browser session for management.
+
+- `POST /personal-access-tokens` accepts `{"name":"Docs assistant","days":30,"projects":[{"projectId":"<uuid>","scope":"read"}]}`. Choose 1–100 distinct projects. The scope defaults to `read`. Selecting `write` requires Edit access. Lifetime defaults to 30 days and accepts 1–365 days. The 201 response contains the only copy of `secret`. PostgreSQL stores its SHA-256 digest.
+- `GET /personal-access-tokens` lists your unrevoked tokens, including expired ones. `DELETE /personal-access-tokens/:id` revokes your token immediately.
+- Workspace admins can use `GET /projects/:projectId/ai-policy` to inspect the project and document policies. PATCH the same route with `{"policy":"direct"}` or `{"policy":"read-only"}` for the project. Include `documentId` to set a document to `inherit` or `read-only`. Defaults are Direct and Inherit. Human editing is unaffected.
+
+Send `Authorization: Bearer <secret>` on each request. Token reads support `GET /projects`, `GET /projects/:projectId`, `POST /projects/:projectId/search` and the document GET routes for `/content`, `/outline` and `/sections/:sectionId`. Project discovery returns IDs, names and effective `aiAccess`. Project detail also lists document IDs, titles and their effective access. Invalid, expired or revoked credentials return 401. Out-of-scope projects return 404. A session cookie cannot expand bearer access.
+
+The API checks current account access on each request. A reported `write` requires an Edit grant, write scope, Direct policy and no document restriction. This indicates eligibility for future section updates. **All current bearer operations are read-only.** Collaboration, restore, token management and administration require human sessions.
 
 ## Document revision checkpoints
 

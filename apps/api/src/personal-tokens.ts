@@ -1,0 +1,113 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import type { Pool } from 'pg'
+import { z } from 'zod'
+import { transaction } from './revision-storage.js'
+
+type Session = (request: FastifyRequest, reply: FastifyReply) => Promise<{ user: { id: string } } | null>
+const tokenInput = z.object({
+  name: z.string().trim().min(1).max(80).regex(/^[^\u0000-\u001f]+$/),
+  days: z.number().int().min(1).max(365).default(30),
+  projects: z.array(z.object({
+    projectId: z.uuid().toLowerCase(), scope: z.enum(['read', 'write']).default('read'),
+  }).strict()).min(1).max(100).refine(items => new Set(items.map(item => item.projectId)).size === items.length),
+}).strict()
+const digest = (secret: string) => createHash('sha256').update(secret).digest()
+
+type Grant = { projectId: string; name: string; scope: 'read' | 'write'; policy: 'direct' | 'read-only' }
+type Principal = { tokenId: string; userId: string; projects: Grant[] }
+
+// Never turn a bearer token into a browser session. Only explicitly opted-in
+// read handlers use this identity. A future writer must recheck under its lock.
+export async function personalAccess(database: Pool, request: FastifyRequest, reply: FastifyReply) {
+  reply.header('Cache-Control', 'no-store')
+  const match = /^Bearer (docenv_pat_[A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? '')
+  if (match) {
+    const { rows: [principal] } = await database.query<Principal>(
+      `SELECT t.id AS "tokenId", t.user_id AS "userId", COALESCE((
+         SELECT json_agg(json_build_object('projectId', p.id, 'name', p.name,
+           'scope', CASE WHEN s.scope = 'write' AND g.role = 'edit' THEN 'write' ELSE 'read' END,
+           'policy', p.ai_policy) ORDER BY p.name, p.id)
+         FROM personal_token_projects s JOIN projects p ON p.id = s.project_id
+         JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = t.user_id
+         LEFT JOIN project_access_grants g ON g.project_id = p.id AND g.workspace_id = m.workspace_id AND g.user_id = m.user_id
+         WHERE s.token_id = t.id AND (m.role = 'admin' OR g.role IS NOT NULL)
+       ), '[]') AS projects
+       FROM personal_access_tokens t WHERE t.digest = $1 AND t.revoked_at IS NULL AND t.expires_at > now()`,
+      [digest(match[1])],
+    )
+    if (principal) return principal
+  }
+  reply.header('WWW-Authenticate', 'Bearer').code(401).send({ message: 'Invalid or expired access token' })
+  return null
+}
+
+export function aiAccess(grant: Grant, documentPolicy = 'inherit') {
+  return grant.scope === 'write' && grant.policy === 'direct' && documentPolicy === 'inherit' ? 'write' : 'read'
+}
+
+export function registerPersonalTokens(app: FastifyInstance, database: Pool, origin: string,
+  projectAccess: string, requireSession: Session) {
+  const base = '/personal-access-tokens'
+  app.get(base, async (request, reply) => {
+    const session = await requireSession(request, reply)
+    if (!session) return reply
+    const result = await database.query(
+      `SELECT t.id, t.name, t.created_at AS "createdAt", t.expires_at AS "expiresAt",
+         t.expires_at <= now() AS expired, COALESCE((
+           SELECT json_agg(json_build_object('projectId', s.project_id, 'scope', s.scope) ORDER BY s.project_id)
+           FROM personal_token_projects s WHERE s.token_id = t.id
+         ), '[]') AS projects
+       FROM personal_access_tokens t WHERE t.user_id = $1 AND t.revoked_at IS NULL ORDER BY t.created_at DESC`,
+      [session.user.id],
+    )
+    return { tokens: result.rows }
+  })
+
+  app.post(base, async (request, reply) => {
+    if (request.headers.origin && request.headers.origin !== origin) return reply.code(403).send({ message: 'Origin is not allowed' })
+    const session = await requireSession(request, reply)
+    if (!session) return reply
+    const input = tokenInput.safeParse(request.body)
+    if (!input.success) return reply.code(400).send({ message: 'Check the name, expiration and project scopes.' })
+    const { name, days, projects } = input.data
+    const id = randomUUID()
+    const secret = 'docenv_pat_' + randomBytes(32).toString('base64url')
+    const token = await transaction(database, async client => {
+      const allowed = await client.query(
+        `SELECT p.id, g.role ${projectAccess} AND p.id = ANY($2::uuid[])`,
+        [session.user.id, projects.map(item => item.projectId)],
+      )
+      if (!projects.every(item => allowed.rows.some(row =>
+        row.id === item.projectId && (item.scope === 'read' || row.role === 'edit')))) return null
+      const { rows: [created] } = await client.query(
+        `INSERT INTO personal_access_tokens(id, user_id, name, digest, expires_at)
+         VALUES ($1, $2, $3, $4, now() + make_interval(days => $5))
+         RETURNING id, name, created_at AS "createdAt", expires_at AS "expiresAt"`,
+        [id, session.user.id, name, digest(secret), days],
+      )
+      await client.query(
+        `INSERT INTO personal_token_projects(token_id, project_id, scope)
+         SELECT $1, * FROM unnest($2::uuid[], $3::text[])`,
+        [id, projects.map(item => item.projectId), projects.map(item => item.scope)],
+      )
+      return created
+    })
+    if (!token) return reply.code(403).send({ message: 'A selected project or scope is unavailable.' })
+    return reply.code(201).send({ ...token, projects, expired: false, secret })
+  })
+
+  app.delete<{ Params: { id: string } }>(base + '/:id', async (request, reply) => {
+    if (request.headers.origin && request.headers.origin !== origin) return reply.code(403).send({ message: 'Origin is not allowed' })
+    const session = await requireSession(request, reply)
+    if (!session) return reply
+    const id = z.uuid().safeParse(request.params.id)
+    if (!id.success) return reply.code(404).send({ message: 'Token not found' })
+    const result = await database.query(
+      'UPDATE personal_access_tokens SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL',
+      [id.data, session.user.id],
+    )
+    if (!result.rowCount) return reply.code(404).send({ message: 'Token not found' })
+    return reply.code(204).send()
+  })
+}
