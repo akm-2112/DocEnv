@@ -1,7 +1,7 @@
 # AI integration and repository sync
 
 Planning notes for the work after the Version 1 editor trial. Updated 2026-12-14.
-Personal tokens, scoped reads and AI policy controls are available locally. Section writes, repository tokens, CLI, sync and MCP tools are planned.
+Personal tokens, scoped reads, AI policies and [section updates](ai-section-updates.md) are available locally. Repository tokens, CLI, sync and MCP tools are planned.
 
 ## Write once, share with the team
 
@@ -116,7 +116,7 @@ Restore the selected revision’s DocEnv-managed diagrams, drawings, images, att
 1. Build [document revision history and recovery](revision-history.md). Verify comparison, permissions and restore behavior with live editors.
 2. Add revocable personal and repository tokens. Check the user's current access, project scope and operation scope on each personal token request. Limit repository tokens to their mapping.
 3. Add document APIs, stable section IDs and hierarchical outlines.
-4. Add CLI initialization, templates and agent skills.
+4. Add CLI initialization, SSH authentication alongside personal tokens, templates and agent skills. See D102.
 5. Implement one-way repository sync for opted-in Markdown. Keep local drafts local. Report success only after server confirmation and retain source files for retries.
 6. Add MCP discovery and reading, then authorized direct updates after the recovery trial passes. Check expected versions and stop on unresolved conflicts.
 7. Automate sync on the configured branch using a dedicated repository token. Avoid sending the same change through two routes.
@@ -174,7 +174,7 @@ Defer local watch mode.
 
 Confirmed in D050 and D076. Both token types support the local CLI. Neither can manage permissions.
 
-In the workspace, open the key icon and choose **New token**. Select projects individually and copy the secret once. Tokens expire after 30 days by default. Revoke a token from the same dialog. Workspace admins can open a project's **AI permissions** menu to set Direct or Read only and restrict individual documents. Write scope records eligibility for a future section update. Today agents can discover projects, search and read content, outlines and sections. See the [API reference](../apps/api/README.md#personal-access-tokens-and-ai-permissions).
+In the workspace, open the key icon and choose **New token**. Select projects individually and copy the secret once. Tokens expire after 30 days by default. Revoke a token from the same dialog. Workspace admins can open a project's **AI permissions** menu to set Direct or Read only and restrict individual documents. Agents can discover projects, search and read content, outlines and sections. Write scope also permits section updates where account access and policy allow them. See the [API reference](../apps/api/README.md#personal-access-tokens-and-ai-permissions).
 
 | Token | Intended use | Access boundary |
 | --- | --- | --- |

@@ -13,6 +13,7 @@ The product name is undecided. This repository contains the planning documents a
 - [Version 1 UI and UX decisions](docs/version-1-ui-ux.md) for the workspace, canvas, editor, and motion.
 - [Open questions](docs/open-questions.md): proposals and questions still to explore.
 - [Revision history architecture](docs/revision-history.md) describes the current save path and proposed recovery design.
+- [How an AI agent updates one section](docs/ai-section-updates.md) walks through permissions, conflicts and recovery.
 - [AI integration and repository sync](docs/ai-and-repository-sync.md) covers standards, publishing routes and the planned trial with DocEnv’s own docs.
 - [API documentation walkthrough](docs/workflow-api-handoff.md): one complete workflow and the gaps it exposes.
 - [Collaboration prototype](prototype/README.md): how to try the canvas and editor in two browser sessions.

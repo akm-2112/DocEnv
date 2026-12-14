@@ -107,6 +107,7 @@ On 2026-11-22, D038–D042 record the local-first documentation workflow, and D0
 | D099 | Group history by date and consecutive automatic human snapshots within each hour. Support named checkpoints and source filters. | Keep individual revisions accessible. Show named checkpoints, AI updates, syncs and restores as separate entries within each date. |
 | D100 | Open history from the save area in full screen. Keep previews stable during live edits. Back or Escape returns to the latest document in the previous layout and reading position. | Use a bottom sheet for the phone timeline. See [navigation and motion](revision-history.md#navigation-and-motion) for initial timings. |
 | D101 | Confirm restoration in a centered dialog with revision details, recovery information, active editor warnings and explicit action labels. | Reject stale previews, prevent repeat submissions and notify collaborators. See [restore confirmation](revision-history.md#restore-confirmation). |
+| D102 | Add SSH key authentication when implementing the CLI. Keep personal tokens available. | Apply project scopes, current user access and AI policies to both methods. The SSH login protocol is still to be designed. |
 
 ## Revision architecture
 
