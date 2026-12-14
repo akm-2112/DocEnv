@@ -1,0 +1,75 @@
+# Your first DocEnv CLI command
+
+The first Go milestone runs locally. Try help or check the version without a DocEnv account, project or running server. Repository detection, login, document commands, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
+
+## How do I run it?
+
+From the repository root, use Go 1.22 or newer. The first build may download Cobra and its dependencies.
+
+```sh
+cd apps/cli
+go build -trimpath -o bin/docenv ./cmd/docenv
+./bin/docenv --help
+./bin/docenv version
+./bin/docenv version --json
+```
+
+Running the binary without arguments also prints help. Both `--version` and `-v` print the same readable version as `version`. The JSON flag belongs to the `version` command.
+
+```text
+$ ./bin/docenv version
+docenv dev
+$ ./bin/docenv version --json
+{"version":"dev"}
+```
+
+The local build uses `dev` until a release build supplies a version. The executable stays in the ignored `bin/` directory. Nothing is installed globally.
+
+## What happens when I type version --json?
+
+Imagine following this command from your terminal to the single line of JSON it returns.
+
+```mermaid
+flowchart TD
+    Start[Terminal runs docenv version --json] --> Main[main.go creates the root command]
+    Main --> Root[root.go registers version]
+    Root --> Parse[Cobra parses the command and flags]
+    Parse --> Version[version.go runs the command]
+    Version --> Output[output.go formats the result]
+    Output --> Stdout[JSON on standard output]
+    Parse -->|Invalid arguments| Error[main.go prints to standard error and exits 1]
+```
+
+1. Start in [cmd/docenv/main.go](cmd/docenv/main.go). The Go runtime calls `main()`. We pass the version string into `command.NewRoot` and call `Execute()`. If a command returns an error, this is the one place that prints it and exits with status 1.
+2. Open [internal/command/root.go](internal/command/root.go). Think of the root as a router. It registers `version`, describes the CLI, and displays help when no command is supplied. The two silence settings let our entry point report an error once.
+3. Follow [internal/command/version.go](internal/command/version.go). Cobra stores the parsed flag in `asJSON` through the pointer `&asJSON`. The `RunE` function runs after argument validation and returns any error from formatting the version.
+4. Finish in [internal/output/output.go](internal/output/output.go). The function takes an `io.Writer`, so the caller chooses where the result goes. A terminal gets standard output. A test can supply a memory buffer. The JSON field tag gives the public key its lowercase spelling, `version`.
+
+The [module file](go.mod) records the Go module path, language version and dependencies. Cobra is the only direct dependency. [go.sum](go.sum) records checksums. Commit both files with dependency changes.
+
+## How do we check it?
+
+Run these commands inside `apps/cli`.
+
+```sh
+go mod verify
+go test ./...
+go vet ./...
+```
+
+The [command tests](internal/command/root_test.go) build a fresh command tree per invocation. They check help, version aliases, JSON parsing, invalid arguments and output failures. Try `./bin/docenv version extra` to see the error path. It should leave standard output empty.
+
+## How fast is this build?
+
+Measured on an Apple M1 running macOS 27.2.1 with Go 1.27.0, darwin/arm64. The development binary used the build command above. Measurements are for this machine and this milestone only.
+
+| Check | Result |
+| --- | ---: |
+| `version` median | 4.08 ms |
+| `version --json` median | 4.16 ms |
+| `--help` median | 4.08 ms |
+| Executable | 6,852,402 bytes |
+| Gzip compressed executable | 3,703,853 bytes |
+| Peak resident memory for one `version` run | 5,586,944 bytes |
+
+Each median covers 30 warm launches of the executable from an empty temporary directory with a temporary home. Python timed process launch through exit with output captured. Build time, downloads and network calls are outside these measurements. The memory sample came from `/usr/bin/time -l`. A separate network-blocked smoke test checked help, version, JSON and invalid commands without creating files in the temporary directory.

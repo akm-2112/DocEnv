@@ -2,7 +2,7 @@
 
 **We chose Go for both.** The plan is to ship one executable called `docenv`. You can run a command in a terminal, or your AI application can start the same executable in Model Context Protocol (MCP) server mode.
 
-[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The commands below illustrate the proposed experience. The CLI and MCP server are still to be built.
+[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [first Go CLI build](../apps/cli/README.md) supports help and version output, including JSON. The remaining commands and MCP server are planned.
 
 ## Why choose Go?
 
@@ -16,7 +16,7 @@ When an AI application keeps the MCP server running, startup happens once. Then 
 
 Under D118, Cobra handles the command tree, flags and help. Start with the Go standard library for HTTP, JSON and local files. Add another dependency only when a specific requirement justifies its cost.
 
-The proposed first milestone is a local `docenv version` command and `docenv --help`. Run them from an empty directory without a repository, credentials or a network connection. Test the readable version and `docenv version --json` against the same version value. Capture startup time and binary size before adding terminal effects.
+The first working milestone includes a local `docenv version` command and `docenv --help`. Run them from an empty directory without a repository, credentials or a network connection. Test the readable version and `docenv version --json` against the same version value. Capture startup time and binary size before adding terminal effects.
 
 Keep command logic separate from presentation. For example, the future sync command can report progress as files finish. The terminal can draw that progress while the JSON formatter returns a single structured result. MCP can reuse the same operation without running Cobra.
 
@@ -307,4 +307,4 @@ Measure the first local build before adding features. Record the OS, processor, 
 | Background processes left by a completed CLI command | None |
 | Unchanged files uploaded during a future sync | None |
 
-These are targets to test. We have no DocEnv CLI measurements yet. Keep routine commands free of full repository scans. Measure API latency and response size separately once we have a working client.
+Compare these targets with the [first local measurements](../apps/cli/README.md#how-fast-is-this-build). Keep routine commands free of full repository scans. Measure API latency and response size separately once we have a working client.

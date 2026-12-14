@@ -1,7 +1,7 @@
 # AI integration and repository sync
 
 Planning notes for the work after the Version 1 editor trial. Updated 2026-12-14.
-Personal tokens, scoped reads, AI policies and [section updates](ai-section-updates.md) are available locally. Repository tokens, CLI, sync and MCP tools are planned.
+Personal tokens, scoped reads, AI policies and [section updates](ai-section-updates.md) are available locally. The [local CLI](../apps/cli/README.md) supports help and version output. CLI authentication, repository tokens, sync and MCP tools are planned.
 
 ## Write once, share with the team
 
@@ -213,7 +213,7 @@ Defer local watch mode.
 
 ## Access tokens
 
-Confirmed in D050 and D076. Both token types support the local CLI. Neither can manage permissions.
+Confirmed in D050 and D076. The CLI is planned to support both token types. Neither can manage permissions.
 
 In the workspace, open the key icon and choose **New token**. Select projects individually and copy the secret once. Tokens expire after 30 days by default. Revoke a token from the same dialog. Workspace admins can open a project's **AI permissions** menu to set Direct or Read only and restrict individual documents. Agents can discover projects, search and read content, outlines and sections. Write scope also permits section updates where account access and policy allow them. See the [API reference](../apps/api/README.md#personal-access-tokens-and-ai-permissions).
 
