@@ -17,8 +17,8 @@ const digest = (secret: string) => createHash('sha256').update(secret).digest()
 type Grant = { projectId: string; name: string; scope: 'read' | 'write'; policy: 'direct' | 'read-only' }
 type Principal = { tokenId: string; userId: string; projects: Grant[] }
 
-// Never turn a bearer token into a browser session. Only explicitly opted-in
-// read handlers use this identity. A future writer must recheck under its lock.
+// Never turn a bearer token into a browser session. Only opted-in handlers
+// use this identity. Writers recheck access under the document lock.
 export async function personalAccess(database: Pool, request: FastifyRequest, reply: FastifyReply) {
   reply.header('Cache-Control', 'no-store')
   const match = /^Bearer (docenv_pat_[A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? '')

@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg'
 import { decodeState } from './document-collaboration.js'
 import { documentSchema } from './document-content.js'
-import { captureRevision, stateFields, type DocumentState } from './revision-storage.js'
+import { preserveCurrentRevision, captureRevision, stateFields, type DocumentState } from './revision-storage.js'
 
 async function assetsAvailable(client: PoolClient, projectId: string, content: string) {
   const ids = new Set<string>()
@@ -48,11 +48,7 @@ export async function restoreRevision(client: PoolClient, accessSql: string, use
     return { status: 422, body: { message: 'Invalid revision or missing project image' } }
   }
 
-  const backup = await client.query(
-    'SELECT id FROM document_revisions WHERE document_id = $1 AND revision_number = $2 AND live_version = $3 FOR SHARE',
-    [doc.id, doc.revision_number, doc.live_version],
-  )
-  const previous = backup.rows[0] ?? await captureRevision(client, doc)
+  const previous = await preserveCurrentRevision(client, doc)
   const { rows: [restored] } = await client.query<DocumentState>(
     `UPDATE documents AS d SET title = $2, collaboration_state = $3, content = $4::jsonb,
        content_version = content_version + 1, collaboration_generation = collaboration_generation + 1

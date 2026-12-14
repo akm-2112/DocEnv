@@ -3,6 +3,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
+import { registerSectionUpdates } from './section-updates.js'
 import { registerAiPolicy } from './ai-policy.js'
 import { aiAccess, personalAccess, registerPersonalTokens } from './personal-tokens.js'
 import { registerAuth, type AuthConfig } from './auth.js'
@@ -701,10 +702,12 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
 
   registerRevisionScheduler(app, database)
   registerRevisionRetention(app, database, authConfig.origin, requireAdminWorkspace)
-  registerDocumentRevisions(app, database, authConfig.origin, projectAccess, requireSession, (projectId, documentId) => {
+  function notifyDocumentChange(projectId: string, documentId: string) {
     documentEvents.publish(documentId)
     canvasEvents.publish(projectId)
-  })
+  }
+  registerSectionUpdates(app, database, authConfig.origin, notifyDocumentChange)
+  registerDocumentRevisions(app, database, authConfig.origin, projectAccess, requireSession, notifyDocumentChange)
   registerProjectImages(app, database, authConfig.origin, requireSession, readProjectRole)
   registerProjectInvites(app, database, authConfig.origin, requireAdminWorkspace)
 

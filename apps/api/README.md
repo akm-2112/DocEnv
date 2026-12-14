@@ -24,6 +24,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/014_automatic_rev
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/015_revision_retention.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/016_revision_restore.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/017_personal_access_tokens.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/018_ai_revision_attribution.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -77,7 +78,26 @@ Migration 017 adds personal tokens and AI policies. Use a signed-in browser sess
 
 Send `Authorization: Bearer <secret>` on each request. Token reads support `GET /projects`, `GET /projects/:projectId`, `POST /projects/:projectId/search` and the document GET routes for `/content`, `/outline` and `/sections/:sectionId`. Project discovery returns IDs, names and effective `aiAccess`. Project detail also lists document IDs, titles and their effective access. Invalid, expired or revoked credentials return 401. Out-of-scope projects return 404. A session cookie cannot expand bearer access.
 
-The API checks current account access on each request. A reported `write` requires an Edit grant, write scope, Direct policy and no document restriction. This indicates eligibility for future section updates. **All current bearer operations are read-only.** Collaboration, restore, token management and administration require human sessions.
+The API checks current account access on each request. A reported `write` requires an Edit grant, write scope, Direct policy and no document restriction. Section updates are the only bearer write operation. Collaboration, restore, token management and administration require human sessions.
+
+## AI section updates
+
+Apply migration 018 before starting the API. Existing write-scoped tokens can now modify eligible sections. Review tokens and AI permissions before enabling this version on a shared instance.
+
+Use a personal bearer token with `PUT /projects/:projectId/documents/:documentId/sections/:sectionId`. Send the exact string version from GET on that section and the complete replacement body as ProseMirror blocks.
+
+```json
+{
+  "expectedLiveVersion": "42",
+  "body": [{"type":"paragraph","content":[{"type":"text","text":"Returns HTTP 201."}]}]
+}
+```
+
+An empty array clears the body. The heading and all following headings stay intact. Only complete blocks between top-level heading boundaries are writable. New headings, changes spanning images or linked passages, unsafe anchors and invalid content return 422. The current route rejects documents with sync history. Repository ownership metadata is planned.
+
+A change returns 200 with `changed: true`, the new `liveVersion` and `revisionId`. An identical body returns 200 with `changed: false` and the existing version. No new revision is created for a no-op. Revision metadata includes `personalTokenId` and `sectionId` for AI changes.
+
+Missing or invalid credentials return 401, denied writes 403, unknown or out-of-scope targets 404, malformed requests 400 and stale versions 409. Re-read the latest section and reconcile before retrying. See the [walkthrough](../../docs/ai-section-updates.md).
 
 ## Document revision checkpoints
 

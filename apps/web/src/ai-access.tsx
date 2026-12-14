@@ -104,7 +104,7 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
       </select></label>
       <div>
         <strong>Project access</strong>
-        <p>Choose at least one project. Write scope is reserved for future AI updates. Only reads are available now.</p>
+        <p>Choose at least one project. Write access lets agents update sections directly where the AI policy allows it.</p>
         <div className="ai-list">
           {projects.map(project => <label className="ai-row" key={project.id}>
             <span>{project.name}</span>
@@ -165,7 +165,7 @@ export function AiPermissions({ projectId, busy, setBusy, onSessionExpired }: Pr
   }
   if (!data) return <p role="status">{error || 'Loading permissions…'}</p>
   return <div className="ai-settings">
-    <p>Direct allows future AI updates when both the person and token have write access. Read-only blocks AI updates. Human editing stays unchanged.</p>
+    <p>Direct allows section updates when both the person and token have write access. Read-only blocks AI updates. Human editing stays unchanged.</p>
     <label className="ai-row"><strong>Project policy</strong>
       <select disabled={busy} value={data.policy} onChange={event => change(event.target.value)}>
         <option value="direct">Direct</option><option value="read-only">Read only</option>

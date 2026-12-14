@@ -4,7 +4,8 @@ import { initialDocumentState } from './document-content.js'
 
 export const revisionMetadata = `r.id, r.revision_number AS "revisionNumber", r.live_version AS "liveVersion",
   r.title, r.name, r.source, r.created_at AS "createdAt", r.created_by AS "createdBy",
-  r.contributor_ids AS "contributorIds", r.restored_from_id AS "restoredFromId"`
+  r.contributor_ids AS "contributorIds", r.restored_from_id AS "restoredFromId",
+  r.personal_token_id AS "personalTokenId", r.section_id AS "sectionId"`
 
 export type DocumentState = {
   id: string
@@ -37,7 +38,11 @@ export async function transaction<T>(database: Pool, work: (client: PoolClient) 
 
 // Caller holds the document row lock. A baseline can intentionally represent
 // the state immediately before the first edit in this transaction.
-export async function captureRevision(client: PoolClient, doc: DocumentState, action?: { name: string; userId: string } | { restoredFrom: string; userId: string }) {
+export async function captureRevision(client: PoolClient, doc: DocumentState, action?:
+  { name: string; userId: string } | { restoredFrom: string; userId: string } |
+  { tokenId: string; sectionId: string; userId: string }) {
+  const ai = action && 'tokenId' in action ? action : null
+  const source = !action ? 'automatic' : ai ? 'ai' : 'name' in action ? 'manual' : 'restore'
   const snapshot = doc.collaboration_state ?? initialDocumentState(doc.content)
   const { rows: [revision] } = await client.query(
     `WITH numbered AS (
@@ -46,12 +51,12 @@ export async function captureRevision(client: PoolClient, doc: DocumentState, ac
        WHERE id = $1 RETURNING id, revision_number
      )
      INSERT INTO document_revisions AS r
-       (id, document_id, revision_number, live_version, title, snapshot, source, name, created_by, contributor_ids, restored_from_id)
-     SELECT $2, id, revision_number, $3, $4, $5, $6, $7, $8, $9, $10 FROM numbered
+       (id, document_id, revision_number, live_version, title, snapshot, source, name, created_by, contributor_ids, restored_from_id, personal_token_id, section_id)
+     SELECT $2, id, revision_number, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12 FROM numbered
      RETURNING ${revisionMetadata}`,
-    [doc.id, randomUUID(), doc.live_version, doc.title, snapshot, !action ? 'automatic' : 'name' in action ? 'manual' : 'restore',
+    [doc.id, randomUUID(), doc.live_version, doc.title, snapshot, source,
       action && 'name' in action ? action.name : null, action?.userId ?? null, doc.pending_contributors,
-      action && 'restoredFrom' in action ? action.restoredFrom : null],
+      action && 'restoredFrom' in action ? action.restoredFrom : null, ai?.tokenId ?? null, ai?.sectionId ?? null],
   )
   return revision
 }
@@ -84,4 +89,12 @@ export function editDocument<T extends QueryResultRow>(
     await recordEdit(client, before, live_version, userId)
     return result
   })
+}
+
+export async function preserveCurrentRevision(client: PoolClient, doc: DocumentState) {
+  const backup = await client.query(
+    'SELECT id FROM document_revisions WHERE document_id = $1 AND revision_number = $2 AND live_version = $3 FOR SHARE',
+    [doc.id, doc.revision_number, doc.live_version],
+  )
+  return backup.rows[0] ?? await captureRevision(client, doc)
 }
