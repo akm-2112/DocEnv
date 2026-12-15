@@ -48,6 +48,20 @@ export function aiAccess(grant: Grant, documentPolicy = 'inherit') {
 
 export function registerPersonalTokens(app: FastifyInstance, database: Pool, origin: string,
   projectAccess: string, requireSession: Session) {
+  // CLI identity is bearer-only, even when a browser cookie is present.
+  app.get('/whoami', async (request, reply) => {
+    const principal = await personalAccess(database, request, reply)
+    if (!principal) return reply
+    const { rows: [identity] } = await database.query(
+      `SELECT u.id, u.name, t.expires_at AS "expiresAt"
+       FROM personal_access_tokens t JOIN "user" u ON u.id = t.user_id
+       WHERE t.id = $1 AND t.revoked_at IS NULL AND t.expires_at > now()`,
+      [principal.tokenId],
+    )
+    if (!identity) return reply.header('WWW-Authenticate', 'Bearer').code(401).send({ message: 'Invalid or expired access token' })
+    return identity
+  })
+
   const base = '/personal-access-tokens'
   app.get(base, async (request, reply) => {
     const session = await requireSession(request, reply)
