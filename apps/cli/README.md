@@ -1,6 +1,6 @@
 # Your first DocEnv CLI command
 
-The first Go milestone runs locally. Try help or check the version without a DocEnv account, project or running server. Repository detection, login, document commands, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
+Try help, version and local repository status without an account or running server. Login, document commands, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
 
 ## How do I run it?
 
@@ -12,6 +12,8 @@ go build -trimpath -o bin/docenv ./cmd/docenv
 ./bin/docenv --help
 ./bin/docenv version
 ./bin/docenv version --json
+./bin/docenv status
+./bin/docenv status --json
 ```
 
 Running the binary without arguments also prints help. Both `--version` and `-v` print the same readable version as `version`. The JSON flag belongs to the `version` command.
@@ -24,6 +26,46 @@ $ ./bin/docenv version --json
 ```
 
 The local build uses `dev` until a release build supplies a version. The executable stays in the ignored `bin/` directory. Nothing is installed globally.
+
+## How does the CLI know which project I am in?
+
+Imagine you’re working in `booking/apps/api`. You run `docenv status` and want the settings for the Booking repository. Here's how the command finds them.
+
+1. [Root](internal/repository/root.go) asks Git for the top level of the current worktree. It works inside nested folders, submodules and linked worktrees. Git must be on your PATH for this command.
+2. [Load](internal/config/config.go) reads only `.docenv/config.json` at that root. A missing file returns `nil, nil` in Go. The first value means there are no settings, and the second means nothing went wrong. A broken file returns an error instead.
+3. The [status command](internal/command/status.go) passes the result to the [formatter](internal/output/status.go). It prints the local mapping or emits a JSON object. No login, network call or repository scan is needed.
+
+### What does an unconfigured repository look like?
+
+```json
+{"root":"/work/booking","configured":false}
+```
+
+This is a successful check. Status never creates a file or changes Git. Outside a Git worktree or with invalid settings, the command exits with code 1, writes a diagnostic to standard error and leaves standard output empty.
+
+### What belongs in the file?
+
+Here is a version 1 example using illustrative IDs. Only the first four fields are required. Use real IDs for actual projects. Keep credentials out of this shared file.
+
+```json
+{
+  "version": 1,
+  "server": "https://docs.example.com",
+  "projectId": "booking",
+  "repositoryId": "booking-api",
+  "relatedProjects": ["payments"],
+  "sync": {
+    "directory": "docs",
+    "branch": "main",
+    "includeReadme": false
+  },
+  "documentation": {"updateMode": "suggest"}
+}
+```
+
+The server must be an HTTP or HTTPS URL without embedded credentials, query or fragment. Choose distinct related project IDs. Omit `sync` to defer setup. For sync, use a relative folder with forward slashes and a branch name. Root README inclusion defaults to false. Omit `documentation` to inherit the project setting or choose `manual`, `suggest` or `automatic`.
+
+The reader rejects unknown fields, files over 1 MiB and symlinks for either the settings directory or file. With valid settings, JSON output includes `root`, `configured: true` and the parsed `config`. This confirms only that the local file is readable and passes validation. Verifying server identity, project IDs, permissions and actual sync state requires future server integration.
 
 ## What happens when I type version --json?
 

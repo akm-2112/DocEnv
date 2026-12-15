@@ -2,7 +2,7 @@
 
 **We chose Go for both.** The plan is to ship one executable called `docenv`. You can run a command in a terminal, or your AI application can start the same executable in Model Context Protocol (MCP) server mode.
 
-[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [first Go CLI build](../apps/cli/README.md) supports help and version output, including JSON. The remaining commands and MCP server are planned.
+[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [Go CLI](../apps/cli/README.md) supports help, version and [offline repository status](../apps/cli/README.md#how-does-the-cli-know-which-project-i-am-in), with JSON output for version and status. The remaining commands and MCP server are planned.
 
 ## Why choose Go?
 
@@ -219,7 +219,7 @@ For example, commit an ignore rule for `docs/api/booking.md` while drafting a ch
 
 ## What if we split the application later?
 
-Start with one repository and one project. Here’s a proposed `.docenv/config.json` for the monolith, using placeholder IDs.
+Start with one repository and one project. Here’s a version 1 `.docenv/config.json` for the monolith, using placeholder IDs.
 
 ```json
 {
@@ -291,7 +291,7 @@ Build the same Go code for each supported operating system and processor. Start 
 | Proposed command | Purpose |
 | --- | --- |
 | `npx docenv init` | Try setup through npm on a machine with Node.js |
-| `docenv status` | Check the connected project and current access |
+| `docenv status` | Inspect the local project mapping. Access checks are planned. |
 | `docenv docs outline <document-id> --json` | Give an agent the heading tree |
 | `docenv mcp` | Start the MCP server when an AI application needs it |
 
