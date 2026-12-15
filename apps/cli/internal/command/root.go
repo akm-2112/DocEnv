@@ -17,6 +17,6 @@ func NewRoot(version string) *cobra.Command {
 	}
 	root.SetVersionTemplate("docenv {{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
-	root.AddCommand(newVersion(version))
+	root.AddCommand(newVersion(version), newStatus())
 	return root
 }
