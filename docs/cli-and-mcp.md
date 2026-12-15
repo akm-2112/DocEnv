@@ -2,7 +2,7 @@
 
 **We chose Go for both.** The plan is to ship one executable called `docenv`. You can run a command in a terminal, or your AI application can start the same executable in Model Context Protocol (MCP) server mode.
 
-[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [Go CLI](../apps/cli/README.md) supports help, version and [offline repository status](../apps/cli/README.md#how-does-the-cli-know-which-project-i-am-in), with JSON output for version and status. The remaining commands and MCP server are planned.
+[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [Go CLI](../apps/cli/README.md) supports help, version and [offline repository status](../apps/cli/README.md#how-does-the-cli-know-which-project-i-am-in), plus [personal token login, whoami and logout](../apps/cli/README.md#how-do-i-sign-in). The remaining commands and MCP server are planned.
 
 ## Why choose Go?
 
@@ -251,7 +251,7 @@ Imagine you signed in to `docs.company.com` while working on checkout. Your cred
 
 After cloning, run `docenv login` if you have no valid credentials for that server. A valid token missing the selected project calls for a scope check. Signing in again with that same token cannot expand its access. A teammate who clones your repo gets the mapping and uses their own permissions.
 
-**Proposed first-run behavior** — Show the server and project before using credentials. If the server URL changes in Git, ask the developer to trust the new destination before sending credentials. In unattended mode, stop until a trusted destination is configured.
+Interactive login displays the destination before token entry. Piped login requires an explicit server. Credentials stay scoped to the selected server. The proposed initialization workflow will also preview the server and project before saving the mapping.
 
 ### What if I run init again?
 

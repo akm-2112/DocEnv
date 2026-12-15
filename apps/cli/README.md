@@ -1,10 +1,10 @@
 # Your first DocEnv CLI command
 
-Try help, version and local repository status without an account or running server. Login, document commands, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
+Try help, version and local repository status without an account or running server. Personal token login is available with a running DocEnv server. Interactive initialization, SSH, document commands, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
 
 ## How do I run it?
 
-From the repository root, use Go 1.22 or newer. The first build may download Cobra and its dependencies.
+From the repository root, use Go 1.22 or newer. The first build may download Cobra, go-keyring, x/term and their dependencies.
 
 ```sh
 cd apps/cli
@@ -26,6 +26,50 @@ $ ./bin/docenv version --json
 ```
 
 The local build uses `dev` until a release build supplies a version. The executable stays in the ignored `bin/` directory. Nothing is installed globally.
+
+## How do I sign in?
+
+From the workspace, open the **key icon**, choose **New token**, select the projects you need and copy the token once. Start with read access if you only want to try signing in.
+
+Run these commands from `apps/cli`. Use the web address you open in your browser. For local development the web app forwards `/api/whoami` to the backend.
+
+```sh
+./bin/docenv login --server http://127.0.0.1:5173
+./bin/docenv whoami --server http://127.0.0.1:5173 --json
+```
+
+Check the displayed destination before pasting your personal token into the hidden prompt. For a deployed server use HTTPS. Plain HTTP is allowed only for localhost and loopback addresses. The CLI refuses redirects.
+
+### Where does the token go?
+
+```mermaid
+flowchart TD
+    Prompt[Hidden prompt or pipe] --> Login[docenv login]
+    Login --> Check[Verify with the selected DocEnv server]
+    Check -->|Accepted| Store[Save in OS credential store]
+    Check -->|Rejected| Keep[Leave previous login unchanged]
+    Store --> Who[docenv whoami]
+    Who --> Verify[Recheck identity and expiration online]
+    Logout[docenv logout] --> Remove[Remove local entry for this server]
+```
+
+Follow [the command](internal/command/auth.go) to see how it selects a server. An explicit `--server` takes priority. Inside a configured repository, omit the flag to use the server from `.docenv/config.json`. A new login for the same server replaces the previous token only after verification.
+
+The [identity client](internal/auth/server.go) sends the token as a bearer credential and checks the response. The [credential store](internal/auth/credentials.go) uses a separate entry for each normalized web address, including its port and deployment path. On macOS, look for **DocEnv CLI** in Keychain. If the operating system store is unavailable, the CLI reports an error and leaves credentials out of the repository.
+
+Two repositories on the same server share the saved login. `whoami` returns the account ID, name, server and token expiration in JSON mode. It checks your login each time. A successful identity check alone cannot establish project permissions.
+
+### Can a script sign in?
+
+Use `login --server https://docs.example.com --token-stdin --json` with a token piped from your secret manager. The explicit destination prevents a repository from choosing where a script sends the token. This still saves the verified login in the OS credential store. Avoid putting the token in command arguments, shell history or tracked files.
+
+### How do I sign out?
+
+```sh
+./bin/docenv logout --server http://127.0.0.1:5173
+```
+
+Logout works offline and removes the local entry for this server across repositories. To invalidate the token everywhere, revoke it from **Personal access tokens** in the workspace. Once revoked, `whoami` rejects it. Generate a replacement and run `login` again if needed.
 
 ## How does the CLI know which project I am in?
 
@@ -65,7 +109,7 @@ Here is a version 1 example using illustrative IDs. Only the first four fields a
 
 The server must be an HTTP or HTTPS URL without embedded credentials, query or fragment. Choose distinct related project IDs. Omit `sync` to defer setup. For sync, use a relative folder with forward slashes and a branch name. Root README inclusion defaults to false. Omit `documentation` to inherit the project setting or choose `manual`, `suggest` or `automatic`.
 
-The reader rejects unknown fields, files over 1 MiB and symlinks for either the settings directory or file. With valid settings, JSON output includes `root`, `configured: true` and the parsed `config`. This confirms only that the local file is readable and passes validation. Verifying server identity, project IDs, permissions and actual sync state requires future server integration.
+The reader rejects unknown fields, files over 1 MiB and symlinks for either the settings directory or file. With valid settings, JSON output includes `root`, `configured: true` and the parsed `config`. This confirms only that the local file is readable and passes validation. Use `whoami` to check the saved login. Project access and sync status checks are planned.
 
 ## What happens when I type version --json?
 
@@ -87,7 +131,7 @@ flowchart TD
 3. Follow [internal/command/version.go](internal/command/version.go). Cobra stores the parsed flag in `asJSON` through the pointer `&asJSON`. The `RunE` function runs after argument validation and returns any error from formatting the version.
 4. Finish in [internal/output/output.go](internal/output/output.go). The function takes an `io.Writer`, so the caller chooses where the result goes. A terminal gets standard output. A test can supply a memory buffer. The JSON field tag gives the public key its lowercase spelling, `version`.
 
-The [module file](go.mod) records the Go module path, language version and dependencies. Cobra is the only direct dependency. [go.sum](go.sum) records checksums. Commit both files with dependency changes.
+The [module file](go.mod) records the Go module path, language version and dependencies. Cobra handles command parsing, go-keyring talks to the operating system credential store and x/term handles hidden terminal input. [go.sum](go.sum) records checksums. Commit both files with dependency changes.
 
 ## How do we check it?
 
