@@ -61,8 +61,8 @@ func readToken(cmd *cobra.Command, server auth.Server, stdin, asJSON bool) (stri
 }
 
 func authCommand(action, description string) *cobra.Command {
-	var raw string
-	var asJSON, stdin bool
+	var raw, keyPath string
+	var asJSON, stdin, ssh bool
 	cmd := &cobra.Command{
 		Use: action, Short: description,
 		Args: func(_ *cobra.Command, args []string) error {
@@ -72,6 +72,9 @@ func authCommand(action, description string) *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("identity") && !ssh {
+				return errors.New("--identity requires --ssh")
+			}
 			if action == "login" && stdin && raw == "" {
 				return errors.New("--token-stdin requires an explicit --server destination")
 			}
@@ -87,7 +90,9 @@ func authCommand(action, description string) *cobra.Command {
 				return output.SignedOut(out, server.String(), asJSON)
 			}
 			var token string
-			if action == "login" {
+			if ssh {
+				token, err = server.SSHLogin(cmd.Context(), keyPath, asJSON)
+			} else if action == "login" {
 				token, err = readToken(cmd, server, stdin, asJSON)
 			} else {
 				token, err = server.Token()
@@ -110,7 +115,10 @@ func authCommand(action, description string) *cobra.Command {
 	cmd.Flags().StringVar(&raw, "server", "", "DocEnv web URL (defaults to the repository setting)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print JSON without prompting")
 	if action == "login" {
+		cmd.Flags().BoolVar(&ssh, "ssh", false, "Sign in with a registered Ed25519 key")
+		cmd.Flags().StringVarP(&keyPath, "identity", "i", "", "SSH key path (default ~/.ssh/id_ed25519), or .pub for ssh-agent")
 		cmd.Flags().BoolVar(&stdin, "token-stdin", false, "Read a token from a pipe with an explicit --server")
+		cmd.MarkFlagsMutuallyExclusive("ssh", "token-stdin")
 	}
 	return cmd
 }

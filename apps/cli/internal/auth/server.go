@@ -71,6 +71,10 @@ func (s Server) get(ctx context.Context, token, path string, limit int64, result
 		return errors.New("invalid DocEnv server address")
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	return request(req, limit, result)
+}
+
+func request(req *http.Request, limit int64, result any) error {
 	client := http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {
@@ -79,6 +83,9 @@ func (s Server) get(ctx context.Context, token, path string, limit int64, result
 	defer res.Body.Close()
 	switch res.StatusCode {
 	case http.StatusUnauthorized:
+		if req.Method == http.MethodPost {
+			return errors.New("SSH login failed. Check your registered key and server URL, then retry")
+		}
 		return errors.New("invalid, expired or revoked token. Run docenv login with a valid token")
 	case http.StatusOK:
 	default:

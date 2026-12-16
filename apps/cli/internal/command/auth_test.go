@@ -92,3 +92,47 @@ func TestLoginLifecycle(t *testing.T) {
 	}
 	invoke(true, "", "logout", "--server", api.URL)
 }
+
+func TestSSHLogin(t *testing.T) {
+	keyring.MockInit()
+	path := filepath.Join(t.TempDir(), "test key")
+	if err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "private-comment", "-f", path).Run(); err != nil {
+		t.Fatal(err)
+	}
+	secret := "docenv_pat_" + strings.Repeat("x", 43)
+	nonce := strings.Repeat("a", 43)
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]string
+		switch r.URL.Path {
+		case "/api/ssh/challenge":
+			if json.NewDecoder(r.Body).Decode(&body) != nil || len(body) != 1 || !strings.HasPrefix(body["publicKey"], "ssh-ed25519 ") || strings.Contains(body["publicKey"], "private-comment") {
+				t.Error("unexpected key")
+			}
+			fmt.Fprintf(w, `{"nonce":%q}`, nonce)
+		case "/api/ssh/verify":
+			if json.NewDecoder(r.Body).Decode(&body) != nil || body["nonce"] != nonce || !strings.HasPrefix(body["signature"], "-----BEGIN SSH SIGNATURE-----") {
+				t.Error("invalid proof")
+			}
+			fmt.Fprintf(w, `{"secret":%q}`, secret)
+		case "/api/whoami":
+			if r.Header.Get("Authorization") != "Bearer "+secret {
+				t.Error("missing session")
+			}
+			fmt.Fprint(w, `{"id":"1","name":"Test User","expiresAt":"2099-01-01T00:00:00Z"}`)
+		default:
+			t.Error("unexpected request")
+		}
+	}))
+	defer api.Close()
+	for i, args := range [][]string{{"login", "--ssh", "-i", path}, {"whoami"}, {"login", "--ssh", "--token-stdin"}, {"login", "-i", path}} {
+		root := command.NewRoot("dev")
+		var out bytes.Buffer
+		root.SetOut(&out)
+		root.SetErr(&out)
+		root.SetArgs(append(args, "--server", api.URL, "--json"))
+		err := root.Execute()
+		if (err == nil) != (i < 2) || strings.Contains(out.String(), secret) {
+			t.Fatalf("case %d failed: %v", i, err)
+		}
+	}
+}
