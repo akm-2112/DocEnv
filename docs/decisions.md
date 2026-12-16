@@ -124,6 +124,9 @@ On 2026-11-22, D038–D042 record the local-first documentation workflow, and D0
 | D116 | Let project administrators designate essential context for agents. Present a lightweight list of authorized documents with IDs, titles, descriptions and versions. | Agents consider this list first, then discover other documents on demand. Fetch relevant sections selectively under D085–D086. |
 | D117 | Use indexed PostgreSQL full-text search by default. Offer optional hybrid search with pgvector for semantic matches. | The default installation needs no vector extension or embedding provider. Share permission checks and search behavior across the web app, CLI and MCP. |
 | D118 | Use Cobra for the Go CLI and prefer the Go standard library for HTTP, JSON, configuration and filesystem operations. | Keep dependencies minimal. Add richer terminal styling and animation later while preserving the machine-readable output agreed in D112. |
+| D119 | Plan agent handoffs using a task and stable references. Fetch only the context needed under the recipient’s permissions. | A new agent can work from current shared knowledge without copying a conversation or sharing a credential. |
+| D120 | Separate approved agent instructions and standards from ordinary document content. | Treat imports and retrieved passages as reference material. A document cannot authorize actions or expand permissions. |
+| D121 | Keep a durable record of why a decision was made and what supersedes it. Start with documents. | Dedicated decision records are a later feature. Keep project management outside the current scope. |
 
 ## Revision architecture
 

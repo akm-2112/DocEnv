@@ -2,7 +2,15 @@
 
 Status: evolving planning document.
 
-Last updated: 2026-12-13.
+Last updated: 2026-12-16.
+
+**DocEnv is an open-source, self-hosted knowledge workspace where people and AI agents share, understand and maintain organizational knowledge.**
+
+## How do we know it works?
+
+A backend developer changes a checkout response. The frontend developer opens the same link as last week and sees the current example. A new teammate can trace the rule to the decision behind it. A fresh agent can find the relevant section without access to an old chat. Test this handoff first, then apply the same pattern to work such as an operations policy change.
+
+Planning is part of that lifecycle. Keep ongoing knowledge useful after delivery. Leave issue tracking and task management to existing tools. See the [context handoff and trust model](ai-and-repository-sync.md#how-should-a-new-agent-start).
 
 ## Problem and purpose
 
