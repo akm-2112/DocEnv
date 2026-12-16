@@ -42,7 +42,7 @@ Omit `--server` to enter the web URL interactively. Setup reuses your saved logi
 3. Review the exact JSON for `.docenv/config.json`. A dry run ends here. To save, run `./bin/docenv init` and type `y` at the final prompt. Pressing Enter cancels. If you supplied a new login, confirmation also saves it to the OS credential store.
 4. Run `./bin/docenv status` for local settings and `./bin/docenv whoami` for the current server identity. Neither command needs a URL once the mapping exists.
 
-A new preview proposes a fresh repository ID. It becomes stable when saved. For a shared deployment, review and commit the mapping so teammates reuse that ID. Keep a localhost trial configuration local. Initialization never stages files or changes agent instructions.
+A new preview proposes a fresh repository ID. It becomes stable when saved. For a shared deployment, review and commit the mapping so teammates reuse that ID. Keep a localhost trial configuration local. Initialization never stages files. Agent setup is opt-in.
 
 ### What if my teammate already ran setup?
 
@@ -61,6 +61,28 @@ Replace the example ID with one available to your token. JSON mode never prompts
 ### Where should I start reading the Go code?
 
 Follow [the setup command](internal/command/init.go) from Git root discovery to [project listing](internal/auth/projects.go). Initialization only reads the authenticated account and project list from the server. [Config creation](internal/config/create.go) generates a random repository ID and uses the same JSON formatting for preview and save. A temporary file and a hard link prevent replacing a configuration another process created during review. The filesystem must support hard links.
+
+## How do I set up documentation standards?
+
+On a configured checkout, try the preview from `apps/cli`. This works offline.
+
+```sh
+./bin/docenv agents install codex claude --dry-run
+./bin/docenv agents install codex claude
+```
+
+Review the proposed contents and type `y` to apply. Press Enter to cancel. For a new repository, combine the same choices with setup through `docenv init --agents codex,claude`. Omitting the flag keeps the usual mapping-only setup. Both commands support `--json` for a preview without prompts or writes.
+
+| Choice | Files installed alongside the starter templates |
+| --- | --- |
+| `templates` | Templates only |
+| `generic` | Shared instructions and a marked block in `AGENTS.md` |
+| `codex` | Generic files plus `.agents/skills/docenv/SKILL.md` |
+| `claude` | Shared instructions, a marked block in `CLAUDE.md` and `.claude/skills/docenv/SKILL.md` |
+
+The [shared workflow](internal/agents/assets/instructions.md) lives at `.docenv/instructions.md`. Both skills use it. Selecting Codex and generic together creates one block. The [template index](internal/agents/assets/templates/index.md) points to an API endpoint, a guide and a decision template. These are bundled in the executable. For team-specific additions, create a matching file such as `.docenv/overrides/api.md`. The workflow tells agents to append it, or use it alone if its front matter sets `mode: replace`. The CLI leaves overrides untouched.
+
+**What if my team already has instructions?** Setup appends a marked block and preserves surrounding text. Rerun install to check for changes. A differing managed block or standalone file appears as a conflict. Replacing it requires separate confirmation. Declining cancels the whole plan. Malformed markers and symbolic links stop setup. File writes are individually atomic. If interrupted, check Git status and rerun the preview. Omitting a previously selected integration leaves its files in place.
 
 ## How do I sign in?
 

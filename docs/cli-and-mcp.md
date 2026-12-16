@@ -72,9 +72,9 @@ Suppose your team keeps a Laravel monolith in one repository called `booking`. R
 
 ## Which agent files will setup offer?
 
-Under D113, teams can choose multiple integrations or skip agent setup. Suppose one developer uses Codex and another uses Claude Code. Both should find the same Booking API template and the same publishing rules.
+Under D113, teams can [install multiple integrations](../apps/cli/README.md#how-do-i-set-up-documentation-standards) or skip agent setup. Suppose one developer uses Codex and another uses Claude Code. Both should find the same Booking API template and the same publishing rules.
 
-| Choice | Proposed repository files |
+| Choice | Repository files |
 | --- | --- |
 | Codex | [AGENTS.md](https://developers.openai.com/codex/guides/agents-md/) and [`.agents/skills/docenv/SKILL.md`](https://developers.openai.com/codex/skills/) |
 | Claude Code | [CLAUDE.md](https://code.claude.com/docs/en/memory) and [`.claude/skills/docenv/SKILL.md`](https://code.claude.com/docs/en/skills) |
@@ -94,9 +94,9 @@ For documentation tasks, read .docenv/instructions.md and follow the relevant pr
 <!-- docenv:end -->
 ```
 
-The same rule applies to `CLAUDE.md` when Claude Code is selected. Setup creates a missing file and reuses an existing block on later runs. Preview updates before applying them. If a teammate edited the block, ask before replacing it. In non-interactive mode, report the conflict and leave the edits intact. Removing the integration removes only DocEnv-managed content. A developer’s surrounding instructions stay in place.
+The same rule applies to `CLAUDE.md` when Claude Code is selected. Setup creates a missing file and reuses an existing block on later runs. Preview updates before applying them. If a teammate edited the block, ask before replacing it. In non-interactive mode, report the conflict and leave the edits intact. Planned removal will target only DocEnv-managed content. A developer’s surrounding instructions stay in place.
 
-The proposed commands are `docenv agents install`, `docenv agents update` and `docenv agents remove`.
+Use `docenv agents install codex claude` to install or refresh the bundled files. Dedicated update and removal commands remain planned.
 
 ## How does an agent know what to read first?
 

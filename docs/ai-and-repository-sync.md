@@ -158,7 +158,7 @@ Record decisions in ordinary documents today. Include the decision, rationale, a
 Revision recovery, scoped personal access, SSH login, repository setup and section reads provide the foundation. Continue in this order.
 
 1. [Version-checked CLI section updates](../apps/cli/README.md#how-do-i-update-one-section) are implemented. The isolated trial verified that two concurrent edits against the same version produce one AI revision and one conflict.
-2. Install shared documentation templates and agent skills with a preview that preserves local instructions.
+2. [Bundled templates and agent setup](../apps/cli/README.md#how-do-i-set-up-documentation-standards) are available. Installation previews managed blocks and preserves surrounding instructions.
 3. Expose discovery, reads and authorized section updates through MCP using the same checks.
 4. Add reference-based context handoff.
 5. Run a fresh-agent trial on a copy of DocEnv’s own documentation. Verify that another developer can follow the link, inspect the revision and recover the previous content.
@@ -174,7 +174,7 @@ See [the Go CLI and MCP walkthrough](cli-and-mcp.md) for the architecture and te
 3. Download documentation templates to `.docenv/templates/`. Offer [Codex, Claude Code and generic AGENTS.md](cli-and-mcp.md#which-agent-files-will-setup-offer) individually or together. Allow skipping agent setup. Use [managed instruction blocks](cli-and-mcp.md#what-happens-to-our-existing-instructions) and one shared `.docenv/instructions.md` under D114.
 4. Share the configuration, templates and opted-in instructions through Git. After cloning, teammates reuse the mapping and their own login for that server. Run `npx docenv login` only when the server needs a new login.
 
-The local CLI currently creates the primary mapping and optional sync settings. Template downloads, agent setup and sync remain planned. Later, project admins can manage connected repositories, issue repository tokens and inspect sync status in the web UI through the same APIs.
+The local CLI currently creates the primary mapping and optional sync settings. Opt into bundled templates and local instructions with `--agents codex,claude,generic`. Server template downloads and sync remain planned. Later, project admins can manage connected repositories, issue repository tokens and inspect sync status in the web UI through the same APIs.
 
 ## Updating shared standards
 
