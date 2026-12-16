@@ -36,6 +36,16 @@ test('personal token scopes, current grants, policies and revocation', { skip: !
   await bearer({ secret: 'invalid' }, 'GET', root, undefined, 401, editor)
   assert.equal((await get(read, root)).documents[0].aiAccess, 'read')
   assert.equal((await get(write, root)).documents[0].aiAccess, 'write')
+  assert.deepEqual(await get(read, path + '/related'), { documents: [] })
+  const neighbor = await send(editor, 'POST', root + '/documents', {}, 201)
+  const edge = root + '/connections/' + doc.id + '/' + neighbor.id
+  await send(editor, 'PUT', edge, {}, 204)
+  await send(editor, 'PATCH', edge, { label: 'Explains' }, 204)
+  assert.deepEqual((await get(read, path + '/related')).documents, [
+    { id: neighbor.id, title: neighbor.title, label: 'Explains' },
+  ])
+  assert.equal((await get(write, root + '/documents/' + neighbor.id + '/related')).documents[0].id, doc.id)
+  await get(read, '/projects/' + other.id + '/documents/' + doc.id + '/related', 404)
   const outline = await get(read, path + '/outline')
   assert.equal((await get(read, path + '/sections/' + outline.outline[0].id)).section.title, 'Example')
   assert.equal((await get(write, path + '/content')).content.type, 'doc')

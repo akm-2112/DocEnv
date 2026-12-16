@@ -451,6 +451,29 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     },
   )
 
+  app.get<{ Params: DocumentParams }>('/projects/:projectId/documents/:documentId/related', async (request, reply) => {
+    const { projectId, documentId } = request.params
+    const session = await requireProjectRead(request, reply, projectId)
+    if (!session) return reply
+    if (!projectIdSchema.safeParse(projectId).success || !projectIdSchema.safeParse(documentId).success) {
+      return reply.code(404).send({ message: 'Project or document not found' })
+    }
+    // Fetch only direct neighbors. The client decides which content to read.
+    const { rows } = await database.query(
+      `SELECT COALESCE((
+         SELECT json_agg(json_build_object('id', n.id, 'title', n.title, 'label', c.label) ORDER BY n.title, n.id)
+         FROM canvas_connections c JOIN documents n ON n.project_id = c.project_id
+           AND n.id = CASE WHEN c.first_id = d.id THEN c.second_id ELSE c.first_id END
+         WHERE c.project_id = d.project_id AND d.id IN (c.first_id, c.second_id)
+       ), '[]'::json) AS documents
+       FROM documents d WHERE d.project_id = $2 AND d.id = $3
+         AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2)`,
+      [session.user.id, projectId, documentId],
+    )
+    if (!rows[0]) return reply.code(404).send({ message: 'Project or document not found' })
+    return rows[0]
+  })
+
   for (const path of ['outline', 'sections/:sectionId']) {
     app.get<{ Params: DocumentParams & { sectionId?: string } }>(
       '/projects/:projectId/documents/:documentId/' + path, async (request, reply) => {
