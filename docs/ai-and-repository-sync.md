@@ -1,7 +1,7 @@
 # AI integration and repository sync
 
 Planning notes for the work after the Version 1 editor trial. Updated 2026-12-14.
-Personal tokens, scoped reads, AI policies and [section updates](ai-section-updates.md) are available locally. The [local CLI](../apps/cli/README.md) supports help, version, offline project status, SSH and personal token authentication and [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository). The CLI also supports [document discovery and section reads](../apps/cli/README.md#how-do-i-find-one-passage). [Local MCP tools](../apps/cli/README.md#how-do-i-connect-an-mcp-client) support scoped reads and opt-in section updates. Repository tokens and sync remain planned.
+Personal tokens, scoped reads, AI policies and [section updates](ai-section-updates.md) are available locally. The [local CLI](../apps/cli/README.md) supports help, version, offline project status, SSH and personal token authentication and [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository). The CLI also supports [document discovery and section reads](../apps/cli/README.md#how-do-i-find-one-passage). [Local MCP tools](../apps/cli/README.md#how-do-i-connect-an-mcp-client) support scoped reads and opt-in section updates. [Sync previews](../apps/cli/README.md#how-do-i-preview-repository-sync) are available. Repository tokens and publishing remain planned.
 
 ## Write once, share with the team
 
@@ -215,10 +215,9 @@ D108 and D110 define [the source states](cli-and-mcp.md#how-do-i-know-whether-a-
 
 D075 and D109 cover manual and automatic sync. Manual sync reads the current commit (`HEAD`) by default, including when the index or working directory has changes. Use `--working-tree` explicitly to read current files on disk, including eligible untracked files. Both modes respect file selection rules. CI always uses the checked-out commit.
 
-- Run `npx docenv sync --dry-run` to preview creations, updates, unchanged files, missing sources and possible renames without changing DocEnv.
-- Run `npx docenv sync` to publish committed documentation manually.
-- Use `npx docenv sync --working-tree --dry-run` to preview local changes before publishing with `npx docenv sync --working-tree`.
-- Configure CI to run the same command after a push or merge to the repository’s selected branch, such as `main` or `develop`. Changes on other branches do not trigger automatic sync.
+Run `docenv sync --dry-run` for committed Markdown or `docenv sync --working-tree --dry-run` for files on disk. The CLI reads the project and repository mapping from local settings. Without a configured directory it previews `docs/` only. The server returns source metadata through `GET /projects/:projectId/repositories/:repositoryId/sources`. A missing Git hash means the pending file had no prior committed version.
+
+Future publishing will use `docenv sync` or `docenv sync --working-tree`. CI will run after a push or merge to the selected branch.
 
 ### Protecting a working-tree publication
 

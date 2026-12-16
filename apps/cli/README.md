@@ -1,6 +1,6 @@
 # Your first DocEnv CLI command
 
-Try help, version and local repository status without an account or running server. SSH login, personal token login and interactive repository initialization are available with a running DocEnv server. Version-checked section updates are available. The same binary runs a [local MCP server](#how-do-i-connect-an-mcp-client). Repository sync is still [on the roadmap](../../docs/cli-and-mcp.md).
+Try help, version and local repository status without an account or running server. SSH login, personal token login and interactive repository initialization are available with a running DocEnv server. Version-checked section updates are available. The same binary runs a [local MCP server](#how-do-i-connect-an-mcp-client). [Sync previews](#how-do-i-preview-repository-sync) are available. Publishing is planned.
 
 ## How do I run it?
 
@@ -38,7 +38,7 @@ Run the built executable from anywhere inside the Git worktree you want to conne
 Omit `--server` to enter the web URL interactively. Setup reuses your saved login. If you have no login for that server, a terminal prompts for a personal token with typing hidden. If a saved token has expired or been revoked, run `login --server <url>` to replace it.
 
 1. Pick a numbered project. Each row shows the project name, token access and ID. Two projects can have the same name.
-2. Press Enter to defer sync, or enter a folder such as `docs`. If you choose a folder, confirm the branch (default `main`) and whether to include the root README (default No). These are future sync settings. Setup never uploads documents.
+2. Press Enter to defer sync, or enter a folder such as `docs`. If you choose a folder, confirm the branch (default `main`) and whether to include the root README (default No). The preview uses these settings. Setup never uploads documents.
 3. Review the exact JSON for `.docenv/config.json`. A dry run ends here. To save, run `./bin/docenv init` and type `y` at the final prompt. Pressing Enter cancels. If you supplied a new login, confirmation also saves it to the OS credential store.
 4. Run `./bin/docenv status` for local settings and `./bin/docenv whoami` for the current server identity. Neither command needs a URL once the mapping exists.
 
@@ -206,6 +206,28 @@ Use `login --server https://docs.example.com --token-stdin --json` with a token 
 ```
 
 Logout works offline and removes the local entry for this server across repositories. To invalidate a token or all sessions for a key, revoke it from **Tokens and SSH keys** in the workspace. Once revoked, `whoami` rejects it. Generate a replacement and run `login` again if needed.
+
+## How do I preview repository sync?
+
+Sign in with project read access and run these commands from `apps/cli` in the initialized repository. The server needs migration 020.
+
+```sh
+./bin/docenv sync --dry-run
+./bin/docenv sync --working-tree --dry-run --json
+```
+
+The first command pins the current commit, even if you staged a change. The second hashes files on disk, including untracked files. Both read the local project settings. If you deferred sync, the preview assumes `docs/` without saving that choice. Use `sync.includeReadme` to opt into the root README.
+
+The CLI selects regular `.md` files and applies root and nested `.gitignore` rules plus the root `.docenvignore` from the selected snapshot. It requests only source metadata from DocEnv and compares SHA-256 hashes of the original bytes locally. No Markdown is sent. The preview does not check rendering or permission to publish.
+
+| Result | Meaning |
+| --- | --- |
+| create, update, unchanged | The path is new, changed or identical for this repository and project. Titles never determine identity. |
+| excluded, pause | Ignore a new file or keep a mapped document visible while its source is outside selection. |
+| missing, resume | A mapped source disappeared or an unchanged source returned. Matching new files are possible moves only. |
+| confirm, protected, conflict | Git matches a pending publication, still has the previous version, or has diverged. |
+
+These are predictions. The command never clears pending status, relinks files or deletes documents. Running without `--dry-run` fails.
 
 ## How do I find one passage?
 

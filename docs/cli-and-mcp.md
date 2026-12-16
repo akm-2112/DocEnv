@@ -160,13 +160,13 @@ Yes. Suppose your team wants to review a draft in a pull request before sharing 
 docs/drafts/
 ```
 
-The planned CLI skips files excluded by either `.gitignore` or `.docenvignore`. Move a finished draft to `docs/api/`, commit the move and run `docenv sync --dry-run` to check that it is eligible. If you exclude an already published file, its last published version stays visible to the same readers. Manage access separately in DocEnv.
+The [sync preview](../apps/cli/README.md#how-do-i-preview-repository-sync) skips files excluded by either `.gitignore` or `.docenvignore`. Move a finished draft to `docs/api/`, commit the move and run `docenv sync --dry-run` to check that it is eligible. If you exclude an already published file, its last published version stays visible to the same readers. Manage access separately in DocEnv.
 
 ## Can I share an API change before committing it?
 
-Yes. Suppose you edited `docs/booking.md` and created `docs/cancellation.md`. Your frontend teammate needs both changes today. The planned CLI gives you two ways to preview and publish.
+Yes. Suppose you edited `docs/booking.md` and created `docs/cancellation.md`. Your frontend teammate needs both changes today. Both previews are available. Publishing is planned.
 
-| Source | Preview only | Publish |
+| Source | Preview only | Planned publish command |
 | --- | --- | --- |
 | Current commit (`HEAD`) | `docenv sync --dry-run` | `docenv sync` |
 | Files on disk | `docenv sync --working-tree --dry-run` | `docenv sync --working-tree` |
