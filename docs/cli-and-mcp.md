@@ -2,7 +2,7 @@
 
 **We chose Go for both.** The plan is to ship one executable called `docenv`. You can run a command in a terminal, or your AI application can start the same executable in Model Context Protocol (MCP) server mode.
 
-[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [Go CLI](../apps/cli/README.md) supports help, version and [offline repository status](../apps/cli/README.md#how-does-the-cli-know-which-project-i-am-in), plus [personal token login, whoami and logout](../apps/cli/README.md#how-do-i-sign-in). The remaining commands and MCP server are planned.
+[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [Go CLI](../apps/cli/README.md) supports help, version and [offline repository status](../apps/cli/README.md#how-does-the-cli-know-which-project-i-am-in), plus [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository) and [personal token login, whoami and logout](../apps/cli/README.md#how-do-i-sign-in). The remaining commands and MCP server are planned.
 
 ## Why choose Go?
 
@@ -142,7 +142,7 @@ The mode controls when the agent acts. It cannot grant write access, approve con
 
 **No.** Hybrid is the default. You can work directly in DocEnv from day one and configure one-way Markdown sync later. Each document has one source of truth. Edit a synced API reference in Git and a DocEnv-owned onboarding guide in DocEnv.
 
-If the CLI finds a `docs/` directory, setup could look like this.
+The current CLI suggests an existing `docs/` directory. A future interactive menu could look like this.
 
 ```text
 Documentation mode      Hybrid
@@ -251,11 +251,11 @@ Imagine you signed in to `docs.company.com` while working on checkout. Your cred
 
 After cloning, run `docenv login` if you have no valid credentials for that server. A valid token missing the selected project calls for a scope check. Signing in again with that same token cannot expand its access. A teammate who clones your repo gets the mapping and uses their own permissions.
 
-Interactive login displays the destination before token entry. Piped login requires an explicit server. Credentials stay scoped to the selected server. The proposed initialization workflow will also preview the server and project before saving the mapping.
+Interactive login displays the destination before token entry. Piped login requires an explicit server. Credentials stay scoped to the selected server. Initialization previews the server and project before saving the mapping.
 
 ### What if I run init again?
 
-I recommend showing the current mapping and any missing setup files. Require an explicit choice before changing projects or editing existing files. A routine login should leave the Git working tree unchanged. Use `docenv pull` to review [shared template updates](ai-and-repository-sync.md#updating-shared-standards).
+The current CLI displays the existing mapping and leaves the file unchanged. It rejects conflicting server or project flags. A routine login should leave the Git working tree unchanged. Use `docenv pull` to review [shared template updates](ai-and-repository-sync.md#updating-shared-standards).
 
 ## How will an agent read the output?
 

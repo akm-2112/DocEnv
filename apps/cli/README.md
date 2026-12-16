@@ -1,6 +1,6 @@
 # Your first DocEnv CLI command
 
-Try help, version and local repository status without an account or running server. Personal token login is available with a running DocEnv server. Interactive initialization, SSH, document commands, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
+Try help, version and local repository status without an account or running server. Personal token login and interactive repository initialization are available with a running DocEnv server. SSH, document commands, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
 
 ## How do I run it?
 
@@ -26,6 +26,41 @@ $ ./bin/docenv version --json
 ```
 
 The local build uses `dev` until a release build supplies a version. The executable stays in the ignored `bin/` directory. Nothing is installed globally.
+
+## How do I connect my repository?
+
+Run the built executable from anywhere inside the Git worktree you want to connect. From `apps/cli` in DocEnv itself, try this preview on an unconfigured checkout.
+
+```sh
+./bin/docenv init --server http://127.0.0.1:5173 --dry-run
+```
+
+Omit `--server` to enter the web URL interactively. Setup reuses your saved login. If you have no login for that server, a terminal prompts for a personal token with typing hidden. If a saved token has expired or been revoked, run `login --server <url>` to replace it.
+
+1. Pick a numbered project. Each row shows the project name, token access and ID. Two projects can have the same name.
+2. Press Enter to defer sync, or enter a folder such as `docs`. If you choose a folder, confirm the branch (default `main`) and whether to include the root README (default No). These are future sync settings. Setup never uploads documents.
+3. Review the exact JSON for `.docenv/config.json`. A dry run ends here. To save, run `./bin/docenv init` and type `y` at the final prompt. Pressing Enter cancels. If you supplied a new login, confirmation also saves it to the OS credential store.
+4. Run `./bin/docenv status` for local settings and `./bin/docenv whoami` for the current server identity. Neither command needs a URL once the mapping exists.
+
+A new preview proposes a fresh repository ID. It becomes stable when saved. For a shared deployment, review and commit the mapping so teammates reuse that ID. Keep a localhost trial configuration local. Initialization never stages files or changes agent instructions.
+
+### What if my teammate already ran setup?
+
+When a mapping already exists, `init` displays local status without making a network request. It refuses a different server or project. Run `login` separately if you need your own credentials.
+
+### Can an agent preview the mapping?
+
+Use a saved login and supply the server and exact project ID.
+
+```sh
+./bin/docenv init --server https://docs.example.com --project booking-project-id --json
+```
+
+Replace the example ID with one available to your token. JSON mode never prompts or saves. A new mapping has `configured: false`, a proposed `preview` and a selected `project`. An existing mapping has `configured: true` and a `config` object.
+
+### Where should I start reading the Go code?
+
+Follow [the setup command](internal/command/init.go) from Git root discovery to [project listing](internal/auth/projects.go). The CLI only reads the authenticated account and project list from the server. [Config creation](internal/config/create.go) generates a random repository ID and uses the same JSON formatting for preview and save. A temporary file and a hard link prevent replacing a configuration another process created during review. The filesystem must support hard links.
 
 ## How do I sign in?
 
