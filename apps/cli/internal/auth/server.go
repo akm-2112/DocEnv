@@ -85,6 +85,20 @@ func request(req *http.Request, limit int64, result any) error {
 		return errors.New("cannot reach DocEnv, check the server address, connection and TLS certificate")
 	}
 	defer res.Body.Close()
+	if req.Method == http.MethodPut {
+		switch res.StatusCode {
+		case http.StatusConflict:
+			return ErrConflict
+		case http.StatusForbidden:
+			return errors.New("write denied. Check Edit access, credential scope, AI policy and repository ownership")
+		case http.StatusUnprocessableEntity:
+			return errors.New("unsafe or invalid section edit. Check block structure, headings, images and linked diagrams")
+		case http.StatusBadRequest:
+			return errors.New("invalid section body or expected live version")
+		case http.StatusRequestEntityTooLarge:
+			return errors.New("section update exceeds the server request limit")
+		}
+	}
 	switch res.StatusCode {
 	case http.StatusUnauthorized:
 		if req.Header.Get("Authorization") == "" {

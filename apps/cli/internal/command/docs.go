@@ -46,9 +46,9 @@ func printable(s string) string {
 func newDocs() *cobra.Command {
 	var asJSON, quiet bool
 	var fields string
-	docs := &cobra.Command{Use: "docs", Short: "Read documents in the configured project"}
+	docs := &cobra.Command{Use: "docs", Short: "Read documents and update sections in the configured project"}
 	docs.PersistentFlags().BoolVar(&asJSON, "json", false, "Return structured JSON")
-	docs.PersistentFlags().BoolVar(&quiet, "quiet", false, "Check the request without printing results")
+	docs.PersistentFlags().BoolVar(&quiet, "quiet", false, "Suppress output (updates still write)")
 	docs.PersistentFlags().Bool("no-color", false, "Use plain text (default)")
 	docs.MarkFlagsMutuallyExclusive("json", "quiet")
 	docs.PersistentPreRun = func(cmd *cobra.Command, _ []string) {
@@ -131,6 +131,6 @@ func newDocs() *cobra.Command {
 			}
 			return nil
 		}}
-	docs.AddCommand(list, search, newRead(false), newRead(true))
+	docs.AddCommand(list, search, newRead(false), newRead(true), newUpdate())
 	return docs
 }
