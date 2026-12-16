@@ -17,6 +17,7 @@ type Source struct {
 }
 
 type Change struct {
+	Receipt
 	Path          string   `json:"path"`
 	Status        string   `json:"status"`
 	SHA256        string   `json:"sha256,omitempty"`

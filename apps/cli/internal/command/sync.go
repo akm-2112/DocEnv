@@ -1,6 +1,7 @@
 package command
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,11 +18,8 @@ import (
 func newSync() *cobra.Command {
 	var dry, working, asJSON, quiet bool
 	cmd := &cobra.Command{
-		Use: "sync --dry-run", Short: "Preview Markdown changes without publishing", Args: cobra.NoArgs,
+		Use: "sync", Short: "Publish repository Markdown or preview changes", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if !dry {
-				return errors.New("publishing is unavailable. Use docenv sync --dry-run")
-			}
 			root, err := repository.Root(".")
 			if err != nil {
 				return err
@@ -46,6 +44,16 @@ func newSync() *cobra.Command {
 				return err
 			}
 			plan, err := docsync.Preview(cmd.Context(), root, c.Sync, working, sources)
+			if err != nil {
+				return err
+			}
+			mode := "Dry run"
+			if !dry {
+				mode = "Sync"
+				err = plan.Publish(cmd.Context(), root, sources, func(ctx context.Context, p docsync.Publication) (docsync.Receipt, error) {
+					return docs.Publish(ctx, c.RepositoryID, p)
+				})
+			}
 			if err != nil || quiet {
 				return err
 			}
@@ -57,7 +65,7 @@ func newSync() *cobra.Command {
 			if !working {
 				source = "HEAD " + plan.Commit
 			}
-			fmt.Fprintf(out, "Dry run · %s · %q\n", source, plan.Directory+"/")
+			fmt.Fprintf(out, "%s · %s · %q\n", mode, source, plan.Directory+"/")
 			if plan.InferredDirectory {
 				fmt.Fprintln(out, "Sync is unconfigured. Using docs/ for this preview only.")
 			}
@@ -66,6 +74,9 @@ func newSync() *cobra.Command {
 			}
 			for _, file := range plan.Files {
 				fmt.Fprintf(out, "  %-10s %q\n", file.Status, file.Path)
+				if file.DocumentID != "" {
+					fmt.Fprintf(out, "               %s/projects/%s?document=%s\n", server.String(), c.ProjectID, file.DocumentID)
+				}
 				for _, to := range file.PossibleMoves {
 					fmt.Fprintf(out, "               possible move to %q\n", to)
 				}
@@ -74,10 +85,13 @@ func newSync() *cobra.Command {
 			for _, status := range slices.Sorted(maps.Keys(plan.Counts)) {
 				fmt.Fprintf(out, " · %d %s", plan.Counts[status], status)
 			}
-			_, err = fmt.Fprintln(out, " · Nothing published.")
+			if dry {
+				fmt.Fprint(out, " · Nothing published.")
+			}
+			_, err = fmt.Fprintln(out)
 			return err
 		}}
-	cmd.Flags().BoolVar(&dry, "dry-run", false, "Preview changes only (required)")
+	cmd.Flags().BoolVar(&dry, "dry-run", false, "Preview changes without publishing")
 	cmd.Flags().BoolVar(&working, "working-tree", false, "Use files on disk, including untracked Markdown, instead of HEAD")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print the plan as JSON")
 	cmd.Flags().BoolVar(&quiet, "quiet", false, "Suppress the preview")

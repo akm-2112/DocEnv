@@ -85,7 +85,20 @@ func request(req *http.Request, limit int64, result any) error {
 		return errors.New("cannot reach DocEnv, check the server address, connection and TLS certificate")
 	}
 	defer res.Body.Close()
-	if req.Method == http.MethodPut {
+	if req.Method == http.MethodPut && strings.HasSuffix(req.URL.Path, "/sources") {
+		switch res.StatusCode {
+		case 409:
+			return errors.New("repository state changed or protected. Preview again")
+		case 403:
+			return errors.New("sync denied. Check project Edit access, write scope and policy")
+		case 422:
+			return errors.New("unsupported or invalid Markdown")
+		case 400:
+			return errors.New("invalid repository publication")
+		case 413:
+			return errors.New("publication exceeds server request limit")
+		}
+	} else if req.Method == http.MethodPut {
 		switch res.StatusCode {
 		case http.StatusConflict:
 			return ErrConflict
