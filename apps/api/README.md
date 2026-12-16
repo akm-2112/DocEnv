@@ -26,6 +26,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/016_revision_rest
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/017_personal_access_tokens.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/018_ai_revision_attribution.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/019_ssh_login.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/020_repository_sources.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -93,7 +94,7 @@ The API checks current account access on each request. A reported `write` requir
 
 ## AI section updates
 
-Apply migrations through 019 before starting the API. Existing write-scoped tokens can now modify eligible sections. Review tokens and AI permissions before enabling this version on a shared instance.
+Apply migrations through 020 before starting the API. Existing write-scoped tokens can now modify eligible sections. Review tokens and AI permissions before enabling this version on a shared instance.
 
 Use a personal bearer token with `PUT /projects/:projectId/documents/:documentId/sections/:sectionId`. Send the exact string version from GET on that section and the complete replacement body as ProseMirror blocks.
 

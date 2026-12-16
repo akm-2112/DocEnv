@@ -37,6 +37,18 @@ test('personal token scopes, current grants, policies and revocation', { skip: !
   assert.equal((await get(read, root)).documents[0].aiAccess, 'read')
   assert.equal((await get(write, root)).documents[0].aiAccess, 'write')
   assert.deepEqual(await get(read, path + '/related'), { documents: [] })
+  const sources = '/repositories/' + doc.id + '/sources'
+  await send(editor, 'GET', root + sources, undefined, 401)
+  await get(write, '/projects/' + other.id + sources, 404)
+  await get(read, root + '/repositories/invalid/sources', 404)
+  const hash = 'a'.repeat(64)
+  await db.query(
+    `INSERT INTO repository_sources (project_id, repository_id, path, document_id, published_hash, state)
+     VALUES ($1, $2, 'docs/example.md', $2, $3, 'synced')`, [project.id, doc.id, hash])
+  assert.deepEqual(await get(read, root + sources), {
+    sources: [{ path: 'docs/example.md', publishedHash: hash, gitHash: null, state: 'synced' }],
+  })
+  assert.deepEqual(await get(write, root + '/repositories/' + other.id + '/sources'), { sources: [] })
   const neighbor = await send(editor, 'POST', root + '/documents', {}, 201)
   const edge = root + '/connections/' + doc.id + '/' + neighbor.id
   await send(editor, 'PUT', edge, {}, 204)

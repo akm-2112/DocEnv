@@ -451,6 +451,25 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     },
   )
 
+  app.get<{ Params: { projectId: string, repositoryId: string } }>(
+    '/projects/:projectId/repositories/:repositoryId/sources',
+    async (request, reply) => {
+      const { projectId, repositoryId } = request.params
+      const principal = await personalAccess(database, request, reply)
+      if (!principal) return reply
+      if (!principal.projects.some(item => item.projectId === projectId.toLowerCase()) ||
+          !z.uuid().safeParse(repositoryId).success) {
+        return reply.code(404).send({ message: 'Repository not found' })
+      }
+      const result = await database.query(
+        `SELECT path, published_hash AS "publishedHash", git_hash AS "gitHash", state
+         FROM repository_sources WHERE project_id = $1 AND repository_id = $2 ORDER BY path`,
+        [projectId, repositoryId],
+      )
+      return { sources: result.rows }
+    },
+  )
+
   app.get<{ Params: DocumentParams }>('/projects/:projectId/documents/:documentId/related', async (request, reply) => {
     const { projectId, documentId } = request.params
     const session = await requireProjectRead(request, reply, projectId)
