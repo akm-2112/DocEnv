@@ -2,10 +2,12 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Pool } from 'pg'
 import { z } from 'zod'
+import { fingerprint, publicKey, registerSSHLogin } from './ssh-login.js'
 import { transaction } from './revision-storage.js'
 
 type Session = (request: FastifyRequest, reply: FastifyReply) => Promise<{ user: { id: string } } | null>
 const tokenInput = z.object({
+  publicKey: publicKey.optional(),
   name: z.string().trim().min(1).max(80).regex(/^[^\u0000-\u001f]+$/),
   days: z.number().int().min(1).max(365).default(30),
   projects: z.array(z.object({
@@ -15,7 +17,7 @@ const tokenInput = z.object({
 const digest = (secret: string) => createHash('sha256').update(secret).digest()
 
 type Grant = { projectId: string; name: string; scope: 'read' | 'write'; policy: 'direct' | 'read-only' }
-type Principal = { tokenId: string; userId: string; projects: Grant[] }
+type Principal = { expiresAt: Date; tokenId: string; userId: string; projects: Grant[] }
 
 // Never turn a bearer token into a browser session. Only opted-in handlers
 // use this identity. Writers recheck access under the document lock.
@@ -24,7 +26,7 @@ export async function personalAccess(database: Pool, request: FastifyRequest, re
   const match = /^Bearer (docenv_pat_[A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? '')
   if (match) {
     const { rows: [principal] } = await database.query<Principal>(
-      `SELECT t.id AS "tokenId", t.user_id AS "userId", COALESCE((
+      `SELECT t.id AS "tokenId", t.user_id AS "userId", least(t.expires_at, ssh.expires_at) AS "expiresAt", COALESCE((
          SELECT json_agg(json_build_object('projectId', p.id, 'name', p.name,
            'scope', CASE WHEN s.scope = 'write' AND g.role = 'edit' THEN 'write' ELSE 'read' END,
            'policy', p.ai_policy) ORDER BY p.name, p.id)
@@ -33,7 +35,9 @@ export async function personalAccess(database: Pool, request: FastifyRequest, re
          LEFT JOIN project_access_grants g ON g.project_id = p.id AND g.workspace_id = m.workspace_id AND g.user_id = m.user_id
          WHERE s.token_id = t.id AND (m.role = 'admin' OR g.role IS NOT NULL)
        ), '[]') AS projects
-       FROM personal_access_tokens t WHERE t.digest = $1 AND t.revoked_at IS NULL AND t.expires_at > now()`,
+       FROM personal_access_tokens t
+       LEFT JOIN ssh_sessions ssh ON ssh.grant_id = t.id AND ssh.digest = $1 AND ssh.expires_at > now()
+       WHERE (t.digest = $1 OR ssh.digest IS NOT NULL) AND t.revoked_at IS NULL AND t.expires_at > now()`,
       [digest(match[1])],
     )
     if (principal) return principal
@@ -48,6 +52,7 @@ export function aiAccess(grant: Grant, documentPolicy = 'inherit') {
 
 export function registerPersonalTokens(app: FastifyInstance, database: Pool, origin: string,
   projectAccess: string, requireSession: Session) {
+  registerSSHLogin(app, database, origin)
   // CLI identity is bearer-only, even when a browser cookie is present.
   app.get('/whoami', async (request, reply) => {
     const principal = await personalAccess(database, request, reply)
@@ -59,7 +64,7 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
       [principal.tokenId],
     )
     if (!identity) return reply.header('WWW-Authenticate', 'Bearer').code(401).send({ message: 'Invalid or expired access token' })
-    return identity
+    return { ...identity, expiresAt: principal.expiresAt }
   })
 
   const base = '/personal-access-tokens'
@@ -67,7 +72,7 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
     const session = await requireSession(request, reply)
     if (!session) return reply
     const result = await database.query(
-      `SELECT t.id, t.name, t.created_at AS "createdAt", t.expires_at AS "expiresAt",
+      `SELECT t.id, t.name, t.ssh_key, t.created_at AS "createdAt", t.expires_at AS "expiresAt",
          t.expires_at <= now() AS expired, COALESCE((
            SELECT json_agg(json_build_object('projectId', s.project_id, 'scope', s.scope) ORDER BY s.project_id)
            FROM personal_token_projects s WHERE s.token_id = t.id
@@ -75,7 +80,9 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
        FROM personal_access_tokens t WHERE t.user_id = $1 AND t.revoked_at IS NULL ORDER BY t.created_at DESC`,
       [session.user.id],
     )
-    return { tokens: result.rows }
+    return { tokens: result.rows.map(({ ssh_key, ...item }) => ({
+      ...item, fingerprint: ssh_key ? fingerprint(ssh_key) : undefined,
+    })) }
   })
 
   app.post(base, async (request, reply) => {
@@ -84,9 +91,9 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
     if (!session) return reply
     const input = tokenInput.safeParse(request.body)
     if (!input.success) return reply.code(400).send({ message: 'Check the name, expiration and project scopes.' })
-    const { name, days, projects } = input.data
+    const { name, days, projects, publicKey: key } = input.data
     const id = randomUUID()
-    const secret = 'docenv_pat_' + randomBytes(32).toString('base64url')
+    const secret = key ? undefined : 'docenv_pat_' + randomBytes(32).toString('base64url')
     const token = await transaction(database, async client => {
       const allowed = await client.query(
         `SELECT p.id, g.role ${projectAccess} AND p.id = ANY($2::uuid[])`,
@@ -95,11 +102,13 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
       if (!projects.every(item => allowed.rows.some(row =>
         row.id === item.projectId && (item.scope === 'read' || row.role === 'edit')))) return null
       const { rows: [created] } = await client.query(
-        `INSERT INTO personal_access_tokens(id, user_id, name, digest, expires_at)
-         VALUES ($1, $2, $3, $4, now() + make_interval(days => $5))
+        `INSERT INTO personal_access_tokens(id, user_id, name, digest, expires_at, ssh_key)
+         VALUES ($1, $2, $3, $4, now() + make_interval(days => $5), $6)
+         ON CONFLICT DO NOTHING
          RETURNING id, name, created_at AS "createdAt", expires_at AS "expiresAt"`,
-        [id, session.user.id, name, digest(secret), days],
+        [id, session.user.id, name, secret ? digest(secret) : null, days, key ?? null],
       )
+      if (!created) return undefined
       await client.query(
         `INSERT INTO personal_token_projects(token_id, project_id, scope)
          SELECT $1, * FROM unnest($2::uuid[], $3::text[])`,
@@ -107,8 +116,9 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
       )
       return created
     })
+    if (token === undefined) return reply.code(409).send({ message: 'SSH key already registered. Revoke the existing entry first.' })
     if (!token) return reply.code(403).send({ message: 'A selected project or scope is unavailable.' })
-    return reply.code(201).send({ ...token, projects, expired: false, secret })
+    return reply.code(201).send({ ...token, projects, expired: false, secret, fingerprint: key ? fingerprint(key) : undefined })
   })
 
   app.delete<{ Params: { id: string } }>(base + '/:id', async (request, reply) => {

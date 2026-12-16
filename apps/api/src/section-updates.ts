@@ -42,8 +42,8 @@ export function registerSectionUpdates(app: FastifyInstance, database: Pool, ori
          JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = t.user_id
          JOIN project_access_grants g ON g.project_id = p.id AND g.user_id = m.user_id AND g.workspace_id = m.workspace_id
          WHERE t.id = $1 AND t.user_id = $2 AND p.id = $3 AND t.revoked_at IS NULL
-           AND t.expires_at > clock_timestamp() AND s.scope = 'write' AND g.role = 'edit' AND p.ai_policy = 'direct'
-         FOR SHARE`, [tokenId, userId, projectId],
+           AND t.expires_at > clock_timestamp() AND $4::timestamptz > clock_timestamp() AND s.scope = 'write' AND g.role = 'edit' AND p.ai_policy = 'direct'
+         FOR SHARE`, [tokenId, userId, projectId, principal.expiresAt],
       )
       if (!access.rowCount || aiAccess(grant, doc.ai_policy) !== 'write') return { status: 403, body: forbidden }
       if (doc.live_version !== expectedLiveVersion) {
