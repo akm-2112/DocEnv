@@ -17,7 +17,7 @@ func NewRoot(version string) *cobra.Command {
 	}
 	root.SetVersionTemplate("docenv {{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
-	root.AddCommand(newVersion(version), newStatus(),
+	root.AddCommand(newVersion(version), newStatus(), newInit(),
 		authCommand("login", "Verify and store a personal access token"),
 		authCommand("whoami", "Check your saved login with DocEnv"),
 		authCommand("logout", "Remove the saved login locally without revoking the token"),
