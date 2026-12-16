@@ -5,6 +5,7 @@ export const diagramLinkIcon = 'M8 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM22 18a3 3 0 1 
 const panel = 'M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3Z'
 
 const icons = {
+  send: 'M21 3 3 10l7 3 3 8 8-18ZM10 13 21 3',
   key: 'M14 15a6.5 6.5 0 1 0-5-5L2 17v5h5v-3h3v-3l1.5-1.5M16 7h.01',
   download: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   history: 'M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l4 2',

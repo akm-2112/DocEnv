@@ -13,6 +13,7 @@ import type { Participant } from './document-presence'
 import { ImageUpload, useImageUpload } from './document-images'
 import { isDocumentLink, isImageSource } from './document-markdown'
 import { connectDocument, type SaveStatus } from './document-sync'
+import { AgentHandoff } from './agent-handoff'
 import { SectionIds } from './section-ids'
 import { DiagramLinkMarkers } from './document-diagram-links'
 import { DocumentDiagrams } from './document-diagrams'
@@ -86,7 +87,7 @@ export default function DocumentContent({ onGeneration, onRestore, onOthers, onL
     return () => onLive(null)
   }, [state, onLive])
 
-  if (state.status === 'ready') return <ContentEditor document={state.document} awareness={state.awareness}
+  if (state.status === 'ready') return <ContentEditor url={url} document={state.document} awareness={state.awareness}
     participants={participants} header={header} diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} openLinkedDiagrams={openLinkedDiagrams} showPassage={showPassage}
     imageUrl={url.split('/documents/')[0] + '/images'} uploading={uploading} onUploading={setUploading}
     onDrawingDirtyChange={setDrawingDirty} title={title} canEdit={canEdit} status={status} />
@@ -105,7 +106,8 @@ export default function DocumentContent({ onGeneration, onRestore, onOthers, onL
   return <p role="status">Loading document…</p>
 }
 
-function ContentEditor({ imageUrl, uploading, onUploading, document, awareness, participants, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onDrawingDirtyChange, title, canEdit, status }: {
+function ContentEditor({ url, imageUrl, uploading, onUploading, document, awareness, participants, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onDrawingDirtyChange, title, canEdit, status }: {
+  url: string
   imageUrl: string
   uploading: boolean
   onUploading: (busy: boolean) => void
@@ -156,6 +158,7 @@ function ContentEditor({ imageUrl, uploading, onUploading, document, awareness, 
               {status === 'blocked' && 'Changes could not be saved. Copy your changes before leaving.'}
             </span>
           )}
+          {editor && <AgentHandoff editor={editor} title={title} url={url.replace(/\/collaboration$/, '')} saved={status === 'saved'} />}
         </>,
         header,
       )}

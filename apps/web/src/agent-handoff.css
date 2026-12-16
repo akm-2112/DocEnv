@@ -1,0 +1,25 @@
+.workspace-dialog.agent-handoff { padding: 0; border-radius: 1.25rem; width: min(34rem, 94vw); }
+.agent-handoff > div { display: grid; gap: 1rem; padding: 1.25rem; min-width: 0; overflow-wrap: anywhere; }
+.agent-handoff label { display: grid; gap: .45rem; font-weight: 600; }
+.agent-handoff :is(input, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: .7rem;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--surface);
+  resize: vertical;
+}
+.handoff-source { padding-left: .8rem; border-left: 3px solid var(--primary); font-size: .92rem; }
+.handoff-source blockquote { margin: .4rem 0 0; max-height: 18dvh; overflow: auto; white-space: pre-wrap; }
+.agent-handoff :is(p, details, blockquote) { color: var(--muted); }
+.agent-handoff :is(p, details) { margin: 0; font-size: .85rem; }
+.agent-handoff summary { cursor: pointer; }
+.agent-handoff details label { margin: .65rem 0 .35rem; }
+.agent-handoff [role="alert"] { color: var(--invalid); }
+.agent-handoff footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .6rem; }
+.agent-handoff footer button { border-radius: 1rem; }
