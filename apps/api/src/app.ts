@@ -14,7 +14,7 @@ import { registerDocumentRevisions } from './document-revisions.js'
 import { needsSectionIds, readSections } from './document-sections.js'
 import { syncDocument } from './document-collaboration.js'
 import { searchDocuments } from './document-search.js'
-import { serializeDocumentContent } from './document-content.js'
+import { documentSchema, serializeDocumentContent } from './document-content.js'
 import { canvasCoordinateLimit, findDocumentPosition } from './document-placement.js'
 import { createDocumentPresence, presenceBody, presenceClientId } from './document-presence.js'
 import { registerProjectImages } from './project-images.js'
@@ -474,7 +474,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     return rows[0]
   })
 
-  for (const path of ['outline', 'sections/:sectionId']) {
+  for (const path of ['outline', 'sections/:sectionId', 'passage']) {
     app.get<{ Params: DocumentParams & { sectionId?: string } }>(
       '/projects/:projectId/documents/:documentId/' + path, async (request, reply) => {
         const session = await requireProjectRead(request, reply, request.params.projectId)
@@ -498,6 +498,32 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           const result = await syncDocument(database, projectAccess, session.user.id, projectId, documentId)
           if (result.status !== 'ready') return reply.code(404).send(missing)
           version = result
+        }
+        if (path === 'passage') {
+          const query = z.object({
+            from: z.coerce.number().int().positive(),
+            to: z.coerce.number().int().positive(),
+            liveVersion: z.string().regex(/^\d{1,19}$/).optional(),
+          }).safeParse(request.query)
+          if (!query.success) return reply.code(400).send({ message: 'Invalid passage range' })
+          const { from, to, liveVersion } = query.data
+          if (liveVersion !== undefined && liveVersion !== version.liveVersion) {
+            return reply.code(409).send({ message: 'Select the passage again.' })
+          }
+          const doc = documentSchema.nodeFromJSON(version.content)
+          if (to <= from || to > doc.content.size || to - from > 16000) {
+            return reply.code(400).send({ message: 'Invalid passage range' })
+          }
+          const text = doc.textBetween(from, to, '\n', '\n')
+          if (!text.trim() || /[\uD800-\uDFFF]/u.test(text)) {
+            return reply.code(400).send({ message: 'Select complete text.' })
+          }
+          let sectionId: string | null = null
+          doc.nodesBetween(0, from, (node) => {
+            if (node.type.name === 'heading') sectionId = node.attrs.sectionId
+          })
+          reply.header('Cache-Control', 'no-store')
+          return { projectId, documentId, sectionId, liveVersion: version.liveVersion, from, to, text }
         }
         const sections = readSections(version.content, sectionId)
         if (!sections) return reply.code(404).send(missing)
