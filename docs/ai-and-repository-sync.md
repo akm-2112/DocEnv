@@ -1,7 +1,7 @@
 # AI integration and repository sync
 
 Planning notes for the work after the Version 1 editor trial. Updated 2026-12-14.
-Personal tokens, scoped reads, AI policies and [section updates](ai-section-updates.md) are available locally. The [local CLI](../apps/cli/README.md) supports help, version, offline project status, personal token authentication and [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository). SSH login, repository tokens, sync and MCP tools are planned.
+Personal tokens, scoped reads, AI policies and [section updates](ai-section-updates.md) are available locally. The [local CLI](../apps/cli/README.md) supports help, version, offline project status, SSH and personal token authentication and [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository). Repository tokens, sync and MCP tools are planned.
 
 ## Write once, share with the team
 
@@ -149,7 +149,7 @@ See [the Go CLI and MCP walkthrough](cli-and-mcp.md) for the architecture and te
 3. Download documentation templates to `.docenv/templates/`. Offer [Codex, Claude Code and generic AGENTS.md](cli-and-mcp.md#which-agent-files-will-setup-offer) individually or together. Allow skipping agent setup. Use [managed instruction blocks](cli-and-mcp.md#what-happens-to-our-existing-instructions) and one shared `.docenv/instructions.md` under D114.
 4. Share the configuration, templates and opted-in instructions through Git. After cloning, teammates reuse the mapping and their own login for that server. Run `npx docenv login` only when the server needs a new login.
 
-The local CLI currently creates the primary mapping and optional sync settings. SSH, template downloads, agent setup and sync remain planned. Later, project admins can manage connected repositories, issue repository tokens and inspect sync status in the web UI through the same APIs.
+The local CLI currently creates the primary mapping and optional sync settings. Template downloads, agent setup and sync remain planned. Later, project admins can manage connected repositories, issue repository tokens and inspect sync status in the web UI through the same APIs.
 
 ## Updating shared standards
 

@@ -1,6 +1,6 @@
 # Your first DocEnv CLI command
 
-Try help, version and local repository status without an account or running server. Personal token login and interactive repository initialization are available with a running DocEnv server. SSH, document commands, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
+Try help, version and local repository status without an account or running server. SSH login, personal token login and interactive repository initialization are available with a running DocEnv server. Document commands, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
 
 ## How do I run it?
 
@@ -75,6 +75,37 @@ Run these commands from `apps/cli`. Use the web address you open in your browser
 
 Check the displayed destination before pasting your personal token into the hidden prompt. For a deployed server use HTTPS. Plain HTTP is allowed only for localhost and loopback addresses. The CLI refuses redirects.
 
+### Can I use an SSH key instead?
+
+Yes. DocEnv uses [OpenSSH signing](https://man.openbsd.org/ssh-keygen.1) over the web API. No shell account or SSH port is needed. Use an Ed25519 key with a matching `.pub` file. A dedicated key makes it easier to revoke DocEnv access independently.
+
+1. Open **Tokens and SSH keys** from the workspace key icon and choose **Add SSH key**.
+2. Paste the contents of the public `.pub` file. Keep the private file on your machine. Choose an expiry and grant read access to one project for a first trial.
+3. Choose **Register key**, then sign in using the web address configured as the server’s `APP_ORIGIN`.
+
+```sh
+./bin/docenv login --ssh --server http://127.0.0.1:5173
+./bin/docenv whoami --server http://127.0.0.1:5173
+```
+
+The default key is `~/.ssh/id_ed25519`. Add `-i ~/.ssh/docenv` for another key or `-i ~/.ssh/docenv.pub` to use a key loaded in ssh-agent. For an encrypted key, load it in the agent before using `--json`. In a configured repository you can omit `--server`. For a new repository, sign in first and run `init` with the same server.
+
+```mermaid
+sequenceDiagram
+    participant CLI
+    participant OpenSSH
+    participant API as DocEnv API
+    CLI->>API: Public key
+    API-->>CLI: Single-use challenge (90 seconds)
+    CLI->>OpenSSH: Sign server address and challenge
+    OpenSSH-->>CLI: Signature
+    CLI->>API: Challenge and signature
+    API-->>CLI: Scoped session
+    CLI->>API: Verify identity before saving
+```
+
+A successful login replaces the saved credential for this server across repositories. The SSH session lasts one hour at most and ends sooner if the key expires or is revoked. Run `login --ssh` again to renew. The key’s project scopes, your current permissions and AI policies all apply.
+
 ### Where does the token go?
 
 ```mermaid
@@ -104,7 +135,7 @@ Use `login --server https://docs.example.com --token-stdin --json` with a token 
 ./bin/docenv logout --server http://127.0.0.1:5173
 ```
 
-Logout works offline and removes the local entry for this server across repositories. To invalidate the token everywhere, revoke it from **Personal access tokens** in the workspace. Once revoked, `whoami` rejects it. Generate a replacement and run `login` again if needed.
+Logout works offline and removes the local entry for this server across repositories. To invalidate a token or all sessions for a key, revoke it from **Tokens and SSH keys** in the workspace. Once revoked, `whoami` rejects it. Generate a replacement and run `login` again if needed.
 
 ## How does the CLI know which project I am in?
 

@@ -25,6 +25,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/015_revision_rete
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/016_revision_restore.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/017_personal_access_tokens.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/018_ai_revision_attribution.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/019_ssh_login.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
 npm start --prefix apps/api
@@ -68,6 +69,14 @@ View and Edit sessions can read these routes under `/projects/:projectId/documen
 
 IDs are scoped to a document. The editor stores them in Yjs heading attributes and the API validates uniqueness on save. Opening an older document or reading its sections initializes missing IDs under the document lock. This may advance the live version once without scheduling a human revision. No SQL migration is needed. Markdown import creates new identities and export omits them. Keep the rich heading block when moving a section inside DocEnv.
 
+## SSH login
+
+Migration 019 is required even for existing token users. SSH login requires OpenSSH with `ssh-keygen -Y verify` on the API host and `-Y sign` on the client. Set `APP_ORIGIN` to the exact web origin used by the CLI. See the [login walkthrough](../cli/README.md#can-i-use-an-ssh-key-instead).
+
+- Include `publicKey` (one OpenSSH Ed25519 public key) in the registration request below to receive a fingerprint instead of a token secret. Revoke an existing registration before reusing its key.
+- `POST /ssh/challenge` accepts `{publicKey}` and returns a random nonce. Up to ten challenges per key can remain outstanding for 90 seconds.
+- `POST /ssh/verify` accepts `{nonce, signature}` and consumes the challenge even if verification fails. Sign the namespace `docenv-login-v1`, web origin and nonce separated by LF with no trailing newline, using the same namespace for OpenSSH. The returned bearer secret expires after at most one hour. Revoking the registration invalidates every associated session.
+
 ## Personal access tokens and AI permissions
 
 Migration 017 adds personal tokens and AI policies. Use a signed-in browser session for management.
@@ -82,7 +91,7 @@ The API checks current account access on each request. A reported `write` requir
 
 ## AI section updates
 
-Apply migration 018 before starting the API. Existing write-scoped tokens can now modify eligible sections. Review tokens and AI permissions before enabling this version on a shared instance.
+Apply migrations through 019 before starting the API. Existing write-scoped tokens can now modify eligible sections. Review tokens and AI permissions before enabling this version on a shared instance.
 
 Use a personal bearer token with `PUT /projects/:projectId/documents/:documentId/sections/:sectionId`. Send the exact string version from GET on that section and the complete replacement body as ProseMirror blocks.
 
