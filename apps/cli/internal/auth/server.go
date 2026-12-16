@@ -74,6 +74,10 @@ func (s Server) get(ctx context.Context, token, path string, limit int64, result
 	return request(req, limit, result)
 }
 
+// Documents may contain accidentally pasted credentials, including credentials
+// belonging to someone other than the caller. Never print them in CLI results.
+var embeddedToken = regexp.MustCompile(`docenv_pat_[A-Za-z0-9_-]{43}`)
+
 func request(req *http.Request, limit int64, result any) error {
 	client := http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
@@ -94,8 +98,8 @@ func request(req *http.Request, limit int64, result any) error {
 		return fmt.Errorf("DocEnv request returned HTTP %d. Check the web URL", res.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
-	if auth := req.Header.Get("Authorization"); auth != "" && strings.Contains(string(data), strings.TrimPrefix(auth, "Bearer ")) {
-		return errors.New("unexpected credential in DocEnv response")
+	if strings.Contains(req.URL.Path, "/api/projects/") && embeddedToken.Match(data) {
+		data = embeddedToken.ReplaceAllLiteral(data, []byte("[REDACTED DOCENV TOKEN]"))
 	}
 	if err != nil || int64(len(data)) > limit || json.Unmarshal(data, result) != nil {
 		return errors.New("invalid DocEnv API response")

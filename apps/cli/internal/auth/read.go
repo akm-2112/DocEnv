@@ -1,0 +1,84 @@
+package auth
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+)
+
+type Heading struct {
+	ID       string    `json:"id"`
+	Title    string    `json:"title"`
+	Level    int       `json:"level"`
+	Children []Heading `json:"children"`
+}
+
+type Outline struct {
+	DocumentID  string    `json:"documentId"`
+	LiveVersion string    `json:"liveVersion"`
+	Outline     []Heading `json:"outline"`
+}
+
+// Preserve editor nodes, including marks and attributes, for JSON consumers.
+type Content struct {
+	Content json.RawMessage `json:"content"`
+	Version *int            `json:"version"`
+}
+
+type Section struct {
+	DocumentID  string `json:"documentId"`
+	LiveVersion string `json:"liveVersion"`
+	Section     struct {
+		ID       string  `json:"id"`
+		Title    string  `json:"title"`
+		Level    int     `json:"level"`
+		ParentID *string `json:"parentId"`
+	} `json:"section"`
+	Body      []json.RawMessage `json:"body"`
+	OpenStart int               `json:"openStart"`
+	OpenEnd   int               `json:"openEnd"`
+}
+
+func (d Documents) fetch(ctx context.Context, id, route string, result any) error {
+	if !identifier.MatchString(id) {
+		return errors.New("invalid document ID")
+	}
+	return d.server.get(ctx, d.token, d.path+"/documents/"+id+"/"+route, 16<<20, result)
+}
+
+func (d Documents) Outline(ctx context.Context, id string) (Outline, error) {
+	var result Outline
+	if err := d.fetch(ctx, id, "outline", &result); err != nil {
+		return result, err
+	}
+	if result.DocumentID != id || result.LiveVersion == "" || result.Outline == nil {
+		return result, invalidDocument
+	}
+	return result, nil
+}
+
+func (d Documents) Read(ctx context.Context, id string) (Content, error) {
+	var result Content
+	if err := d.fetch(ctx, id, "content", &result); err != nil {
+		return result, err
+	}
+	var node struct{ Type string }
+	if result.Version == nil || json.Unmarshal(result.Content, &node) != nil || node.Type != "doc" {
+		return result, invalidDocument
+	}
+	return result, nil
+}
+
+func (d Documents) Section(ctx context.Context, id, section string) (Section, error) {
+	var result Section
+	if !identifier.MatchString(section) {
+		return result, errors.New("invalid section ID")
+	}
+	if err := d.fetch(ctx, id, "sections/"+section, &result); err != nil {
+		return result, err
+	}
+	if result.DocumentID != id || result.Section.ID != section || result.LiveVersion == "" || result.Body == nil {
+		return result, invalidDocument
+	}
+	return result, nil
+}

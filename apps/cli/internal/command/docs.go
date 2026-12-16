@@ -131,6 +131,6 @@ func newDocs() *cobra.Command {
 			}
 			return nil
 		}}
-	docs.AddCommand(list, search)
+	docs.AddCommand(list, search, newRead(false), newRead(true))
 	return docs
 }
