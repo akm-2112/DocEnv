@@ -1,7 +1,7 @@
 # AI integration and repository sync
 
 Planning notes for the work after the Version 1 editor trial. Updated 2026-12-14.
-Personal tokens, scoped reads, AI policies and [section updates](ai-section-updates.md) are available locally. The [local CLI](../apps/cli/README.md) supports help, version, offline project status, SSH and personal token authentication and [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository). The CLI also supports [document discovery and section reads](../apps/cli/README.md#how-do-i-find-one-passage). [Local MCP tools](../apps/cli/README.md#how-do-i-connect-an-mcp-client) support scoped reads and opt-in section updates. [Sync previews](../apps/cli/README.md#how-do-i-preview-repository-sync) are available. Repository tokens and publishing remain planned.
+Personal tokens, scoped reads, AI policies and [section updates](ai-section-updates.md) are available locally. The [local CLI](../apps/cli/README.md) supports help, version, offline project status, SSH and personal token authentication and [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository). The CLI also supports [document discovery and section reads](../apps/cli/README.md#how-do-i-find-one-passage). [Local MCP tools](../apps/cli/README.md#how-do-i-connect-an-mcp-client) support scoped reads and opt-in section updates. [Sync previews](../apps/cli/README.md#how-do-i-preview-repository-sync) are available. [Manual publishing](../apps/cli/README.md#how-do-i-publish-markdown) uses a scoped personal login. Dedicated repository tokens remain planned.
 
 ## Write once, share with the team
 
@@ -39,6 +39,8 @@ Confirmed in D081. Accept optional YAML front matter with `title`, `template`, `
 ## Visuals and repository sync
 
 D082–D084 describe the planned behavior. The current manual importer already moves top-level Mermaid fences into the diagram pane. It does not automatically link them to passages.
+
+Currently, repository imports retain Mermaid fences as code blocks and reject image embeds. The following visual integration is planned.
 
 Sync only Markdown files. Keep optional Mermaid code fences in the original Markdown. In DocEnv, display them in the Visuals panel in reading order and link each to its immediately preceding paragraph when present. Leave standalone diagrams unlinked. Rebuild these source-derived connections from the Markdown on sync. Do not upload separate drawings, images or attachments from the repository.
 
@@ -217,7 +219,7 @@ D075 and D109 cover manual and automatic sync. Manual sync reads the current com
 
 Run `docenv sync --dry-run` for committed Markdown or `docenv sync --working-tree --dry-run` for files on disk. The CLI reads the project and repository mapping from local settings. Without a configured directory it previews `docs/` only. The server returns source metadata through `GET /projects/:projectId/repositories/:repositoryId/sources`. A missing Git hash means the pending file had no prior committed version.
 
-Future publishing will use `docenv sync` or `docenv sync --working-tree`. CI will run after a push or merge to the selected branch.
+Publish with `docenv sync` or `docenv sync --working-tree` after configuring a sync directory and branch. The CLI sends each change to the same endpoint using PUT. The server checks the saved hashes and state under lock. An initial publication creates a new card. Later publications update that card in place. The document, mapping and revision commit together. Status changes alone create no revision. Automatic CI triggers are planned.
 
 ### Protecting a working-tree publication
 

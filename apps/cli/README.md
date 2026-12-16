@@ -1,6 +1,6 @@
 # Your first DocEnv CLI command
 
-Try help, version and local repository status without an account or running server. SSH login, personal token login and interactive repository initialization are available with a running DocEnv server. Version-checked section updates are available. The same binary runs a [local MCP server](#how-do-i-connect-an-mcp-client). [Sync previews](#how-do-i-preview-repository-sync) are available. Publishing is planned.
+Try help, version and local repository status without an account or running server. SSH login, personal token login and interactive repository initialization are available with a running DocEnv server. Version-checked section updates are available. The same binary runs a [local MCP server](#how-do-i-connect-an-mcp-client). [Preview](#how-do-i-preview-repository-sync) and [publish](#how-do-i-publish-markdown) repository Markdown.
 
 ## How do I run it?
 
@@ -227,7 +227,22 @@ The CLI selects regular `.md` files and applies root and nested `.gitignore` rul
 | missing, resume | A mapped source disappeared or an unchanged source returned. Matching new files are possible moves only. |
 | confirm, protected, conflict | Git matches a pending publication, still has the previous version, or has diverged. |
 
-These are predictions. The command never clears pending status, relinks files or deletes documents. Running without `--dry-run` fails.
+These are predictions. The command never clears pending status, relinks files or deletes documents. The preview can run with read-only access.
+
+## How do I publish Markdown?
+
+Set `sync.directory` and `sync.branch` in the local project configuration. Publishing requires project Edit access, a write-scoped login and Direct policy. Review the files in your preview before sharing them with everyone who can read the project.
+
+```sh
+./bin/docenv sync --dry-run
+./bin/docenv sync
+```
+
+Manual sync reads the checked-out commit on any branch. Use `--working-tree` on **both commands** to share local edits including untracked Markdown. Those edits stay protected until Git catches up. A conflict leaves the publication intact and returns an error. Use `--json` for paths, document IDs and new revision IDs.
+
+Each changed file gets its own transaction. If a file fails, earlier successes remain published. Fix the reported path and rerun. An unchanged file needs no upload or revision. Removing or excluding a file keeps its last version available. Review possible moves before publishing because new paths create new documents.
+
+The first level-one heading supplies the title, with the filename as fallback. The importer supports headings, lists, links, tables and fenced code. Mermaid fences remain code for now. Embedded HTML, images and task lists are rejected. Links styled as inline code keep the link. Edit the original file and sync again to update a read-only document.
 
 ## How do I find one passage?
 

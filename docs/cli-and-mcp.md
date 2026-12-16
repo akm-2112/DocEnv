@@ -18,7 +18,7 @@ Under D118, Cobra handles the command tree, flags and help. Start with the Go st
 
 The first working milestone includes a local `docenv version` command and `docenv --help`. Run them from an empty directory without a repository, credentials or a network connection. Test the readable version and `docenv version --json` against the same version value. Capture startup time and binary size before adding terminal effects.
 
-Keep command logic separate from presentation. For example, the future sync command can report progress as files finish. The terminal can draw that progress while the JSON formatter returns a single structured result. MCP can reuse the same operation without running Cobra.
+Keep command logic separate from presentation. For example, a future progress display can report progress as files finish. The terminal can draw that progress while the JSON formatter returns a single structured result. MCP can reuse the same operation without running Cobra.
 
 ### What could the terminal look like later?
 
@@ -164,9 +164,9 @@ The [sync preview](../apps/cli/README.md#how-do-i-preview-repository-sync) skips
 
 ## Can I share an API change before committing it?
 
-Yes. Suppose you edited `docs/booking.md` and created `docs/cancellation.md`. Your frontend teammate needs both changes today. Both previews are available. Publishing is planned.
+Yes. Suppose you edited `docs/booking.md` and created `docs/cancellation.md`. Your frontend teammate needs both changes today. Preview first, then [publish](../apps/cli/README.md#how-do-i-publish-markdown) from the same source.
 
-| Source | Preview only | Planned publish command |
+| Source | Preview only | Publish command |
 | --- | --- | --- |
 | Current commit (`HEAD`) | `docenv sync --dry-run` | `docenv sync` |
 | Files on disk | `docenv sync --working-tree --dry-run` | `docenv sync --working-tree` |
@@ -305,6 +305,6 @@ Measure the first local build before adding features. Record the OS, processor, 
 | Peak resident memory for a typical local command | Under 30 MB |
 | Compressed download per platform | Under 15 MB |
 | Background processes left by a completed CLI command | None |
-| Unchanged files uploaded during a future sync | None |
+| Unchanged files uploaded during sync | None |
 
 Compare these targets with the [first local measurements](../apps/cli/README.md#how-fast-is-this-build). Keep routine commands free of full repository scans. Measure API latency and response size separately once we have a working client.
