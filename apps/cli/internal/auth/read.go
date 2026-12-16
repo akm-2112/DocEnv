@@ -82,3 +82,27 @@ func (d Documents) Section(ctx context.Context, id, section string) (Section, er
 	}
 	return result, nil
 }
+
+type Related struct {
+	Documents []struct {
+		ID    string  `json:"id"`
+		Title string  `json:"title"`
+		Label *string `json:"label"`
+	} `json:"documents"`
+}
+
+func (d Documents) Related(ctx context.Context, id string) (Related, error) {
+	var result Related
+	if err := d.fetch(ctx, id, "related", &result); err != nil {
+		return result, err
+	}
+	if result.Documents == nil {
+		return result, invalidDocument
+	}
+	for _, doc := range result.Documents {
+		if !identifier.MatchString(doc.ID) || doc.Title == "" {
+			return result, invalidDocument
+		}
+	}
+	return result, nil
+}
