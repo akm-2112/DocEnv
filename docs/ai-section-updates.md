@@ -4,7 +4,7 @@ Imagine you’ve changed the checkout endpoint in your Laravel project. You give
 
 > Update the success response for creating a checkout. Leave the request example and refund docs alone.
 
-**DocEnv can now handle that edit through the HTTP API.** Your agent needs a client that can call the API. The DocEnv CLI, SSH login and MCP tools are still planned.
+**DocEnv supports this edit through the [Go CLI](../apps/cli/README.md#how-do-i-update-one-section) and the HTTP API.** Use a scoped personal token or [SSH login](../apps/cli/README.md#can-i-use-an-ssh-key-instead). MCP tools are planned.
 
 ## 1. Where do I give the agent access?
 

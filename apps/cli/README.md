@@ -1,6 +1,6 @@
 # Your first DocEnv CLI command
 
-Try help, version and local repository status without an account or running server. SSH login, personal token login and interactive repository initialization are available with a running DocEnv server. Document updates, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
+Try help, version and local repository status without an account or running server. SSH login, personal token login and interactive repository initialization are available with a running DocEnv server. Version-checked section updates are available. Sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
 
 ## How do I run it?
 
@@ -159,6 +159,39 @@ The list shows document IDs, effective AI access and titles in the primary proje
 Replace the angle-bracket placeholders with actual IDs. The outline and section each require one request. Compare their `liveVersion` values. If they differ, refresh the outline. A section ends at the next heading, even if that heading is a child. Use `docs read <document-id>` for introductory text or a document without headings. The full content response has a separate `version` field.
 
 `docs read <document-id> --outline` is equivalent to `docs outline <document-id>`. Default output is plain text. Use `--json` to keep editor structure and marks, or `--quiet` to check success without output. The CLI masks contiguous DocEnv token strings in document responses. This does not change saved content. Revoke any exposed credentials in the workspace.
+
+## How do I update one section?
+
+Start from the configured project. Use the document ID from `docs list` and the stable heading ID from `docs outline`. Replace the example IDs before running the commands.
+
+```sh
+doc_id="your-document-id"
+section_id="your-section-id"
+./bin/docenv docs read "$doc_id" --section "$section_id" --json
+```
+
+**What should I keep?** Save the returned `liveVersion` and review the complete `body` array. Edit a copy of that array in a local file such as `body.json`. Keep every block you want to retain. Anything omitted before the next heading is removed. For example, a section containing only one paragraph might become
+
+```json
+[{"type":"paragraph","content":[{"type":"text","text":"Returns HTTP 201 with the checkout ID."}]}]
+```
+
+If the version you reviewed was `42`, submit it with the replacement.
+
+```sh
+./bin/docenv docs update "$doc_id" --section "$section_id" \
+  --expected-live-version 42 --file body.json --json
+```
+
+Use `--file -` for standard input. The CLI accepts a JSON array of editor blocks up to a 1 MiB request limit. Markdown conversion is future work. An empty array is rejected. To intentionally remove the body while keeping the heading, replace the file option with `--clear`. These commands write immediately, including in quiet mode.
+
+| Exit | What happened | What to do |
+| --- | --- | --- |
+| 0 | The server confirmed a change or an identical body. | Check `changed` and `liveVersion`. A change also returns `revisionId`. |
+| 2 | Someone changed the document after your read. | Read the section again, reconcile both edits, then submit the reviewed body with its new version. Never just increment the number. |
+| 1 | Another error occurred. | Check the diagnostic on stderr. If the connection failed during a write, read back before retrying. |
+
+The version covers the whole document. A change elsewhere can also trigger a conflict. The CLI makes no automatic conflict retry. See [permissions and protected diagram links](../../docs/ai-section-updates.md) for limits.
 
 ## How does the CLI know which project I am in?
 

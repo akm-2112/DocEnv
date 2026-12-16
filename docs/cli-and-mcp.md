@@ -2,7 +2,7 @@
 
 **We chose Go for both.** The plan is to ship one executable called `docenv`. You can run a command in a terminal, or your AI application can start the same executable in Model Context Protocol (MCP) server mode.
 
-[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [Go CLI](../apps/cli/README.md) supports help, version and [offline repository status](../apps/cli/README.md#how-does-the-cli-know-which-project-i-am-in), plus [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository) and [SSH and personal token login, whoami and logout](../apps/cli/README.md#how-do-i-sign-in). The CLI can also [list, search and read documents, outlines and sections](../apps/cli/README.md#how-do-i-find-one-passage). Document writes and the MCP server remain planned.
+[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [Go CLI](../apps/cli/README.md) supports help, version and [offline repository status](../apps/cli/README.md#how-does-the-cli-know-which-project-i-am-in), plus [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository) and [SSH and personal token login, whoami and logout](../apps/cli/README.md#how-do-i-sign-in). The CLI can also [list, search and read documents, outlines and sections](../apps/cli/README.md#how-do-i-find-one-passage). The CLI supports [version-checked section updates](../apps/cli/README.md#how-do-i-update-one-section). The MCP server remains planned.
 
 ## Why choose Go?
 
@@ -282,7 +282,7 @@ The agent can then request the Checkout outline without spending context on the 
 | `--quiet` | Suppress routine output while preserving the exit status. |
 | `--no-color` | Keep the readable output and disable color. |
 
-Commands use consistent exit codes so automation can detect failures and conflicts. If a decision requires human approval, JSON mode reports the unresolved action and stops short of applying it. The exact exit codes and error format remain open.
+Commands use consistent exit codes so automation can detect failures and conflicts. If a decision requires human approval, JSON mode reports the unresolved action and stops short of applying it. Section updates return 0 for confirmed success, 2 for a version conflict and 1 for other errors. Diagnostics go to stderr.
 
 ## How will I install it?
 

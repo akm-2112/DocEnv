@@ -157,7 +157,7 @@ Record decisions in ordinary documents today. Include the decision, rationale, a
 
 Revision recovery, scoped personal access, SSH login, repository setup and section reads provide the foundation. Continue in this order.
 
-1. Add version-checked CLI section updates and verify conflict handling.
+1. [Version-checked CLI section updates](../apps/cli/README.md#how-do-i-update-one-section) are implemented. The isolated trial verified that two concurrent edits against the same version produce one AI revision and one conflict.
 2. Install shared documentation templates and agent skills with a preview that preserves local instructions.
 3. Expose discovery, reads and authorized section updates through MCP using the same checks.
 4. Add reference-based context handoff.
