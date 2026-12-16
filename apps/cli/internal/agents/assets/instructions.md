@@ -18,6 +18,8 @@ Honor the user's template preference, including skipping templates. Otherwise fo
 
 ## Update an authorized section
 
-Edit repository-owned content in Git. For a direct DocEnv update, preserve all unchanged blocks in the section's JSON body array. Submit the array via stdin to `docenv docs update DOC_ID --section SECTION_ID --expected-live-version VERSION --file - --json` using the exact liveVersion reviewed. The command replaces the entire body up to the next heading. Never clear a section without explicit direction.
+Edit repository-owned content in Git. When updating an existing DocEnv section, use template headings as a checklist. Render labels as bold text in paragraphs and examples as codeBlock nodes. Never insert heading nodes or change images. Keep unchanged blocks and diagram-linked passages intact.
+
+Send the complete Tiptap body array through MCP `update_section` with the reviewed `expectedLiveVersion`. For CLI use, submit the array via stdin to `docenv docs update DOC_ID --section SECTION_ID --expected-live-version VERSION --file - --json` using the exact liveVersion reviewed. The command replaces the entire body up to the next heading. Never clear a section without explicit direction.
 
 On exit 2, reread and reconcile the changes before resubmitting. Never retry by substituting a newer version alone. If access is denied or a diagram link blocks the change, report the issue. Return the document and section IDs, live version and any revision ID. Report unsaved drafts as drafts.

@@ -159,7 +159,7 @@ func New(c config.Config, version string, writes bool) (*mcp.Server, error) {
 		return d.Section(ctx, in.DocumentID, in.SectionID)
 	})
 	if writes {
-		tool(s, "update_section", "Replace the complete reviewed section body in the primary project only. Omitted blocks are removed. Never retry a conflict automatically.", false, w.update)
+		tool(s, "update_section", "Replace the complete reviewed section body in the primary project only. Omitted blocks are removed. Never insert headings or change images. Use bold paragraph labels for template headings and codeBlock nodes for examples. Never retry a conflict automatically.", false, w.update)
 	}
 	return s, nil
 }

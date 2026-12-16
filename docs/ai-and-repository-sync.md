@@ -264,7 +264,15 @@ Confirmed 2026-12-13 in D073–D074. Look up each source by project ID, stable r
 
 Open questions include how to handle a file moved and edited in the same commit, and when a scan is complete enough to mark a source missing.
 
-## First trial with DocEnv's own documentation
+## Fresh Codex trial with DocEnv’s own API
+
+On 2026-12-16, a fresh Codex conversation used the installed repository workflow to find the saved-passage API guide by title, inspect the related developer guide, check the handler and select the API template. The test used a dedicated document in the local DocEnv project. Write access was enabled for the trial processes only.
+
+The first two attempts included heading nodes. The API rejected both without creating revisions. A paragraph-only update succeeded. The shared instructions and MCP tool description now explain how to use bold labels and code blocks inside an existing section.
+
+A second fresh conversation found the target again and published the formatted contract in one call. Browser verification after a reload confirmed the examples, unchanged neighboring sections, stable heading IDs and one AI revision per successful write. This trial covered direct section editing. Repository synchronization still needs its own trial.
+
+## Repository synchronization trial
 
 Run this trial once one-way sync is implemented. Use a disposable local DocEnv project and a temporary copy of this repository's docs directory for edits.
 
