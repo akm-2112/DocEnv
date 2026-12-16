@@ -4,7 +4,7 @@ Imagine you’ve changed the checkout endpoint in your Laravel project. You give
 
 > Update the success response for creating a checkout. Leave the request example and refund docs alone.
 
-**DocEnv supports this edit through the [Go CLI](../apps/cli/README.md#how-do-i-update-one-section) and the HTTP API.** Use a scoped personal token or [SSH login](../apps/cli/README.md#can-i-use-an-ssh-key-instead). MCP tools are planned.
+**DocEnv supports this edit through the [Go CLI](../apps/cli/README.md#how-do-i-update-one-section) and the HTTP API.** Use a scoped personal token or [SSH login](../apps/cli/README.md#can-i-use-an-ssh-key-instead). The [local MCP server](../apps/cli/README.md#how-do-i-connect-an-mcp-client) exposes the same operation when started with `--allow-writes`.
 
 ## 1. Where do I give the agent access?
 

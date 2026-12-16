@@ -1,10 +1,10 @@
 # Your first DocEnv CLI command
 
-Try help, version and local repository status without an account or running server. SSH login, personal token login and interactive repository initialization are available with a running DocEnv server. Version-checked section updates are available. Sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
+Try help, version and local repository status without an account or running server. SSH login, personal token login and interactive repository initialization are available with a running DocEnv server. Version-checked section updates are available. The same binary runs a [local MCP server](#how-do-i-connect-an-mcp-client). Repository sync is still [on the roadmap](../../docs/cli-and-mcp.md).
 
 ## How do I run it?
 
-From the repository root, use Go 1.22 or newer. The first build may download Cobra, go-keyring, x/term and their dependencies.
+From the repository root, use Go 1.25 or newer. The first build may download the Go MCP SDK, Cobra, go-keyring, x/term and their dependencies.
 
 ```sh
 cd apps/cli
@@ -61,6 +61,43 @@ Replace the example ID with one available to your token. JSON mode never prompts
 ### Where should I start reading the Go code?
 
 Follow [the setup command](internal/command/init.go) from Git root discovery to [project listing](internal/auth/projects.go). Initialization only reads the authenticated account and project list from the server. [Config creation](internal/config/create.go) generates a random repository ID and uses the same JSON formatting for preview and save. A temporary file and a hard link prevent replacing a configuration another process created during review. The filesystem must support hard links.
+
+## How do I connect an MCP client?
+
+Build the executable, sign in with your own account and initialize the repository once. Run `docenv whoami` and `docenv status` from that checkout to verify the account and destination. Use a scoped read-only credential for a first trial.
+
+In a client that supports local stdio servers, set the executable and arguments as shown here. Replace both absolute paths with your own. The outer configuration format depends on the client.
+
+```json
+{
+  "mcpServers": {
+    "docenv": {
+      "command": "/absolute/path/to/docenv",
+      "args": ["mcp", "--repo", "/absolute/path/to/checkout"]
+    }
+  }
+}
+```
+
+The client starts the process and communicates over standard input and output. Running it manually will wait for protocol messages. No listening port or login prompt is involved. The process uses the CLI's OS credential store. Never put a token in the client configuration. Restart the process after changing the repository mapping. It checks the current login on every tool call.
+
+**What should I ask first?**
+
+> Find the checkout API documentation in the primary project. Show the success response and cite its document ID, section ID and live version. Leave the document unchanged.
+
+| Tool | What it returns |
+| --- | --- |
+| `list_projects` | Accessible projects in this mapping and the configured primary ID |
+| `list_documents` | Document IDs, titles and AI access |
+| `search_documents` | Title and body matches for a literal query |
+| `related_documents` | Direct canvas neighbors and labels, without their content |
+| `read_outline` | Heading tree with stable IDs |
+| `read_section` | One section body and the document's live version |
+| `read_document` | Full editor JSON and content version |
+
+Pass an optional `projectId` to read a configured related project. The API still checks project membership and credential scope. Access labels describe permissions. A server started without write tools cannot edit even when the credential permits writes.
+
+**How do I enable updates?** Append `--allow-writes` to the arguments and restart the client. This exposes `update_section` for the primary project only. Use it only for an authorized task. Supply `documentId`, `sectionId`, the exact `expectedLiveVersion` from the reviewed section and the complete nonempty `body` array. Missing blocks are removed. The server rejects an empty array. Use the CLI for an intentional clear. A conflict returns a tool error. Read the latest section and reconcile before submitting again. A successful change returns its revision ID.
 
 ## How do I set up documentation standards?
 

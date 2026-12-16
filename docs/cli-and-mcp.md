@@ -2,7 +2,7 @@
 
 **We chose Go for both.** The plan is to ship one executable called `docenv`. You can run a command in a terminal, or your AI application can start the same executable in Model Context Protocol (MCP) server mode.
 
-[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [Go CLI](../apps/cli/README.md) supports help, version and [offline repository status](../apps/cli/README.md#how-does-the-cli-know-which-project-i-am-in), plus [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository) and [SSH and personal token login, whoami and logout](../apps/cli/README.md#how-do-i-sign-in). The CLI can also [list, search and read documents, outlines and sections](../apps/cli/README.md#how-do-i-find-one-passage). The CLI supports [version-checked section updates](../apps/cli/README.md#how-do-i-update-one-section). The MCP server remains planned.
+[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [Go CLI](../apps/cli/README.md) supports help, version and [offline repository status](../apps/cli/README.md#how-does-the-cli-know-which-project-i-am-in), plus [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository) and [SSH and personal token login, whoami and logout](../apps/cli/README.md#how-do-i-sign-in). The CLI can also [list, search and read documents, outlines and sections](../apps/cli/README.md#how-do-i-find-one-passage). The CLI supports [version-checked section updates](../apps/cli/README.md#how-do-i-update-one-section). The [local MCP server](../apps/cli/README.md#how-do-i-connect-an-mcp-client) uses the Go MCP SDK and standard input and output. It exposes seven read tools by default. Enabling writes adds primary-project section updates.
 
 ## Why choose Go?
 
@@ -58,7 +58,7 @@ flowchart TD
 
 The two entry points share the same client. A command can print a readable result or JSON. An MCP tool can return structured data directly. Neither needs to launch the other for each request.
 
-The existing backend remains responsible for authorization, collaboration, conflicts and revisions. For example, both entry points will use the same [section update API](ai-section-updates.md). A stale edit must stop in either mode.
+The existing backend remains responsible for authorization, collaboration, conflicts and revisions. For example, both entry points use the same [section update API](ai-section-updates.md). A stale edit must stop in either mode.
 
 ## What happens when I connect a repository?
 

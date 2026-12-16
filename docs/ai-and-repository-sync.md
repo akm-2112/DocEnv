@@ -1,7 +1,7 @@
 # AI integration and repository sync
 
 Planning notes for the work after the Version 1 editor trial. Updated 2026-12-14.
-Personal tokens, scoped reads, AI policies and [section updates](ai-section-updates.md) are available locally. The [local CLI](../apps/cli/README.md) supports help, version, offline project status, SSH and personal token authentication and [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository). The CLI also supports [document discovery and section reads](../apps/cli/README.md#how-do-i-find-one-passage). Repository tokens, sync and MCP tools are planned.
+Personal tokens, scoped reads, AI policies and [section updates](ai-section-updates.md) are available locally. The [local CLI](../apps/cli/README.md) supports help, version, offline project status, SSH and personal token authentication and [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository). The CLI also supports [document discovery and section reads](../apps/cli/README.md#how-do-i-find-one-passage). [Local MCP tools](../apps/cli/README.md#how-do-i-connect-an-mcp-client) support scoped reads and opt-in section updates. Repository tokens and sync remain planned.
 
 ## Write once, share with the team
 
@@ -159,7 +159,7 @@ Revision recovery, scoped personal access, SSH login, repository setup and secti
 
 1. [Version-checked CLI section updates](../apps/cli/README.md#how-do-i-update-one-section) are implemented. The isolated trial verified that two concurrent edits against the same version produce one AI revision and one conflict.
 2. [Bundled templates and agent setup](../apps/cli/README.md#how-do-i-set-up-documentation-standards) are available. Installation previews managed blocks and preserves surrounding instructions.
-3. Expose discovery, reads and authorized section updates through MCP using the same checks.
+3. Local MCP discovery and reads are implemented. A two-client PostgreSQL trial confirmed one winning write, one conflict, a single AI revision and revocation during a live session.
 4. Add reference-based context handoff.
 5. Run a fresh-agent trial on a copy of DocEnv’s own documentation. Verify that another developer can follow the link, inspect the revision and recover the previous content.
 6. Add opt-in one-way Markdown sync, then branch automation with scoped repository tokens. Avoid duplicate publication and keep local drafts local.
