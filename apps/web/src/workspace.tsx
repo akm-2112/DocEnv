@@ -180,7 +180,7 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
     <section aria-labelledby="projects-heading">
       <header className="workspace-projects-heading">
         <h1 id="projects-heading">Projects</h1>
-        {list.status === 'ready' && <CanvasAction icon="key" label="Personal access tokens" aria-haspopup="dialog"
+        {list.status === 'ready' && <CanvasAction icon="key" label="Tokens and SSH keys" aria-haspopup="dialog"
           onClick={() => setDialog({ kind: 'tokens' })} />}
         {list.status === 'ready' && list.canCreateProject && (
           <button className="primary-action" type="button" aria-haspopup="dialog" onClick={openCreate}>Create project</button>
@@ -215,7 +215,7 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
           )
       )}
       {dialog?.kind === 'tokens' && list.status === 'ready' && (
-        <WorkspaceDialog title="Personal access tokens" busy={busy} onClose={() => setDialog(null)}>
+        <WorkspaceDialog title="Tokens and SSH keys" busy={busy} onClose={() => setDialog(null)}>
           <PersonalTokens projects={list.projects} busy={busy} setBusy={setBusy} onSessionExpired={onSessionExpired} />
         </WorkspaceDialog>
       )}

@@ -13,6 +13,7 @@ type Token = {
   projects: { projectId: string; scope: 'read' | 'write' }[]
   expiresAt: string
   expired: boolean
+  fingerprint?: string
 }
 type Policy = { policy: string; documents: { id: string; title: string; policy: string }[] }
 
@@ -38,7 +39,8 @@ const endpoint = '/api/personal-access-tokens'
 
 export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Props & { projects: Project[] }) {
   const { data, setData, error, setError } = useSettings<{ tokens: Token[] }>(endpoint, onSessionExpired)
-  const [creating, setCreating] = useState(false)
+  const [creating, setCreating] = useState<'token' | 'ssh' | null>(null)
+  const ssh = creating === 'ssh'
   const [secret, setSecret] = useState('')
   const [copied, setCopied] = useState(false)
   const [scopes, setScopes] = useState<Record<string, string>>({})
@@ -48,25 +50,31 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
     event.preventDefault()
     if (busy || !data || !selected.length) return
     const form = new FormData(event.currentTarget)
+    const key = String(form.get('publicKey') ?? '').trim()
+    if (ssh && !/^ssh-ed25519[ \t]+[A-Za-z0-9+/]{68}(?:[ \t]+[^\r\n]*)?$/.test(key)) {
+      return setError('Paste an Ed25519 public key from a .pub file.')
+    }
     setBusy(true)
     setError('')
     try {
       const response = await fetch(endpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          publicKey: ssh ? 'ssh-ed25519 ' + key.split(/\s+/)[1] : undefined,
           name: form.get('name'), days: Number(form.get('days')),
           projects: selected.map(({ id }) => ({ projectId: id, scope: scopes[id] })),
         }),
       })
       if (response.status === 401) return onSessionExpired()
+      if (response.status === 409 && ssh) return setError('This key is already registered.')
       if (!response.ok) throw new Error()
       const { secret, ...token } = await response.json()
       setData({ tokens: [token, ...data.tokens] })
-      setSecret(secret)
+      setSecret(secret ?? '')
       setCopied(false)
-      setCreating(false)
+      setCreating(null)
     } catch {
-      setError('Couldn’t create this token. Check the name and your project access.')
+      setError(ssh ? 'Couldn’t register this key. Check the key and project access.' : 'Couldn’t create this token. Check the name and your project access.')
     } finally { setBusy(false) }
   }
 
@@ -80,11 +88,11 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
       if (!response.ok && response.status !== 404) throw new Error()
       setData({ tokens: data.tokens.filter(item => item.id !== token.id) })
     } catch {
-      setError('Couldn’t revoke this token. Try again.')
+      setError('Couldn’t revoke access. Try again.')
     } finally { setBusy(false) }
   }
 
-  if (!data) return <p role="status">{error || 'Loading tokens…'}</p>
+  if (!data) return <p role="status">{error || 'Loading credentials…'}</p>
   return <div className="ai-settings">
     {secret ? <>
       <strong>Copy your token now</strong>
@@ -98,7 +106,11 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
         <button className="primary-action" onClick={() => { setSecret(''); setError('') }}>Done</button>
       </footer>
     </> : creating ? <form className="project-form" onSubmit={create}>
-      <label>Token name<input name="name" placeholder="My development machine" required maxLength={80} autoFocus disabled={busy} /></label>
+      <label>{ssh ? 'SSH key name' : 'Token name'}<input name="name" placeholder="My development machine" required maxLength={80} autoFocus disabled={busy} /></label>
+      {ssh && <label>SSH public key
+        <input name="publicKey" placeholder="ssh-ed25519 AAAA…" required maxLength={1024} autoComplete="off" disabled={busy} />
+        <small>Paste only the contents of your Ed25519 .pub file. Each login lasts up to one hour.</small>
+      </label>}
       <label>Expires in<select name="days" defaultValue="30" disabled={busy}>
         {[7, 30, 90, 365].map(days => <option key={days} value={days}>{days} days</option>)}
       </select></label>
@@ -117,15 +129,16 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
         </div>
       </div>
       <footer>
-        <button type="button" disabled={busy} onClick={() => { setCreating(false); setError('') }}>Cancel</button>
-        <button className="primary-action" disabled={busy || !selected.length}>Generate token</button>
+        <button type="button" disabled={busy} onClick={() => { setCreating(null); setError('') }}>Cancel</button>
+        <button className="primary-action" disabled={busy || !selected.length}>{ssh ? 'Register key' : 'Generate token'}</button>
       </footer>
     </form> : <>
-      <p>Connect a tool to selected projects. Tokens follow your current access and cannot manage permissions or restore revisions.</p>
-      {!data.tokens.length && <strong>No personal tokens yet</strong>}
+      <p>Connect a tool to selected projects. Tokens and SSH keys follow your current access and cannot manage permissions or restore revisions.</p>
+      {!data.tokens.length && <strong>No tokens or SSH keys yet</strong>}
       <div className="ai-list">
         {data.tokens.map(token => <div className="ai-row" key={token.id}>
           <span><strong>{token.name}</strong>
+            {token.fingerprint && <small>SSH · {token.fingerprint}</small>}
             <small>{token.expired ? 'Expired' : 'Expires'} {new Date(token.expiresAt).toLocaleDateString()}</small>
             {token.projects.map(item => <small key={item.projectId}>
               {projects.find(p => p.id === item.projectId)?.name ?? 'Unavailable project'} · {item.scope === 'write' ? 'Read and write' : 'Read only'}
@@ -134,8 +147,12 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
           <CanvasAction icon="trash" label={'Revoke ' + token.name} disabled={busy} onClick={() => revoke(token)} />
         </div>)}
       </div>
-      <footer><button className="primary-action" disabled={!projects.length || busy}
-        onClick={() => { setCreating(true); setScopes({}); setError('') }}>New token</button></footer>
+      <footer>
+        <button disabled={!projects.length || busy}
+          onClick={() => { setCreating('ssh'); setScopes({}); setError('') }}>Add SSH key</button>
+        <button className="primary-action" disabled={!projects.length || busy}
+          onClick={() => { setCreating('token'); setScopes({}); setError('') }}>New token</button>
+      </footer>
     </>}
     {error && <p role="alert">{error}</p>}
   </div>
