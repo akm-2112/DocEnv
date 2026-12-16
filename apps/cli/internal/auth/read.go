@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 )
 
 type Heading struct {
@@ -103,6 +104,31 @@ func (d Documents) Related(ctx context.Context, id string) (Related, error) {
 		if !identifier.MatchString(doc.ID) || doc.Title == "" {
 			return result, invalidDocument
 		}
+	}
+	return result, nil
+}
+
+type Passage struct {
+	ProjectID   string  `json:"projectId"`
+	DocumentID  string  `json:"documentId"`
+	SectionID   *string `json:"sectionId"`
+	LiveVersion string  `json:"liveVersion"`
+	From        int     `json:"from"`
+	To          int     `json:"to"`
+	Text        string  `json:"text"`
+}
+
+func (d Documents) Passage(ctx context.Context, id, version string, from, to int) (Passage, error) {
+	var result Passage
+	if !liveVersion.MatchString(version) || from < 1 || to <= from || to-from > 16000 {
+		return result, errors.New("invalid passage reference")
+	}
+	path := fmt.Sprintf("passage?from=%d&to=%d&liveVersion=%s", from, to, version)
+	if err := d.fetch(ctx, id, path, &result); err != nil {
+		return result, err
+	}
+	if result.DocumentID != id || d.path != "projects/"+result.ProjectID || result.From != from || result.To != to || result.LiveVersion != version || result.Text == "" {
+		return result, invalidDocument
 	}
 	return result, nil
 }

@@ -51,6 +51,12 @@ func TestMappingAndWrites(t *testing.T) {
 			fmt.Fprint(w, `{"projects":[{"id":"primary","name":"API","aiAccess":"write"},{"id":"shared","name":"Shared","aiAccess":"write"},{"id":"other","name":"Private","aiAccess":"read"}]}`)
 		case "GET /api/projects/shared":
 			fmt.Fprint(w, `{"documents":[{"id":"d","title":"Guide","aiAccess":"write"}]}`)
+		case "GET /api/projects/primary/documents/d/passage":
+			if r.URL.Query().Get("liveVersion") != "3" {
+				http.Error(w, "stale", 409)
+				return
+			}
+			fmt.Fprint(w, `{"projectId":"primary","documentId":"d","from":1,"to":5,"text":"Test","liveVersion":"3"}`)
 		case "GET /api/projects/primary/documents/d/related":
 			fmt.Fprint(w, `{"documents":[{"id":"n","title":"Example","label":"Details"}]}`)
 		case "PUT /api/projects/primary/documents/d/sections/s":
@@ -78,8 +84,8 @@ func TestMappingAndWrites(t *testing.T) {
 	c := config.Config{Server: api.URL, ProjectID: "primary", RelatedProjects: []string{"shared"}}
 	ro := connect(t, c, false)
 	tools, err := ro.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 7 {
-		t.Fatal("expected seven reads", err)
+	if err != nil || len(tools.Tools) != 8 {
+		t.Fatal("expected eight reads", err)
 	}
 	for _, tool := range tools.Tools {
 		if !tool.Annotations.ReadOnlyHint || tool.Name == "update_section" {
@@ -106,6 +112,14 @@ func TestMappingAndWrites(t *testing.T) {
 	}
 	call(ro, "list_documents", map[string]any{"projectId": "other"}, true)
 	call(ro, "related_documents", map[string]any{"documentId": "d"}, false)
+	ref := map[string]any{"server": api.URL, "projectId": "primary", "documentId": "d", "from": 1, "to": 5, "liveVersion": "3"}
+	call(ro, "read_passage", ref, false)
+	ref["liveVersion"] = "2"
+	if !strings.Contains(call(ro, "read_passage", ref, true), "fresh passage") {
+		t.Fatal("missing stale warning")
+	}
+	ref["server"] = "https://other.example"
+	call(ro, "read_passage", ref, true)
 	rw := connect(t, c, true)
 	args := map[string]any{"projectId": "shared", "documentId": "d", "sectionId": "s", "expectedLiveVersion": "3", "body": []any{map[string]any{"type": "paragraph"}}}
 	call(rw, "update_section", args, true)

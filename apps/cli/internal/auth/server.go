@@ -100,6 +100,8 @@ func request(req *http.Request, limit int64, result any) error {
 		}
 	}
 	switch res.StatusCode {
+	case http.StatusConflict:
+		return errors.New("document changed. Stop and ask for a fresh passage handoff")
 	case http.StatusUnauthorized:
 		if req.Header.Get("Authorization") == "" {
 			return errors.New("SSH login failed. Check your registered key and server URL, then retry")
