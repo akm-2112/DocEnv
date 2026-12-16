@@ -2,7 +2,7 @@
 
 **We chose Go for both.** The plan is to ship one executable called `docenv`. You can run a command in a terminal, or your AI application can start the same executable in Model Context Protocol (MCP) server mode.
 
-[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [Go CLI](../apps/cli/README.md) supports help, version and [offline repository status](../apps/cli/README.md#how-does-the-cli-know-which-project-i-am-in), plus [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository) and [SSH and personal token login, whoami and logout](../apps/cli/README.md#how-do-i-sign-in). The remaining commands and MCP server are planned.
+[Decisions D077 and D102–D118](decisions.md) cover shared setup, SSH, the Go architecture and project mapping. The [Go CLI](../apps/cli/README.md) supports help, version and [offline repository status](../apps/cli/README.md#how-does-the-cli-know-which-project-i-am-in), plus [interactive initialization](../apps/cli/README.md#how-do-i-connect-my-repository) and [SSH and personal token login, whoami and logout](../apps/cli/README.md#how-do-i-sign-in). The CLI can also [list, search and read documents, outlines and sections](../apps/cli/README.md#how-do-i-find-one-passage). Document writes and the MCP server remain planned.
 
 ## Why choose Go?
 
@@ -106,7 +106,7 @@ For a cancellation endpoint, the agent can check the guidelines, search for canc
 
 ## Do I need an AI model to search?
 
-No. The planned default uses PostgreSQL full-text search. A developer searching for `BookingController` or `POST /bookings` should also be able to find those exact strings.
+No. The CLI currently uses the web app’s literal search. The planned default uses PostgreSQL full-text search. A developer searching for `BookingController` or `POST /bookings` should also be able to find those exact strings.
 
 If a teammate asks “How do I cancel a booking?” and the guide says “terminate a reservation”, optional semantic search can help connect the two phrases. An administrator can enable hybrid search with pgvector and a configured embedding provider. Both modes follow the same access rules. See the [search plan](ai-and-repository-sync.md#search-architecture) for implementation status.
 
@@ -272,7 +272,7 @@ docenv docs list --json --fields id,title
 ]
 ```
 
-The agent can then request the Checkout outline without spending context on the Refunds document. These examples illustrate the planned CLI.
+The agent can then request the Checkout outline without spending context on the Refunds document. These commands work in a configured repository.
 
 | Option | Behavior |
 | --- | --- |

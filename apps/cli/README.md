@@ -1,6 +1,6 @@
 # Your first DocEnv CLI command
 
-Try help, version and local repository status without an account or running server. SSH login, personal token login and interactive repository initialization are available with a running DocEnv server. Document commands, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
+Try help, version and local repository status without an account or running server. SSH login, personal token login and interactive repository initialization are available with a running DocEnv server. Document updates, sync and MCP are still [on the roadmap](../../docs/cli-and-mcp.md).
 
 ## How do I run it?
 
@@ -60,7 +60,7 @@ Replace the example ID with one available to your token. JSON mode never prompts
 
 ### Where should I start reading the Go code?
 
-Follow [the setup command](internal/command/init.go) from Git root discovery to [project listing](internal/auth/projects.go). The CLI only reads the authenticated account and project list from the server. [Config creation](internal/config/create.go) generates a random repository ID and uses the same JSON formatting for preview and save. A temporary file and a hard link prevent replacing a configuration another process created during review. The filesystem must support hard links.
+Follow [the setup command](internal/command/init.go) from Git root discovery to [project listing](internal/auth/projects.go). Initialization only reads the authenticated account and project list from the server. [Config creation](internal/config/create.go) generates a random repository ID and uses the same JSON formatting for preview and save. A temporary file and a hard link prevent replacing a configuration another process created during review. The filesystem must support hard links.
 
 ## How do I sign in?
 
@@ -136,6 +136,29 @@ Use `login --server https://docs.example.com --token-stdin --json` with a token 
 ```
 
 Logout works offline and removes the local entry for this server across repositories. To invalidate a token or all sessions for a key, revoke it from **Tokens and SSH keys** in the workspace. Once revoked, `whoami` rejects it. Generate a replacement and run `login` again if needed.
+
+## How do I find one passage?
+
+From a configured repository, start with the title or a phrase you remember. These examples assume you built the binary in `apps/cli` and are running it from that directory.
+
+```sh
+./bin/docenv docs list
+./bin/docenv docs list --json --fields id,title
+./bin/docenv docs search "checkout API"
+```
+
+The list shows document IDs, effective AI access and titles in the primary project. JSON fields are `id`, `title` and `aiAccess`. Search uses the same case-insensitive substring matching as the web app. It returns up to 50 matches. If `hasMore` is true in the JSON response, narrow the query.
+
+**Do I have to fetch the whole document?** No. Copy a document ID from the results and read its outline. Pick a heading and use its stable ID.
+
+```sh
+./bin/docenv docs outline <document-id>
+./bin/docenv docs read <document-id> --section <section-id> --json
+```
+
+Replace the angle-bracket placeholders with actual IDs. The outline and section each require one request. Compare their `liveVersion` values. If they differ, refresh the outline. A section ends at the next heading, even if that heading is a child. Use `docs read <document-id>` for introductory text or a document without headings. The full content response has a separate `version` field.
+
+`docs read <document-id> --outline` is equivalent to `docs outline <document-id>`. Default output is plain text. Use `--json` to keep editor structure and marks, or `--quiet` to check success without output. The CLI masks contiguous DocEnv token strings in document responses. This does not change saved content. Revoke any exposed credentials in the workspace.
 
 ## How does the CLI know which project I am in?
 
