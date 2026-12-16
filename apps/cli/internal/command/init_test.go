@@ -104,6 +104,34 @@ func TestInit(t *testing.T) {
 	}
 	api.Close()
 	invoke(true, "")
+	instruction := filepath.Join(root, "AGENTS.md")
+	if err := os.WriteFile(instruction, []byte("Local conventions"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	options := []string{"--agents", "codex,claude,generic"}
+	preview = invoke(true, "", append(options, "--json")...)
+	if !json.Valid([]byte(preview)) || strings.Contains(preview, "Local conventions") || !strings.Contains(preview, ".claude/skills/docenv/SKILL.md") {
+		t.Fatal("invalid agent preview")
+	}
+	invoke(true, "n\n", options...)
+	if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); !os.IsNotExist(err) {
+		t.Fatal("installed without approval")
+	}
+	invoke(true, "y\n", options...)
+	installed, err := os.ReadFile(instruction)
+	if err != nil || !bytes.HasPrefix(installed, []byte("Local conventions")) || bytes.Count(installed, []byte("<!-- docenv:start -->")) != 1 {
+		t.Fatal("incorrect instruction merge")
+	}
+	invoke(true, "", options...)
+	changed := bytes.Replace(installed, []byte("## DocEnv"), []byte("## Team"), 1)
+	if err = os.WriteFile(instruction, changed, 0644); err != nil {
+		t.Fatal(err)
+	}
+	invoke(true, "n\n", options...)
+	kept, err := os.ReadFile(instruction)
+	if err != nil || !bytes.Equal(kept, changed) {
+		t.Fatal("overwrote edited instructions")
+	}
 	invoke(false, "", "--project", "one")
 	after, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(data, after) {

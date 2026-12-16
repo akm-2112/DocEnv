@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/akm-2112/DocEnv/apps/cli/internal/agents"
 	"github.com/akm-2112/DocEnv/apps/cli/internal/auth"
 	"github.com/akm-2112/DocEnv/apps/cli/internal/config"
 	"github.com/akm-2112/DocEnv/apps/cli/internal/output"
@@ -19,6 +20,7 @@ import (
 )
 
 type setup struct {
+	agents          []string
 	server, project string
 	dryRun, asJSON  bool
 }
@@ -30,6 +32,7 @@ func newInit() *cobra.Command {
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error { return s.run(cmd) },
 	}
+	cmd.Flags().StringSliceVar(&s.agents, "agents", nil, "Optional integrations (codex,claude,generic or templates)")
 	cmd.Flags().StringVar(&s.server, "server", "", "DocEnv web URL")
 	cmd.Flags().StringVar(&s.project, "project", "", "Select an accessible project by ID")
 	cmd.Flags().BoolVar(&s.dryRun, "dry-run", false, "Preview without saving anything")
@@ -63,9 +66,20 @@ func (s setup) run(cmd *cobra.Command) error {
 		return err
 	}
 	out := cmd.OutOrStdout()
+	p := prompt{bufio.NewReader(cmd.InOrStdin()), out}
+	var changes []agents.Change
+	if len(s.agents) > 0 {
+		changes, err = agents.Plan(root, s.agents)
+		if err != nil {
+			return err
+		}
+	}
 	if existing != nil {
 		if s.project != "" && s.project != existing.ProjectID || s.server != "" && strings.TrimRight(s.server, "/") != strings.TrimRight(existing.Server, "/") {
 			return errors.New("repository already mapped to a different server or project. Run docenv status")
+		}
+		if len(changes) > 0 {
+			return s.existingAgents(root, p, changes)
 		}
 		if !s.asJSON {
 			fmt.Fprintln(out, "Already configured. No files changed.")
@@ -75,7 +89,7 @@ func (s setup) run(cmd *cobra.Command) error {
 	if s.asJSON && (s.server == "" || s.project == "") {
 		return errors.New("JSON preview requires --server and --project")
 	}
-	p := prompt{bufio.NewReader(cmd.InOrStdin()), out}
+
 	if !s.asJSON {
 		fmt.Fprintf(out, "DocEnv · Set up %s\nWorktree: %s\n", filepath.Base(root), root)
 	}
@@ -128,14 +142,21 @@ func (s setup) run(cmd *cobra.Command) error {
 	}
 	if s.asJSON {
 		return json.NewEncoder(out).Encode(struct {
-			Root       string        `json:"root"`
-			Configured bool          `json:"configured"`
-			Preview    config.Config `json:"preview"`
-			Project    auth.Project  `json:"project"`
-		}{root, false, c, selected})
+			Root       string          `json:"root"`
+			Configured bool            `json:"configured"`
+			Preview    config.Config   `json:"preview"`
+			Project    auth.Project    `json:"project"`
+			Files      []agents.Change `json:"files,omitempty"`
+		}{root, false, c, selected, changes})
 	}
 	if _, err := fmt.Fprintf(out, "\nProject: %s (%s)\nPreview of %s\n%s\nNo documents will be uploaded.\n", selected.Name, selected.Access, config.Path, preview); err != nil {
 		return err
+	}
+	if len(changes) > 0 {
+		proceed, err := p.review(changes, s.dryRun, true)
+		if err != nil || !proceed {
+			return err
+		}
 	}
 	if s.dryRun {
 		return nil
@@ -143,6 +164,12 @@ func (s setup) run(cmd *cobra.Command) error {
 	label := "Create .docenv/config.json? [y/N] "
 	if signingIn {
 		label = "Save login and create .docenv/config.json? [y/N] "
+	}
+	if len(changes) > 0 {
+		label = "Save the previewed setup including documentation files? [y/N] "
+		if signingIn {
+			label = "Save login and the previewed setup including documentation files? [y/N] "
+		}
 	}
 	answer, err := p.ask(label)
 	if err != nil {
@@ -161,6 +188,9 @@ func (s setup) run(cmd *cobra.Command) error {
 		return err
 	}
 	_, err = fmt.Fprintf(out, "Created %s for %s. Run docenv status to inspect it.\n", config.Path, selected.Name)
+	if err == nil && len(changes) > 0 {
+		return installAgents(root, out, changes)
+	}
 	return err
 }
 
