@@ -38,7 +38,9 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
   try {
     await client.query('BEGIN')
     const { rows: [record] } = await client.query<DocumentState & { content_preview: string | null; role: 'view' | 'edit' }>(
-      `SELECT ${stateFields}, d.content_preview, access.role FROM documents d
+      `SELECT ${stateFields}, d.content_preview,
+       CASE WHEN EXISTS (SELECT 1 FROM repository_sources WHERE document_id = d.id)
+         THEN 'view' ELSE access.role END AS role FROM documents d
        JOIN LATERAL (SELECT COALESCE(g.role, 'view') AS role ${accessSql} AND p.id = $2) access ON true
        WHERE d.project_id = $2 AND d.id = $3 FOR UPDATE OF d`,
       [userId, projectId, documentId],

@@ -3,6 +3,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
+import { registerRepositorySync } from './repository-sync.js'
 import { registerSectionUpdates } from './section-updates.js'
 import { registerAiPolicy } from './ai-policy.js'
 import { aiAccess, personalAccess, registerPersonalTokens } from './personal-tokens.js'
@@ -175,7 +176,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       const grant = session.grant
       if (grant) {
         const documents = await database.query(
-          'SELECT id, title, ai_policy FROM documents WHERE project_id = $1 ORDER BY created_at, id', [projectId],
+          'SELECT id, title, CASE WHEN EXISTS (SELECT 1 FROM repository_sources WHERE document_id = documents.id) THEN \'read-only\' ELSE ai_policy END AS ai_policy FROM documents WHERE project_id = $1 ORDER BY created_at, id', [projectId],
         )
         return {
           id: grant.projectId, name: grant.name, aiAccess: aiAccess(grant),
@@ -184,7 +185,9 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       }
       const result = await database.query<{ id: string; name: string; role: 'view' | 'edit'; documents: CanvasDocumentCard[]; connections: CanvasConnection[] }>(
         `SELECT p.id, p.name, COALESCE(g.role, 'view') AS role,
-           COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'preview', d.content_preview, 'x', d.canvas_x, 'y', d.canvas_y)
+           COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'preview', d.content_preview, 'x', d.canvas_x, 'y', d.canvas_y,
+                       'repository', (SELECT json_build_object('path', s.path, 'state', s.state,
+                         'pending', s.git_hash IS DISTINCT FROM s.published_hash) FROM repository_sources s WHERE s.document_id = d.id))
                                     ORDER BY d.created_at, d.id)
                      FROM documents d WHERE d.project_id = p.id), '[]'::json) AS documents,
            COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id, 'label', label)
@@ -431,6 +434,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
            RETURNING id, title, live_version`,
           [title.data, previousTitle.data ?? null, generation.data],
         )
+        if (saved === 'repository') return reply.code(403).send({ message: 'Edit this document in Git.' })
         if (!saved) {
           const { rows: [current] } = await database.query<{ title: string; generation: string }>(
             `SELECT title, collaboration_generation AS generation FROM documents WHERE project_id = $2 AND id = $3
@@ -598,6 +602,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
            RETURNING content_version AS version, live_version`,
           [content, version.data],
         )
+        if (saved === 'repository') return reply.code(403).send({ message: 'Edit this document in Git.' })
         if (saved) {
           canvasEvents.publish(projectId)
           return saved
@@ -774,6 +779,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     documentEvents.publish(documentId)
     canvasEvents.publish(projectId)
   }
+  registerRepositorySync(app, database, authConfig.origin, notifyDocumentChange)
   registerSectionUpdates(app, database, authConfig.origin, notifyDocumentChange)
   registerDocumentRevisions(app, database, authConfig.origin, projectAccess, requireSession, notifyDocumentChange)
   registerProjectImages(app, database, authConfig.origin, requireSession, readProjectRole)

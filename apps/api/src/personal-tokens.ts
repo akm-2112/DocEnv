@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import type { Pool } from 'pg'
+import type { Pool, PoolClient } from 'pg'
 import { z } from 'zod'
 import { fingerprint, publicKey, registerSSHLogin } from './ssh-login.js'
 import { transaction } from './revision-storage.js'
@@ -134,4 +134,17 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
     if (!result.rowCount) return reply.code(404).send({ message: 'Token not found' })
     return reply.code(204).send()
   })
+}
+
+export function lockWriteAccess(client: PoolClient, principal: Principal, projectId: string) {
+  return client.query(
+    `SELECT 1 FROM personal_access_tokens t
+     JOIN personal_token_projects s ON s.token_id = t.id
+     JOIN projects p ON p.id = s.project_id
+     JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = t.user_id
+     JOIN project_access_grants g ON g.project_id = p.id AND g.user_id = m.user_id AND g.workspace_id = m.workspace_id
+     WHERE t.id = $1 AND t.user_id = $2 AND p.id = $3 AND t.revoked_at IS NULL
+       AND t.expires_at > clock_timestamp() AND $4::timestamptz > clock_timestamp() AND s.scope = 'write' AND g.role = 'edit' AND p.ai_policy = 'direct'
+     FOR SHARE`, [principal.tokenId, principal.userId, projectId, principal.expiresAt],
+  )
 }

@@ -41,7 +41,7 @@ export async function restoreRevision(client: PoolClient, accessSql: string, use
   )
   if (!source) return missing
   // Repository-owned content needs a separate visual-only restore path.
-  const synced = await client.query("SELECT 1 FROM document_revisions WHERE document_id = $1 AND source = 'sync' LIMIT 1", [doc.id])
+  const synced = await client.query("SELECT 1 FROM repository_sources WHERE document_id = $1 UNION ALL SELECT 1 FROM document_revisions WHERE document_id = $1 AND source = 'sync' LIMIT 1", [doc.id])
   if (synced.rowCount) return { status: 422, body: { message: 'Repository restores are not supported' } }
   const decoded = source.format_version === 1 ? decodeState(source.snapshot) : null
   if (!decoded || !await assetsAvailable(client, projectId, decoded.content)) {

@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import type { Pool } from 'pg'
 import { z } from 'zod'
 import { initialDocumentState } from './document-content.js'
-import { aiAccess, personalAccess } from './personal-tokens.js'
+import { aiAccess, lockWriteAccess, personalAccess } from './personal-tokens.js'
 import { captureRevision, preserveCurrentRevision, stateFields, transaction, type DocumentState } from './revision-storage.js'
 import { replaceSectionBody } from './section-body.js'
 
@@ -35,21 +35,12 @@ export function registerSectionUpdates(app: FastifyInstance, database: Pool, ori
       if (!doc) return { status: 404, body: missing }
       // Permissions may have changed while waiting on another writer. Lock
       // every grant through commit and check expiry against the wall clock.
-      const access = await client.query(
-        `SELECT 1 FROM personal_access_tokens t
-         JOIN personal_token_projects s ON s.token_id = t.id
-         JOIN projects p ON p.id = s.project_id
-         JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = t.user_id
-         JOIN project_access_grants g ON g.project_id = p.id AND g.user_id = m.user_id AND g.workspace_id = m.workspace_id
-         WHERE t.id = $1 AND t.user_id = $2 AND p.id = $3 AND t.revoked_at IS NULL
-           AND t.expires_at > clock_timestamp() AND $4::timestamptz > clock_timestamp() AND s.scope = 'write' AND g.role = 'edit' AND p.ai_policy = 'direct'
-         FOR SHARE`, [tokenId, userId, projectId, principal.expiresAt],
-      )
+      const access = await lockWriteAccess(client, principal, projectId)
       if (!access.rowCount || aiAccess(grant, doc.ai_policy) !== 'write') return { status: 403, body: forbidden }
       if (doc.live_version !== expectedLiveVersion) {
         return { status: 409, body: { message: 'Document changed. Read the latest section and reconcile edits.' } }
       }
-      const sync = await client.query("SELECT 1 FROM document_revisions WHERE document_id = $1 AND source = 'sync' LIMIT 1", [documentId])
+      const sync = await client.query("SELECT 1 FROM repository_sources WHERE document_id = $1 UNION ALL SELECT 1 FROM document_revisions WHERE document_id = $1 AND source = 'sync' LIMIT 1", [documentId])
       if (sync.rowCount) return { status: 403, body: { message: 'Edit repository-owned content in Git.' } }
 
       const patch = replaceSectionBody(doc.collaboration_state ?? initialDocumentState(doc.content), sectionId, body)

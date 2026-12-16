@@ -40,9 +40,9 @@ export async function transaction<T>(database: Pool, work: (client: PoolClient) 
 // the state immediately before the first edit in this transaction.
 export async function captureRevision(client: PoolClient, doc: DocumentState, action?:
   { name: string; userId: string } | { restoredFrom: string; userId: string } |
-  { tokenId: string; sectionId: string; userId: string }) {
-  const ai = action && 'tokenId' in action ? action : null
-  const source = !action ? 'automatic' : ai ? 'ai' : 'name' in action ? 'manual' : 'restore'
+  { tokenId: string; sectionId: string; userId: string } | { sync: true; tokenId: string; userId: string }) {
+  const automated = action && 'tokenId' in action ? action : null
+  const source = !action ? 'automatic' : 'sync' in action ? 'sync' : automated ? 'ai' : 'name' in action ? 'manual' : 'restore'
   const snapshot = doc.collaboration_state ?? initialDocumentState(doc.content)
   const { rows: [revision] } = await client.query(
     `WITH numbered AS (
@@ -56,7 +56,8 @@ export async function captureRevision(client: PoolClient, doc: DocumentState, ac
      RETURNING ${revisionMetadata}`,
     [doc.id, randomUUID(), doc.live_version, doc.title, snapshot, source,
       action && 'name' in action ? action.name : null, action?.userId ?? null, doc.pending_contributors,
-      action && 'restoredFrom' in action ? action.restoredFrom : null, ai?.tokenId ?? null, ai?.sectionId ?? null],
+      action && 'restoredFrom' in action ? action.restoredFrom : null, automated?.tokenId ?? null,
+      automated && 'sectionId' in automated ? automated.sectionId : null],
   )
   return revision
 }
@@ -83,6 +84,9 @@ export function editDocument<T extends QueryResultRow>(
       [userId, projectId, documentId],
     )
     if (!before) return
+    if ((await client.query('SELECT 1 FROM repository_sources WHERE document_id = $1', [documentId])).rowCount) {
+      return 'repository' as const
+    }
     const { rows: [saved] } = await client.query<T & { live_version: string }>(statement, [documentId, ...values])
     if (!saved) return
     const { live_version, ...result } = saved

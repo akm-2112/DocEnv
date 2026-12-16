@@ -49,6 +49,7 @@ test('personal token scopes, current grants, policies and revocation', { skip: !
     sources: [{ path: 'docs/example.md', publishedHash: hash, gitHash: null, state: 'synced' }],
   })
   assert.deepEqual(await get(write, root + '/repositories/' + other.id + '/sources'), { sources: [] })
+  await db.query("DELETE FROM repository_sources WHERE document_id = $1", [doc.id])
   const neighbor = await send(editor, 'POST', root + '/documents', {}, 201)
   const edge = root + '/connections/' + doc.id + '/' + neighbor.id
   await send(editor, 'PUT', edge, {}, 204)
