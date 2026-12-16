@@ -83,15 +83,20 @@ func request(req *http.Request, limit int64, result any) error {
 	defer res.Body.Close()
 	switch res.StatusCode {
 	case http.StatusUnauthorized:
-		if req.Method == http.MethodPost {
+		if req.Header.Get("Authorization") == "" {
 			return errors.New("SSH login failed. Check your registered key and server URL, then retry")
 		}
 		return errors.New("invalid, expired or revoked token. Run docenv login with a valid token")
+	case http.StatusNotFound:
+		return errors.New("DocEnv resource not found or outside your access. Check the server, project and IDs")
 	case http.StatusOK:
 	default:
 		return fmt.Errorf("DocEnv request returned HTTP %d. Check the web URL", res.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	if auth := req.Header.Get("Authorization"); auth != "" && strings.Contains(string(data), strings.TrimPrefix(auth, "Bearer ")) {
+		return errors.New("unexpected credential in DocEnv response")
+	}
 	if err != nil || int64(len(data)) > limit || json.Unmarshal(data, result) != nil {
 		return errors.New("invalid DocEnv API response")
 	}
