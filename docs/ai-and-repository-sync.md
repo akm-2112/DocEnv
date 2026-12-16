@@ -131,7 +131,9 @@ Restore the selected revision’s DocEnv-managed diagrams, drawings, images, att
 
 ## How should a new agent start?
 
-D119–D121 guide the planned **Send to Agent** action. The user selects a document or passage and supplies the task. The handoff carries the DocEnv server, project and document IDs, an optional stable section ID and the task. Never include credentials. The receiving agent checks the destination against its repository mapping and uses its own login. A reference grants no access. Stop on an unexpected target or missing section.
+The editor supports **Send to Agent** for Codex. Select a passage or place the cursor in a paragraph, click the paper plane in the document header and enter a task. Open the draft in Codex and review it before sending. Use **Copy handoff** to paste it into an existing conversation.
+
+DocEnv checks that the visible selection matches the saved text. The draft carries the task, server, project and document IDs, editor positions and live version. Codex retrieves the selected text with the [read_passage tool](../apps/cli/README.md#how-do-i-send-a-passage-to-codex). Any document version change invalidates the reference. Select again to review the updated passage. Never include credentials. The receiving agent checks the destination against its repository mapping and uses its own login. A reference grants no access. Stop on an unexpected target or missing section.
 
 ```mermaid
 flowchart LR
@@ -160,7 +162,7 @@ Revision recovery, scoped personal access, SSH login, repository setup and secti
 1. [Version-checked CLI section updates](../apps/cli/README.md#how-do-i-update-one-section) are implemented. The isolated trial verified that two concurrent edits against the same version produce one AI revision and one conflict.
 2. [Bundled templates and agent setup](../apps/cli/README.md#how-do-i-set-up-documentation-standards) are available. Installation previews managed blocks and preserves surrounding instructions.
 3. Local MCP discovery and reads are implemented. A two-client PostgreSQL trial confirmed one winning write, one conflict, a single AI revision and revocation during a live session.
-4. Add reference-based context handoff.
+4. Reference-based handoff to Codex is available in the editor.
 5. Run a fresh-agent trial on a copy of DocEnv’s own documentation. Verify that another developer can follow the link, inspect the revision and recover the previous content.
 6. Add opt-in one-way Markdown sync, then branch automation with scoped repository tokens. Avoid duplicate publication and keep local drafts local.
 7. Evaluate dedicated decision records. Interactive prototypes remain a later possibility.

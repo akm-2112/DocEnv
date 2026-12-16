@@ -92,12 +92,23 @@ The client starts the process and communicates over standard input and output. R
 | `search_documents` | Title and body matches for a literal query |
 | `related_documents` | Direct canvas neighbors and labels, without their content |
 | `read_outline` | Heading tree with stable IDs |
+| `read_passage` | The exact text from a versioned Send to Agent reference |
 | `read_section` | One section body and the document's live version |
 | `read_document` | Full editor JSON and content version |
 
 Pass an optional `projectId` to read a configured related project. The API still checks project membership and credential scope. Access labels describe permissions. A server started without write tools cannot edit even when the credential permits writes.
 
 **How do I enable updates?** Append `--allow-writes` to the arguments and restart the client. This exposes `update_section` for the primary project only. Use it only for an authorized task. Supply `documentId`, `sectionId`, the exact `expectedLiveVersion` from the reviewed section and the complete nonempty `body` array. Missing blocks are removed. The server rejects an empty array. Use the CLI for an intentional clear. A conflict returns a tool error. Read the latest section and reconcile before submitting again. A successful change returns its revision ID.
+
+## How do I send a passage to Codex?
+
+1. Connect the local MCP server above. Restart previously running clients after rebuilding the binary so they discover `read_passage`.
+2. Select text in a saved document or put your cursor in a paragraph. Click the paper plane **Send to Agent** in the document header.
+3. Check the passage and enter a task such as “Compare these response fields with the checkout handler and report mismatches.”
+4. If Codex uses a project-specific configuration, expand **Local repository** and enter the absolute path to that checkout. The browser remembers this preference for the project. Check the folder and branch before running the task.
+5. Choose **Open in Codex** and review the [desktop chat draft](https://learn.chatgpt.com/docs/app/commands). Send it from Codex. If the desktop app does not open, use **Copy handoff** in a matching project chat.
+
+The desktop link contains your task, a reference and any specified folder path. Keep sensitive information out of the task. The passage stays in DocEnv until the client reads it with its own credentials. A reference grants no permissions. A stale reference requires a new selection. The default read-only connection works for this flow.
 
 ## How do I set up documentation standards?
 
