@@ -1337,3 +1337,12 @@ button.diagram-thumbnail {
 }
 .ai-row > span { min-width: 0; overflow-wrap: anywhere; }
 .ai-row select { max-width: 60%; }
+
+.repository-label {
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.canvas-document .repository-label { overflow: hidden; text-overflow: ellipsis; }
+.canvas-card-text:has(.repository-label) .canvas-card-preview { -webkit-line-clamp: 1; }

@@ -1,3 +1,4 @@
+import { repositoryLabel } from './canvas-document'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { CanvasConnectionLabel } from './canvas-connection-label'
 import { cardEdgeToward, cardPosition, connectionBetween, connectionKey, defaultCardSize, type CanvasCard, type CardSize, type Connection, type Point } from './canvas-layout'
@@ -363,7 +364,7 @@ export function CanvasViewport({ ref, viewKey, documents, connections, canEdit, 
                 }} className="canvas-card" data-selected={selected === card.id || openId === card.id}
                   data-connect-target={wire?.targetId === card.id || undefined}
                   data-document-id={card.id} data-movable={canEdit} aria-expanded={openId === card.id}
-                  aria-label={card.title} aria-description={card.preview || undefined} title="Double-click to open"
+                  aria-label={card.title} aria-description={card.preview || undefined} title={card.repository ? card.repository.path : 'Double-click to open'}
                   onKeyDown={(event) => {
                     if (event.key !== ' ' || connectFrom) return
                     event.preventDefault()
@@ -388,6 +389,7 @@ export function CanvasViewport({ ref, viewKey, documents, connections, canEdit, 
                   <span className="canvas-card-icon" aria-hidden="true" />
                   <span className="canvas-card-text">
                     <span className="canvas-card-title">{card.title}</span>
+                    {card.repository && <small className="repository-label">{repositoryLabel(card.repository)}</small>}
                     {card.preview && <span className="canvas-card-preview">{card.preview}</span>}
                   </span>
                 </button>

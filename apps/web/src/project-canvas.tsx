@@ -287,7 +287,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
             closing={closingDocument} onClosed={finishClosingDocument} emptyAction={createButton || undefined}>
             {openDocument && (
               <CanvasDocument key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
-                canEdit={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}
+                canEdit={canvas.role === 'edit' && !openDocument.repository} onSaved={updateCard} onClose={closeDocument}
                 onSessionExpired={onSessionExpired} onUnsavedChange={setUnsavedBody} onTitleUnsavedChange={setUnsavedTitle} />
             )}
           </CanvasViewport>

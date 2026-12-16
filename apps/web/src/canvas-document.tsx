@@ -11,7 +11,14 @@ const RevisionHistory = lazy(() => import('./revision-history'))
 const diagramTabsQuery = '(max-width: 700px)'
 const DocumentContent = lazy(() => import('./document-content'))
 
-export type DocumentCard = { id: string; title: string }
+type Repository = { path: string; state: 'synced' | 'paused' | 'missing'; pending: boolean }
+export type DocumentCard = { id: string; title: string; repository?: Repository | null }
+
+export function repositoryLabel(source: Repository) {
+  if (source.state === 'paused') return 'Sync paused'
+  if (source.state === 'missing') return 'Source missing'
+  return source.pending ? 'Pending Git sync' : 'Git synced'
+}
 
 export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, onSessionExpired, onUnsavedChange, onTitleUnsavedChange }: {
   card: DocumentCard
@@ -187,6 +194,9 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
           <DocumentTitle key={session} generation={generation} paused={notice === 'draft'} card={card} url={`${documentsUrl}/${card.id}`} onSaved={onSaved}
             onSessionExpired={onSessionExpired} onUnsavedChange={trackTitle} />
         ) : <h2 className="canvas-document-title" title={card.title}>{card.title}</h2>}
+        {card.repository && <small className="repository-label" title={card.repository.path}>
+          {repositoryLabel(card.repository)} · Read only
+        </small>}
         <div className="canvas-document-status" ref={setHeader} />
         <CanvasAction ref={historyTrigger} icon="history" label="Revision history" disabled={!live || dirty || titleDirty || notice === 'draft'}
           onClick={() => setPosition(page.current?.scrollTop ?? 0)} />
@@ -202,7 +212,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
             if (window.confirm('Discard your local draft and open the restored version?')) reopenRestored()
           }}>Open restored version</button>
         </> : <>
-          <span>Revision restored successfully</span>
+          <span>{card.repository ? 'Updated from Git' : 'Revision restored successfully'}</span>
           <button disabled={!live || dirty || titleDirty} onClick={() => { setNotice(null); setPosition(0) }}>View history</button>
           <CanvasAction icon="close" label="Dismiss restore notice" onClick={() => setNotice(null)} />
         </>}
