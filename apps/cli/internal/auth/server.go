@@ -60,31 +60,43 @@ func ParseServer(raw string) (Server, error) {
 
 var tokenFormat = regexp.MustCompile(`^docenv_pat_[A-Za-z0-9_-]{43}$`)
 
-func (s Server) Verify(ctx context.Context, token string) (Identity, error) {
+// get is shared by the read-only setup requests. Never forward a bearer
+// token on redirects or include the server's response body in diagnostics.
+func (s Server) get(ctx context.Context, token, path string, limit int64, result any) error {
 	if !tokenFormat.MatchString(token) {
-		return Identity{}, errors.New("invalid personal token format")
+		return errors.New("invalid personal token format")
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+"/api/whoami", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.base+"/api/"+path, nil)
 	if err != nil {
-		return Identity{}, errors.New("invalid DocEnv server address")
+		return errors.New("invalid DocEnv server address")
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	client := http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, err := client.Do(req)
 	if err != nil {
-		return Identity{}, errors.New("cannot reach DocEnv, check the server address, connection and TLS certificate")
+		return errors.New("cannot reach DocEnv, check the server address, connection and TLS certificate")
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
 	case http.StatusUnauthorized:
-		return Identity{}, errors.New("invalid, expired or revoked token. Run docenv login with a valid token")
+		return errors.New("invalid, expired or revoked token. Run docenv login with a valid token")
 	case http.StatusOK:
 	default:
-		return Identity{}, fmt.Errorf("DocEnv identity check returned HTTP %d. Check the web URL", res.StatusCode)
+		return fmt.Errorf("DocEnv request returned HTTP %d. Check the web URL", res.StatusCode)
 	}
+	data, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	if err != nil || int64(len(data)) > limit || json.Unmarshal(data, result) != nil {
+		return errors.New("invalid DocEnv API response")
+	}
+	return nil
+}
+
+func (s Server) Verify(ctx context.Context, token string) (Identity, error) {
 	var id Identity
-	data, err := io.ReadAll(io.LimitReader(res.Body, 16385))
-	if err != nil || len(data) > 16384 || json.Unmarshal(data, &id) != nil || id.ID == "" || id.Name == "" || id.ExpiresAt.IsZero() ||
+	if err := s.get(ctx, token, "whoami", 16384, &id); err != nil {
+		return Identity{}, err
+	}
+	if id.ID == "" || id.Name == "" || id.ExpiresAt.IsZero() ||
 		strings.IndexFunc(id.Name, unicode.IsControl) >= 0 || strings.Contains(id.Name, token) || strings.Contains(id.ID, token) {
 		return Identity{}, errors.New("invalid DocEnv identity response")
 	}
