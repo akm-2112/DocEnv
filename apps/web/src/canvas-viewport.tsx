@@ -20,9 +20,10 @@ type Gesture = { pointerId: number } & (
   | { kind: 'connect'; id: string }
 )
 
-export function CanvasViewport({ ref, viewKey, documents, connections, canEdit, busy, onMove, onConnectionChange,
+export function CanvasViewport({ ref, userId, viewKey, documents, connections, canEdit, busy, onMove, onConnectionChange,
   onConnectionLabel, openId, revealId, onOpen, onClose, closing, onClosed, emptyAction, children }: {
   ref: Ref<CanvasViewportHandle>
+  userId: string
   viewKey: string
   documents: CanvasCard[]
   connections: Connection[]
@@ -47,6 +48,14 @@ export function CanvasViewport({ ref, viewKey, documents, connections, canEdit, 
   const [cardSizes, setCardSizes] = useState(new Map<string, CardSize>())
   const [storedView, setView] = useState(() => readCanvasView(viewKey))
   const view = storedView ?? initialView
+  const backgroundKey = `docenv.canvas-background:${userId}`
+  const [background, setBackground] = useState(() => {
+    try {
+      const value = localStorage.getItem(backgroundKey)
+      if (value === 'dots' || value === 'none') return value
+    } catch { /* Storage may be disabled. */ }
+    return 'grid'
+  })
   const [panning, setPanning] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [selectedLine, setSelectedLine] = useState<string | null>(null)
@@ -310,7 +319,7 @@ export function CanvasViewport({ ref, viewKey, documents, connections, canEdit, 
 
   return (
     <section ref={viewport} className="project-canvas" aria-label="Project canvas">
-      <div className="canvas-surface" data-panning={panning}
+      <div className="canvas-surface" data-background={background} data-panning={panning}
         onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={finishGesture}
         onPointerCancel={cancelGesture} onLostPointerCapture={(event) => {
           if (event.target === event.currentTarget) cancelGesture(event)
@@ -420,6 +429,16 @@ export function CanvasViewport({ ref, viewKey, documents, connections, canEdit, 
         })}
       </div>
       <div className="canvas-tools" role="group" aria-label="Canvas controls" inert={closing}>
+        <select aria-label="Canvas background" title="Canvas background" value={background}
+          onChange={(event) => {
+            const value = event.currentTarget.value
+            setBackground(value)
+            try { localStorage.setItem(backgroundKey, value) } catch { /* Keep the in-memory choice. */ }
+          }}>
+          <option value="grid">Grid</option>
+          <option value="dots">Dots</option>
+          <option value="none">None</option>
+        </select>
         <button type="button" aria-label="Zoom canvas out" title="Zoom out" disabled={view.scale <= minScale} onClick={() => zoom(0.8)}>−</button>
         <button className="canvas-reset" type="button" aria-label={`Reset canvas view, ${zoomPercent}`}
           title="Reset canvas view" onClick={() => setView(initialView)}>

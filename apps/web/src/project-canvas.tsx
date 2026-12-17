@@ -279,7 +279,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
         <>
           {missingDocument && <p className="canvas-error" role="alert">This document is unavailable in this project.</p>}
           {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
-          <CanvasViewport ref={viewport} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
+          <CanvasViewport ref={viewport} userId={userId} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
             busy={layoutBusy} onMove={moveCard} onConnectionChange={changeConnection} onConnectionLabel={labelConnection}
             openId={openDocumentId} revealId={revealId} onOpen={(id) => {
               if (!creating) openCard(id)

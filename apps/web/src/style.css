@@ -278,6 +278,16 @@ main.project-main { padding: 0; }
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+
+.canvas-surface[data-background="grid"]::before {
+  --grid-line: light-dark(#292b2510, #fafaf912);
+  background:
+    linear-gradient(var(--grid-line) 1px, transparent 1px) center / 32px 32px,
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) center / 32px 32px;
+}
+
+.canvas-surface[data-background="dots"]::before {
   background: radial-gradient(circle, var(--canvas-dot) 0.9px, transparent 1px) center / 22px 22px;
   opacity: 0.34;
 }
@@ -429,6 +439,14 @@ main.project-main { padding: 0; }
   border-radius: 0.75rem;
   background: var(--surface);
   box-shadow: 0 4px 14px var(--dock-shadow);
+}
+.canvas-tools select {
+  font: inherit;
+  font-size: 0.875rem;
+  padding-inline: 0.4rem;
+  border: 0;
+  border-right: 1px solid var(--border);
+  cursor: pointer;
 }
 .canvas-tools button { border-color: transparent; padding: 0.32rem 0.65rem; font-variant-numeric: tabular-nums; }
 .canvas-tools .canvas-fit { display: grid; place-items: center; }

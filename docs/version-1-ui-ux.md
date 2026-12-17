@@ -6,7 +6,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 
 - Put the theme switcher in the top bar on the workspace home and project canvas. Offer **Light**, **Dark**, and **System**, with System as the default. Apply changes immediately throughout DocEnv and remember the preference in the browser.
 - Show a sun for Light, a moon for Dark, and a monitor for System. Opening the button shows all three choices and marks the current preference with a checkmark.
-- Use pure white (`#fff`) for the Light canvas and pure black (`#000`) for the Dark canvas. Keep the dotted texture faint in both themes. Its spacing, position, and opacity stay fixed in the viewport while cards and connections pan or zoom. Use white cards with fine borders in Light mode and slightly lighter surfaces in Dark mode.
+- Use pure white (`#fff`) for the Light canvas and pure black (`#000`) for the Dark canvas. Default to a faint 32px square grid. Offer Grid, Dots and None beside zoom. Save the choice per user in this browser across projects. Texture spacing, position, and opacity stay fixed in the viewport while cards and connections pan or zoom. Use white cards with fine borders in Light mode and slightly lighter surfaces in Dark mode.
 - Use one accent for interactive states such as selection, connection handles, and active lines. Pair it with outlines or other visible cues. Prefer recognizable icons for compact controls, with accessible names and tooltips on hover or keyboard focus. Use icons for zoom, fit, full screen, and connection actions. Keep **Create document** labeled.
 
 ## Workspace home
@@ -19,7 +19,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 ## Project canvas
 
 - Fit the board on the first visit to an existing project. Restore the person’s own pan and zoom on return. Keep **Fit to view** available whenever they want the overview again.
-- Start a new project with one **Create document** button centered on the empty dotted board. Creating the first document puts an **Untitled** card at the center and zooms into it. The creation button then moves to the top bar.
+- Start a new project with one **Create document** button centered on the empty board. Creating the first document puts an **Untitled** card at the center and zooms into it. The creation button then moves to the top bar.
 - Place later cards automatically in the nearest available space in the current view, then zoom into the new document. If the view is full, place the card in the nearest free space outside the view and pan to it before opening. The card remains at its assigned position after closing and can be moved afterward.
 - Keep the bottom-right zoom dock visible, including while a document is open in the canvas. It includes **Zoom out**, the zoom percentage, **Zoom in**, and **Fit to view**.
 - A card shows a small document icon, title, and up to two lines of preview. A restricted card shows its title and lock icon. Single-click selects a card and reveals its connection handle for editors. Double-click or keyboard **Enter** opens it. **Escape** clears selection.
@@ -33,7 +33,7 @@ Agreed design direction as of 2026-12-07. Use this as the reference for the UI p
 
 ## Opening and reading a document
 
-- Use a pronounced zoom from the card into the editor. On desktop, the editor spans roughly 60% of the window so the dotted board and nearby cards stay visible. The **Close document** icon reverses the motion toward the card. Use a short fade when reduced motion is enabled.
+- Use a pronounced zoom from the card into the editor. On desktop, the editor spans roughly 60% of the window so the board and nearby cards stay visible. The **Close document** icon reverses the motion toward the card. Use a short fade when reduced motion is enabled.
 - Use an 800 ms opening zoom, a 350 ms closing zoom, and a 250 ms transition in either direction for full screen.
 - While the editor is open, dragging the visible board pans it and clicking the background closes it. Card moves and connection edits resume after closing the editor. Preserve any pan the reader made while the document was open.
 - The **Full screen** icon expands the same editor and keeps the reading position. It changes to an **Exit full screen** icon that returns to the editor with the canvas visible around it.
