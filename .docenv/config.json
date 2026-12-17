@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "server": "http://127.0.0.1:5173",
+  "projectId": "8a8bfae5-3ed1-48ef-9525-d84e79fd9c13",
+  "repositoryId": "992134fd-255d-4919-830e-2cd7ddfb97b7",
+  "sync": {
+    "directory": "docs",
+    "branch": "main",
+    "includeReadme": false
+  }
+}
