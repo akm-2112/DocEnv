@@ -49,11 +49,11 @@ export function registerDocumentRevisions(
     if (!session) return reply
     const ids = params.extend({ revisionId: z.uuid() }).safeParse(request.params)
     if (!ids.success) return reply.code(404).send(missing)
-    const body = z.object({ expectedLiveVersion: z.string().regex(/^\d{1,19}$/) }).strict().safeParse(request.body)
+    const body = z.object({ visualsOnly: z.boolean().default(false), expectedLiveVersion: z.string().regex(/^\d{1,19}$/) }).strict().safeParse(request.body)
     if (!body.success) return reply.code(400).send({ message: 'A preview version is required' })
     const { projectId, documentId, revisionId } = ids.data
     const result = await transaction(database, client => restoreRevision(
-      client, accessSql, session.user.id, projectId, documentId, revisionId, body.data.expectedLiveVersion,
+      client, accessSql, session.user.id, projectId, documentId, revisionId, body.data.expectedLiveVersion, body.data.visualsOnly,
     ))
     if (result.status === 201) notify(projectId, documentId)
     return reply.code(result.status).send(result.body)

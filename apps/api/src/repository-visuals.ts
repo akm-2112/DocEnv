@@ -1,7 +1,7 @@
 import { absolutePositionToRelativePosition, initProseMirrorDoc, relativePositionToAbsolutePosition } from '@tiptap/y-tiptap'
 import * as Y from 'yjs'
 import { documentSchema } from './document-content.js'
-import type { Diagram, DiagramLink } from './document-diagrams.js'
+import { guardRepositoryVisuals, type Diagram, type DiagramLink } from './document-diagrams.js'
 
 function index(document: Y.Doc) {
   const fragment = document.getXmlFragment('body')
@@ -34,6 +34,10 @@ function reconnect(link: DiagramLink, before: Index, after: Index): DiagramLink 
   try {
     from = before.resolve(link.from)
     to = before.resolve(link.to)
+    // Between Git syncs the same Yjs positions still identify the passage,
+    // even when identical paragraphs would be ambiguous by text alone.
+    if (from !== null && to !== null && from < to &&
+        after.resolve(link.from) === from && after.resolve(link.to) === to) return link
   } catch { return missing }
   if (from === null || to === null || from >= to) return missing
   const old = before.paragraphs.find(p => p.start <= from && p.start + p.text.length >= to)
@@ -75,4 +79,27 @@ export function preserveVisuals(state: Buffer, next: Y.Doc) {
       if (local.has(link.diagramId)) next.getMap('diagramLinks').set(id, reconnect(link, before, after))
     }
   } finally { previous.destroy() }
+}
+
+// Start from the current Git fragment. Never merge historical Yjs updates
+// into it, since they also contain obsolete text and Mermaid entries.
+export function replaceVisuals(current: Buffer, snapshot: Buffer, projectId: string) {
+  const next = new Y.Doc()
+  try {
+    next.getXmlFragment('body')
+    Y.applyUpdate(next, current)
+    const check = guardRepositoryVisuals(next, projectId)
+    const diagrams = next.getMap<Diagram>('diagrams')
+    const links = next.getMap<DiagramLink>('diagramLinks')
+    for (const [id, diagram] of diagrams) {
+      if (!('source' in diagram)) diagrams.delete(id)
+    }
+    for (const [id, link] of links) {
+      if (!diagrams.has(link.diagramId)) links.delete(id)
+    }
+    preserveVisuals(snapshot, next)
+    const images = check()
+    if (!images) return null
+    return { state: Buffer.from(Y.encodeStateAsUpdate(next)), images }
+  } finally { next.destroy() }
 }
