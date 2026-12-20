@@ -10,6 +10,7 @@ import (
 )
 
 type Source struct {
+	Refresh       bool   `json:"refresh,omitempty"`
 	Path          string `json:"path"`
 	PublishedHash string `json:"publishedHash"`
 	GitHash       string `json:"gitHash"`
@@ -112,7 +113,7 @@ func compare(s Source, hash string, working, excluded bool) string {
 	if hash == "" {
 		return "missing"
 	}
-	if hash != s.PublishedHash {
+	if hash != s.PublishedHash || s.Refresh {
 		return "update"
 	}
 	if s.State != "synced" {

@@ -99,3 +99,14 @@ func TestProtection(t *testing.T) {
 		t.Fatal("expected resume")
 	}
 }
+
+func TestRefresh(t *testing.T) {
+	s := Source{Path: "diagram.md", State: "synced", PublishedHash: "same", GitHash: "same", Refresh: true}
+	if compare(s, "same", false, false) != "update" || compare(s, "same", false, true) != "pause" {
+		t.Fatal("refresh should apply only to included files")
+	}
+	s.PublishedHash = "pending"
+	if compare(s, "same", false, false) != "protected" || compare(s, "new", false, false) != "conflict" {
+		t.Fatal("refresh bypassed pending publication protections")
+	}
+}

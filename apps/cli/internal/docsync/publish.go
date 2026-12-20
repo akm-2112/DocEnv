@@ -60,6 +60,7 @@ func (p *Plan) Publish(ctx context.Context, root string, sources []Source, send 
 	}
 	existing := map[string]*Source{}
 	for _, s := range sources {
+		s.Refresh = false // Server hint, not part of the optimistic lock.
 		existing[s.Path] = &s
 	}
 	var failures []error

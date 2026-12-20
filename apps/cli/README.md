@@ -242,7 +242,11 @@ Manual sync reads the checked-out commit on any branch. Use `--working-tree` on 
 
 Each changed file gets its own transaction. If a file fails, earlier successes remain published. Fix the reported path and rerun. An unchanged file needs no upload or revision. Removing or excluding a file keeps its last version available. Review possible moves before publishing because new paths create new documents.
 
-The first level-one heading supplies the title, with the filename as fallback. The importer supports headings, lists, links, tables and fenced code. Mermaid fences remain code for now. Embedded HTML, images and task lists are rejected. Links styled as inline code keep the link. Edit the original file and sync again to update a read-only document.
+The first level-one heading supplies the title, with the filename as fallback. The importer supports headings, lists, links, tables and fenced code. Embedded HTML, images and task lists are rejected. Links styled as inline code keep the link. Edit the original file and sync again to update a read-only document.
+
+Put a top-level `mermaid` fence immediately after a paragraph to link the diagram to that passage. DocEnv lists diagrams in source order in the Diagrams panel. A fence after a heading, list or another diagram stands alone. Nested fences stay in the text. Sync rebuilds the diagrams and links from Markdown, so edit or remove the fence in Git to change the diagram.
+
+The first sync after upgrading may report an update for an unchanged file that still displays Mermaid as code. This creates one sync revision. Empty diagrams, diagrams over 16,000 characters and more than 50 diagrams per file cause that file to be rejected without replacing its last successful sync.
 
 ## How do I find one passage?
 

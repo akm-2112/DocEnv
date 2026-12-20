@@ -38,13 +38,13 @@ Confirmed in D081. Accept optional YAML front matter with `title`, `template`, `
 
 ## Visuals and repository sync
 
-D082–D084 describe the planned behavior. The current manual importer already moves top-level Mermaid fences into the diagram pane. It does not automatically link them to passages.
+Keep diagrams in the Markdown file as top-level `mermaid` fences. On sync, DocEnv displays each diagram in the Diagrams panel in source order and links it to the paragraph immediately above it. To create a standalone diagram, put it at the start of the document or directly after a heading. Blank lines between Markdown blocks are fine.
 
-Currently, repository imports retain Mermaid fences as code blocks and reject image embeds. The following visual integration is planned.
+Move, edit or delete the fence in Git and sync again to rebuild the diagrams and links. The Markdown stays intact in Git. The manual importer also extracts Mermaid fences, but leaves the links for the editor to choose. Sync rejects image embeds and does not upload separate attachments.
 
-Sync only Markdown files. Keep optional Mermaid code fences in the original Markdown. In DocEnv, display them in the Visuals panel in reading order and link each to its immediately preceding paragraph when present. Leave standalone diagrams unlinked. Rebuild these source-derived connections from the Markdown on sync. Do not upload separate drawings, images or attachments from the repository.
+### Planned support for DocEnv-managed visuals
 
-DocEnv stores its own Mermaid diagrams, Excalidraw drawings, images, screenshots and attachments. Editors can add and link these to read-only repository content. Default to the Visuals panel with optional inline placement. Store placements and links in DocEnv so resync preserves them without writing anything back to Git.
+DocEnv will store its own Mermaid diagrams, Excalidraw drawings, images, screenshots and attachments. Editors will be able to add and link these to read-only repository content. Default to the Visuals panel with optional inline placement. Store placements and links in DocEnv so resync preserves them without writing anything back to Git.
 
 ### Restoring passage links after sync
 

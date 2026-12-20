@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 const id = z.uuid()
 const validText = z.string().regex(/^[^\u0000]*$/u)
-const mermaid = z.object({ title: validText.min(1).max(120), source: validText.min(1).max(16_000) }).strict()
+const mermaid = z.object({ title: validText.min(1).max(120), source: validText.min(1).max(16_000), sourceOrder: z.number().int().min(0).max(49).optional() }).strict()
 const drawingCoordinate = z.number().min(-100_000).max(100_000)
 const drawingSize = z.number().min(0).max(100_000)
 const elements = z.array(z.object({

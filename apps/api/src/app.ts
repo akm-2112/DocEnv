@@ -3,6 +3,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { fromNodeHeaders } from 'better-auth/node'
 import { Pool } from 'pg'
 import { z } from 'zod'
+import { needsMermaidRefresh } from './repository-diagrams.js'
 import { registerRepositorySync } from './repository-sync.js'
 import { registerSectionUpdates } from './section-updates.js'
 import { registerAiPolicy } from './ai-policy.js'
@@ -466,11 +467,13 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         return reply.code(404).send({ message: 'Repository not found' })
       }
       const result = await database.query(
-        `SELECT path, published_hash AS "publishedHash", git_hash AS "gitHash", state
-         FROM repository_sources WHERE project_id = $1 AND repository_id = $2 ORDER BY path`,
+        `SELECT path, published_hash AS "publishedHash", git_hash AS "gitHash", s.state,
+                ${needsMermaidRefresh} AS refresh
+         FROM repository_sources s JOIN documents d ON d.id = s.document_id
+         WHERE s.project_id = $1 AND s.repository_id = $2 ORDER BY path`,
         [projectId, repositoryId],
       )
-      return { sources: result.rows }
+      return { sources: result.rows.map(({ refresh, ...row }) => refresh ? { ...row, refresh } : row) }
     },
   )
 

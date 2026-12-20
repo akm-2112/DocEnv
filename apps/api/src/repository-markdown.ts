@@ -3,7 +3,8 @@ import { MarkdownManager } from '@tiptap/markdown'
 import type { JSONContent } from '@tiptap/core'
 import { TableKit } from '@tiptap/extension-table'
 import StarterKit from '@tiptap/starter-kit'
-import { documentSchema, initialDocumentState, serializeDocumentContent } from './document-content.js'
+import { documentSchema, serializeDocumentContent } from './document-content.js'
+import { extractDiagrams, repositoryState } from './repository-diagrams.js'
 import { decodeState } from './document-collaboration.js'
 
 // Tiptap's code mark excludes every other mark. Keep navigation for linked filenames.
@@ -42,6 +43,7 @@ export function repositoryMarkdown(path: string, text: string, previous?: JSONCo
     })
     const body = parser.parse(text)
     normalize(body)
+    const diagrams = extractDiagrams(body)
     if (!serializeDocumentContent(body)) return
     const heading = body.content?.find(node => node.type === 'heading' && node.attrs?.level === 1)
     const title = (heading && documentSchema.nodeFromJSON(heading).textContent.trim()) || basename(path).replace(/\.md$/i, '') || 'Untitled'
@@ -52,7 +54,7 @@ export function repositoryMarkdown(path: string, text: string, previous?: JSONCo
         if (node && sectionId) node.attrs = { ...node.attrs, sectionId }
       }
     }
-    const parsed = decodeState(initialDocumentState(body))
+    const parsed = decodeState(repositoryState(body, diagrams))
     if (parsed) return { ...parsed, title: Array.from(title).slice(0, 120).join('') }
   } catch {
     return

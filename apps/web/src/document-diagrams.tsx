@@ -86,7 +86,11 @@ export function DocumentDiagrams({ local, preview, editor, document, title, edit
       setLinks(links.map(({ id, diagramId, from, to }) => ({
         id, diagramId, passage: editor.state.doc.textBetween(from, Math.min(to, from + 160), ' '),
       })))
-      const diagramIds = new Set([...links.map(link => link.diagramId), ...[...entries.keys()].sort()])
+      // Standalone repository diagrams can precede linked ones.
+      const sourceIds = [...entries].flatMap(([id, diagram]) =>
+        'sourceOrder' in diagram && diagram.sourceOrder !== undefined ? [{ id, order: diagram.sourceOrder }] : [],
+      ).sort((a, b) => a.order - b.order).map(item => item.id)
+      const diagramIds = new Set([...sourceIds, ...links.map(link => link.diagramId), ...[...entries.keys()].sort()])
       setOrdered([...diagramIds].flatMap(id => {
         const diagram = entries.get(id)
         return diagram ? [[id, diagram] as [string, Diagram]] : []
