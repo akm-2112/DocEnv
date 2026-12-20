@@ -50,9 +50,13 @@ DocEnv stores drawings and image references in the shared document, with image b
 
 ### Restoring passage links after sync
 
-Sync searches for the selected text in the new paragraphs. For repeated matches it compares the heading and text on either side. A unique match reconnects even when the paragraph moved. If the wording changed, disappeared or remains ambiguous, the visual stays in the panel with **Needs relinking**. Select replacement text and click the visual’s link button to repair one missing connection, or remove the connection under **Manage diagram**.
+Sync and **Restore visuals** look for the selected text in the current document. Nearby words and headings help distinguish duplicates. If no exact match remains, DocEnv compares sentences and paragraphs locally using the Dice coefficient over overlapping groups of three characters. No text leaves the server for matching.
 
-Similarity matching for rewritten passages, inline placement, local Mermaid on synced documents and other attachment types remain planned.
+An automatic similarity match requires at least 32 normalized characters, 20 distinct character groups, a score of at least 0.86 and a lead of at least 0.10 over the runner-up. Changes to numbers and selected English terms such as “not” and “must” require review. These thresholds measure wording, not meaning. A substantial rewrite may have no suggestion.
+
+In **Diagrams**, expand **Needs relinking → Review passage**. Editors can compare up to three suggestions with the original, choose **Show in document** to inspect the location, then **Use passage** to reconnect. Alternatively, select text in one paragraph and choose **Link selected text**, or **Remove link** to keep the visual on its own. Each unresolved link has its own review. A pending review stays open across syncs until an editor resolves it.
+
+For unresolved passages up to 1,024 UTF-16 units, DocEnv saves the original selection with the link to refresh suggestions after later syncs. Older unresolved links without saved text and longer selections may need manual selection. Similarity matching skips selections longer than 4,096 normalized units. Inline placement, local Mermaid on synced documents and other attachment types remain planned.
 
 ## Essential context and search
 

@@ -9,7 +9,7 @@ export type MermaidDiagram = { title: string; source: string; sourceOrder?: numb
 export type DrawingDiagram = { type: 'excalidraw'; title: string; scene: string }
 export type Diagram = MermaidDiagram | DrawingDiagram | { type: 'image'; title: string; src: string }
 export type DiagramRange = { from: string; to: string }
-export type DiagramLink = (DiagramRange | { needsRelinking: true }) & { diagramId: string }
+export type DiagramLink = (DiagramRange | { needsRelinking: true; original?: string; suggestions?: DiagramRange[] }) & { diagramId: string }
 export type ResolvedLink = { id: string; diagramId: string; from: number; to: number }
 
 export const diagramDecorations = new PluginKey<DecorationSet>('diagramLinks')

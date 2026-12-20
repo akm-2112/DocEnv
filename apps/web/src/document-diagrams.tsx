@@ -195,7 +195,7 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
     setJump({ id })
   }
 
-  function beginLink(preferredId?: string) {
+  function beginLink(preferredId?: string, repairId?: string) {
     openPane()
     if (drawing) {
       setError('Save or cancel the drawing before linking a passage.')
@@ -213,12 +213,11 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
     const existing = readDiagramLinks(editor, document, new Map(diagrams)).find(link =>
       link.from === selection.from && link.to === selection.to)
     setError('')
-    if (existing && visualsOnly && existing.diagramId !== preferredId) {
+    if (existing && visualsOnly) {
       setError('This passage is already linked. Choose a different passage.')
       return
     }
-    const missing = [...anchors].find(([, link]) => link.diagramId === preferredId && 'needsRelinking' in link)
-    const link = { range, diagramId: existing?.diagramId ?? '', linkId: existing?.id ?? missing?.[0] }
+    const link = { range, diagramId: existing?.diagramId ?? '', linkId: repairId ?? existing?.id }
     if (preferredId) saveLink({ ...link, diagramId: preferredId })
     else setLinkDraft(link)
   }
@@ -244,6 +243,13 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
 
   function saveLink({ linkId, range, diagramId }: LinkDraft) {
     if (!editable || !diagrams.has(diagramId)) return
+    if (visualsOnly && linkId) {
+      const current = anchors.get(linkId)
+      if (!current || current.diagramId !== diagramId || !('needsRelinking' in current)) {
+        setError('This link has already changed. Check the current connections.')
+        return
+      }
+    }
     const selection = resolveDiagramRange(editor, document, range)
     if (!selection) {
       setError('That passage changed. Select it again to add a link.')
@@ -299,6 +305,22 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
     page.addEventListener('scroll', track, { passive: true })
     return () => page.removeEventListener('scroll', track)
   }, [editor, host, paneOpen, follow, drawing, draft, linkDraft, active])
+
+  function previewPassage(target: { from: number; to: number }) {
+    setFollow(false)
+    showPassage()
+    requestAnimationFrame(() => {
+      if (editor.isDestroyed) return
+      const view = editor.view
+      const page = view.dom.closest('.canvas-document-page')
+      if (!page) return
+      // Read-only ProseMirror views don't paint a programmatic text selection.
+      const start = view.domAtPos(target.from), end = view.domAtPos(target.to)
+      window.getSelection()?.setBaseAndExtent(start.node, start.offset, end.node, end.offset)
+      const top = view.coordsAtPos(target.from).top
+      page.scrollTop += top - page.getBoundingClientRect().top - page.clientHeight / 3
+    })
+  }
 
   function jumpToPassage(id: string) {
     const page = editor.view.dom.closest('.canvas-document-page')
@@ -410,7 +432,6 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
             const writable = editable && !(visualsOnly && 'source' in diagram)
             const unresolved = [...anchors].filter(([, link]) => link.diagramId === id && 'needsRelinking' in link)
             const passages = links.filter(link => link.diagramId === id)
-            const connections = [...passages, ...unresolved.map(([id]) => ({ id, passage: 'Needs relinking' }))]
             return (
               <article key={id} tabIndex={passages.length > 0 ? 0 : undefined}
                 onMouseEnter={() => setHovered(id)} onMouseLeave={() => setHovered(null)}
@@ -432,18 +453,18 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
                     {passages.length > 0 && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
                     {local && 'scene' in diagram && <CanvasAction icon="download" label="Download drawing"
                       onClick={async () => (await loadDrawing()).downloadDrawing(diagram.title, JSON.parse(diagram.scene))} />}
-                    {writable && <CanvasAction icon="link-diagram" label="Link selected passage" onClick={() => beginLink(id)} />}
+                    {writable && !unresolved.length && <CanvasAction icon="link-diagram" label="Link selected passage" onClick={() => beginLink(id)} />}
                     {writable && !('src' in diagram) && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
                         if ('scene' in diagram) beginDrawing(id, diagram)
                         else { setLinkDraft(null); setError(''); setDraft({ ...diagram, id }) }
                       }} />}
-                    {writable && connections.length > 0 && <CanvasAction icon="more" label="Manage diagram" aria-expanded={manage === id}
+                    {writable && passages.length > 0 && <CanvasAction icon="more" label="Manage diagram" aria-expanded={manage === id}
                       onClick={() => setManage(manage === id ? null : id)} />}
                     {writable && <CanvasAction icon="trash" label="Delete diagram" onClick={() => deleteDiagram(id, diagram.title)} />}
                   </div>
                 </header>
-                {writable && manage === id && connections.length > 0 && <div className="diagram-management">
-                  {connections.map(link => {
+                {writable && manage === id && passages.length > 0 && <div className="diagram-management">
+                  {passages.map(link => {
                     const passage = link.passage
                     return <div key={link.id}>
                       <span title={passage}>{passage}</span>
@@ -456,7 +477,31 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
                     </div>
                   })}
                 </div>}
-                {unresolved.length > 0 && <p role="status">Needs relinking{writable && ' · Select a passage and use the link button.'}</p>}
+                {unresolved.map(([linkId, link]) => 'needsRelinking' in link && (
+                  <details key={linkId} className="passage-review">
+                    <summary>Needs relinking{writable && ' · Review passage'}</summary>
+                    {link.original && <blockquote>{link.original}</blockquote>}
+                    {writable && <>
+                      {link.suggestions?.map((range, index) => {
+                        const target = resolveDiagramRange(editor, document, range)
+                        if (!target) return null
+                        const text = editor.state.doc.textBetween(target.from, target.to, ' ')
+                        return <div key={index}>
+                          <strong>Suggestion {index + 1}</strong>
+                          <p>{text}</p>
+                          <button type="button" onClick={() => previewPassage(target)}>Show in document</button>
+                          <button type="button" onClick={() => saveLink({ linkId, diagramId: id, range })}>Use passage</button>
+                        </div>
+                      })}
+                      <button type="button" onClick={() => beginLink(id, linkId)}>Link selected text</button>
+                      <button type="button" onClick={() => {
+                        if (anchors.get(linkId) === link && window.confirm('Remove this unresolved link and keep the visual?')) {
+                          anchors.delete(linkId)
+                        }
+                      }}>Remove link</button>
+                    </>}
+                  </details>
+                ))}
                 <VisualPreview diagram={diagram} />
               </article>
             )

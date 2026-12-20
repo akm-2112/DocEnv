@@ -117,7 +117,7 @@ For a DocEnv document, select a revision and choose **Restore**. After confirmat
 
 For a synced document, open **Revision history**, select a numbered revision, and inspect the drawings and images in the right panel. **Restore visuals** replaces the entire DocEnv visual set and its links. Selecting a revision with zero DocEnv visuals clears them after confirmation. The historical title, text and Mermaid shown in the preview are for context only. To undo, restore visuals from the entry immediately below the new restore.
 
-A moved passage can reconnect by its text. If a passage disappeared or matches multiple locations without enough context, select new text and use the link button on the visual marked **Needs relinking**.
+Moved passages and confident matches after small wording changes reconnect automatically. For uncertain matches, expand **Needs relinking** and [review suggestions or select replacement text](ai-and-repository-sync.md#restoring-passage-links-after-sync).
 
 Tabs without pending work reconnect automatically. A paused draft lives only in its tab. Before leaving, copy title or Mermaid drafts, export text through **More → Export Markdown**, and download unsaved drawings as Excalidraw files. **Open restored version** asks before discarding the draft. A reload or closing the tab can lose local work.
 

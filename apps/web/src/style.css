@@ -1364,3 +1364,17 @@ button.diagram-thumbnail {
 }
 .canvas-document .repository-label { overflow: hidden; text-overflow: ellipsis; }
 .canvas-card-text:has(.repository-label) .canvas-card-preview { -webkit-line-clamp: 1; }
+
+.passage-review {
+  margin-block: .5rem;
+  padding: .65rem .8rem;
+  border-radius: .75rem;
+  background: var(--accent-halo);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.passage-review summary { cursor: pointer; font-weight: 600; }
+.passage-review blockquote { margin: .7rem 0; padding-left: .7rem; border-left: 2px solid var(--accent); color: var(--muted); }
+.passage-review > div { margin-block: .6rem; padding-block: .6rem; border-block: 1px solid var(--border); }
+.passage-review p { margin: .4rem 0; }
+.passage-review button { margin: .4rem .4rem 0 0; padding: .35rem .55rem; font-size: inherit; }

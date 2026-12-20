@@ -244,7 +244,7 @@ Each changed file gets its own transaction. If a file fails, earlier successes r
 
 The first level-one heading supplies the title, with the filename as fallback. The importer supports headings, lists, links, tables and fenced code. Embedded HTML, images and task lists are rejected. Links styled as inline code keep the link. Edit the original file and sync again to update the title, text or Mermaid diagrams.
 
-In DocEnv, project editors can add Excalidraw drawings and upload images from the **Diagrams** panel. These stay in DocEnv across Git syncs. If a linked passage changes and the panel shows **Needs relinking**, select a new passage and use the visual’s link button.
+In DocEnv, project editors can add Excalidraw drawings and upload images from the **Diagrams** panel. These stay in DocEnv across Git syncs. Small wording changes can reconnect automatically. If the panel shows **Needs relinking**, expand the review to inspect suggested passages or select replacement text yourself.
 
 Put a top-level `mermaid` fence immediately after a paragraph to link the diagram to that passage. DocEnv lists diagrams in source order in the Diagrams panel. A fence after a heading, list or another diagram stands alone. Nested fences stay in the text. Sync rebuilds the diagrams and links from Markdown, so edit or remove the fence in Git to change the diagram.
 
