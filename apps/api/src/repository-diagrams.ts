@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { JSONContent } from '@tiptap/core'
 import { absolutePositionToRelativePosition, initProseMirrorDoc, prosemirrorJSONToYDoc } from '@tiptap/y-tiptap'
 import * as Y from 'yjs'
+import { preserveVisuals } from './repository-visuals.js'
 import { documentSchema } from './document-content.js'
 
 // Older syncs stored Mermaid as top-level code blocks. Test the saved body,
@@ -29,7 +30,7 @@ export function extractDiagrams(body: JSONContent) {
   return diagrams
 }
 
-export function repositoryState(body: JSONContent, diagrams: ReturnType<typeof extractDiagrams>) {
+export function repositoryState(body: JSONContent, diagrams: ReturnType<typeof extractDiagrams>, previous?: Buffer) {
   const document = prosemirrorJSONToYDoc(documentSchema, body, 'body')
   try {
     if (diagrams.length) {
@@ -49,6 +50,7 @@ export function repositoryState(body: JSONContent, diagrams: ReturnType<typeof e
         document.getMap('diagramLinks').set(randomUUID(), { diagramId, from: anchor(from), to: anchor(to) })
       })
     }
+    if (previous) preserveVisuals(previous, document)
     return Buffer.from(Y.encodeStateAsUpdate(document))
   } finally { document.destroy() }
 }

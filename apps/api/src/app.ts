@@ -625,7 +625,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     },
   )
 
-  app.route<{ Params: DocumentParams; Body: { update?: unknown; generation?: unknown } | null }>({
+  app.route<{ Params: DocumentParams; Body: { update?: unknown; generation?: unknown; visualsOnly?: boolean } | null }>({
     method: ['GET', 'POST'],
     url: '/projects/:projectId/documents/:documentId/collaboration',
     async handler(request, reply) {
@@ -648,7 +648,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         }
         const generation = generationSchema.safeParse(request.body?.generation)
         if (!generation.success) return reply.code(400).send({ message: 'Invalid generation' })
-        const result = await syncDocument(database, projectAccess, session.user.id, projectId, documentId, update, generation.data)
+        const result = await syncDocument(database, projectAccess, session.user.id, projectId, documentId, update, generation.data, request.body?.visualsOnly === true)
         if (result.status === 'restored') return reply.code(409).send({ restored: true })
         if (result.status === 'unavailable') return reply.code(404).send({ message: 'Project or document not found' })
         if (result.status === 'forbidden') return reply.code(403).send({ message: 'Edit access is required' })

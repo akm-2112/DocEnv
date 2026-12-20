@@ -45,7 +45,7 @@ export function registerRepositorySync(app: FastifyInstance, database: Pool, ori
       if (!expected) await client.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId])
       const key = [projectId, repositoryId, path]
       const { rows: [source] } = await client.query(
-        `SELECT s.*, d.ai_policy, d.content, ${needsMermaidRefresh} AS refresh FROM repository_sources s JOIN documents d ON d.id = s.document_id
+        `SELECT s.*, d.ai_policy, d.content, d.collaboration_state, ${needsMermaidRefresh} AS refresh FROM repository_sources s JOIN documents d ON d.id = s.document_id
          WHERE s.project_id = $1 AND s.repository_id = $2 AND s.path = $3 FOR UPDATE OF s, d`, key)
       if (!(await lockWriteAccess(client, principal, projectId)).rowCount ||
           aiAccess(grant, source?.ai_policy) !== 'write') return { status: 403 }
@@ -58,7 +58,7 @@ export function registerRepositorySync(app: FastifyInstance, database: Pool, ori
       const gitHash = workingTree || !digest ? source?.git_hash ?? null : digest
       let revisionId
       if ((changed || source?.refresh) && markdown !== undefined) {
-        const body = repositoryMarkdown(path, markdown, source?.content)
+        const body = repositoryMarkdown(path, markdown, source?.content, source?.collaboration_state)
         if (!body) return { status: 422 }
         if (!source) {
           const cards = await client.query('SELECT canvas_x AS x, canvas_y AS y FROM documents WHERE project_id = $1 ORDER BY created_at, id', [projectId])

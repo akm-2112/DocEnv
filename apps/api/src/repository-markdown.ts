@@ -31,7 +31,7 @@ function uniqueHeadings(doc: JSONContent) {
   return headings
 }
 
-export function repositoryMarkdown(path: string, text: string, previous?: JSONContent) {
+export function repositoryMarkdown(path: string, text: string, previous?: JSONContent, previousState?: Buffer) {
   try {
     if (!text.trim() || /[\u0000\uD800-\uDFFF]/u.test(text)) return
     const parser = new MarkdownManager({ extensions: [StarterKit, TableKit] })
@@ -54,7 +54,7 @@ export function repositoryMarkdown(path: string, text: string, previous?: JSONCo
         if (node && sectionId) node.attrs = { ...node.attrs, sectionId }
       }
     }
-    const parsed = decodeState(repositoryState(body, diagrams))
+    const parsed = decodeState(repositoryState(body, diagrams, previousState))
     if (parsed) return { ...parsed, title: Array.from(title).slice(0, 120).join('') }
   } catch {
     return

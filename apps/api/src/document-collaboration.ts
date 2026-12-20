@@ -4,20 +4,23 @@ import * as Y from 'yjs'
 import { recordEdit, stateFields, type DocumentState } from './revision-storage.js'
 import { initialDocumentState, serializeDocumentContent } from './document-content.js'
 import { ensureSectionIds, needsSectionIds, sectionOwners } from './document-sections.js'
-import { validDocumentDiagrams } from './document-diagrams.js'
+import { guardRepositoryVisuals, validDocumentDiagrams } from './document-diagrams.js'
 
 const field = 'body'
 const maxStateBytes = 2 * 1024 * 1024
 
-export function decodeState(state: Buffer, update?: Buffer) {
+export function decodeState(state: Buffer, update?: Buffer, visualProject?: string) {
   const document = new Y.Doc()
   try {
     const body = document.getXmlFragment(field)
     Y.applyUpdate(document, state)
     const owners = update ? sectionOwners(body) : undefined
+    const check = visualProject ? guardRepositoryVisuals(document, visualProject) : undefined
     if (update) Y.applyUpdate(document, update)
     if (document.store.pendingStructs || document.store.pendingDs || !validDocumentDiagrams(document)) return null
 
+    const images = check?.()
+    if (images === null) return null
     ensureSectionIds(body, owners)
     const snapshot = yDocToProsemirrorJSON(document, field)
     const content = serializeDocumentContent(snapshot.content.length ? snapshot : {
@@ -25,7 +28,7 @@ export function decodeState(state: Buffer, update?: Buffer) {
     })
     const merged = Buffer.from(Y.encodeStateAsUpdate(document))
     if (!content || merged.length > maxStateBytes) return null
-    return { state: merged, content }
+    return { state: merged, content, images }
   } catch {
     return null
   } finally {
@@ -33,19 +36,18 @@ export function decodeState(state: Buffer, update?: Buffer) {
   }
 }
 
-export async function syncDocument(database: Pool, accessSql: string, userId: string, projectId: string, documentId: string, update?: Buffer, generation = '1') {
+export async function syncDocument(database: Pool, accessSql: string, userId: string, projectId: string, documentId: string, update?: Buffer, generation = '1', visualsOnly = false) {
   const client = await database.connect()
   try {
     await client.query('BEGIN')
-    const { rows: [record] } = await client.query<DocumentState & { content_preview: string | null; role: 'view' | 'edit' }>(
+    const { rows: [record] } = await client.query<DocumentState & { content_preview: string | null; role: 'view' | 'edit'; repository: boolean }>(
       `SELECT ${stateFields}, d.content_preview,
-       CASE WHEN EXISTS (SELECT 1 FROM repository_sources WHERE document_id = d.id)
-         THEN 'view' ELSE access.role END AS role FROM documents d
+       EXISTS (SELECT 1 FROM repository_sources WHERE document_id = d.id) AS repository, access.role FROM documents d
        JOIN LATERAL (SELECT COALESCE(g.role, 'view') AS role ${accessSql} AND p.id = $2) access ON true
        WHERE d.project_id = $2 AND d.id = $3 FOR UPDATE OF d`,
       [userId, projectId, documentId],
     )
-    if (!record || (update && record.role !== 'edit')) {
+    if (!record || (update && (record.role !== 'edit' || record.repository !== visualsOnly))) {
       await client.query('ROLLBACK')
       return { status: record ? 'forbidden' : 'unavailable' } as const
     }
@@ -76,10 +78,18 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
 
     let previewChanged = false
     if (update) {
-      const merged = decodeState(state, update)
+      const merged = decodeState(state, update, visualsOnly ? projectId : undefined)
       if (!merged) {
         await client.query('ROLLBACK')
         return { status: 'invalid' } as const
+      }
+      if (merged.images?.length) {
+        const images = await client.query(
+          'SELECT id FROM project_images WHERE project_id = $1 AND id = ANY($2::uuid[])', [projectId, merged.images])
+        if (images.rowCount !== merged.images.length) {
+          await client.query('ROLLBACK')
+          return { status: 'invalid' } as const
+        }
       }
       state = merged.state
       const { rows: [saved] } = await client.query<{ content_preview: string | null; live_version: string }>(
