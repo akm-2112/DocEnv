@@ -90,7 +90,7 @@ export function RevisionSidebar({ url, canEdit, selected, choose, onSessionExpir
         <path fill="currentColor" d="M2 2Q2 1 3 1H11Q12 1 12 2V15L7 11L2 15Z" />
       </svg>}
       {entry.name || descriptions[entry.source]}
-      <small>{[clock(entry), authors([entry])].filter(Boolean).join(' · ')}</small>
+      <small>{['#' + entry.revisionNumber, clock(entry), authors([entry])].filter(Boolean).join(' · ')}</small>
     </button>
   }
 

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import * as Y from 'yjs'
 import { CanvasAction } from './canvas-action'
 import { documentExtensions } from './document-content'
+import type { Diagram } from './document-diagram-links'
 import { DocumentDiagrams } from './document-diagrams'
 import { DocumentPaneDivider } from './document-pane-divider'
 import { RevisionComparison } from './revision-comparison'
@@ -51,7 +52,7 @@ async function readCurrent(url: string, onSessionExpired: () => void, signal?: A
   return { title: data.title, liveVersion: data.liveVersion, bytes: Uint8Array.from(atob(data.state), c => c.charCodeAt(0)) }
 }
 
-export default function RevisionHistory({ others, onRestored, live, title, position, url, canEdit, onBack, onSessionExpired }: {
+export default function RevisionHistory({ others, onRestored, live, title, position, url, canEdit, visualsOnly, onBack, onSessionExpired }: {
   others: boolean
   onRestored: () => void
   live: Y.Doc
@@ -59,6 +60,7 @@ export default function RevisionHistory({ others, onRestored, live, title, posit
   position: number
   url: string
   canEdit: boolean
+  visualsOnly: boolean
   onBack: () => void
   onSessionExpired: () => void
 }) {
@@ -161,9 +163,12 @@ export default function RevisionHistory({ others, onRestored, live, title, posit
             </svg>
             Compare
           </button>}
-          {canEdit && selected && snapshot && current && <button type="button" onClick={() => setConfirming(true)}>Restore</button>}
+          {canEdit && selected && snapshot && current && <button type="button" onClick={() => setConfirming(true)}>{visualsOnly ? 'Restore visuals' : 'Restore'}</button>}
         </div>
-        {confirming && current && selected && canEdit && <RestoreDialog revision={selected} url={url} expected={current.liveVersion}
+        {confirming && current && selected && snapshot && canEdit && <RestoreDialog
+          visualCount={visualsOnly ? [...snapshot.getMap<Diagram>('diagrams').values()]
+            .filter(diagram => !('source' in diagram)).length : undefined}
+          revision={selected} url={url} expected={current.liveVersion}
           others={others} stale={stale} onClose={() => setConfirming(false)} onRestored={onRestored} onSessionExpired={onSessionExpired}
           onReview={async () => {
             const latest = await readCurrent(url, onSessionExpired)

@@ -213,7 +213,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, canEditVisuals, on
             if (window.confirm('Discard your local draft and open the restored version?')) reopenRestored()
           }}>Open restored version</button>
         </> : <>
-          <span>{card.repository ? 'Updated from Git' : 'Revision restored successfully'}</span>
+          <span>{card.repository ? 'Synced document updated' : 'Revision restored successfully'}</span>
           <button disabled={!live || dirty || titleDirty} onClick={() => { setNotice(null); setPosition(0) }}>View history</button>
           <CanvasAction icon="close" label="Dismiss restore notice" onClick={() => setNotice(null)} />
         </>}
@@ -244,7 +244,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, canEditVisuals, on
         <aside className="document-diagram-pane" aria-label="Diagrams" ref={setDiagramHost} hidden={!diagramsOpen} />
       </div>
       {history && <Suspense fallback={<p role="status">Opening history…</p>}>
-        <RevisionHistory others={others} onRestored={reopenRestored} live={live} title={card.title} position={position} canEdit={canEdit}
+        <RevisionHistory others={others} onRestored={reopenRestored} live={live} title={card.title} position={position} canEdit={canEditVisuals} visualsOnly={Boolean(card.repository)}
           url={`${documentsUrl}/${card.id}/revisions`} onSessionExpired={onSessionExpired} onBack={closeHistory} />
       </Suspense>}
     </section>

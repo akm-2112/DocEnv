@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Revision } from './revision-timeline'
 
-export function RestoreDialog({ revision, url, expected, others, stale, onClose, onRestored, onReview, onSessionExpired }: {
+export function RestoreDialog({ visualCount, revision, url, expected, others, stale, onClose, onRestored, onReview, onSessionExpired }: {
+  visualCount?: number
   revision: Revision
   url: string
   expected: string
@@ -16,6 +17,7 @@ export function RestoreDialog({ revision, url, expected, others, stale, onClose,
   const [busy, setBusy] = useState(false)
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
+  const visualsOnly = visualCount !== undefined
   const review = conflict || stale
   useEffect(() => {
     const element = dialog.current!
@@ -34,7 +36,7 @@ export function RestoreDialog({ revision, url, expected, others, stale, onClose,
       }
       const response = await fetch(url + '/' + revision.id + '/restore', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ expectedLiveVersion: expected }),
+        body: JSON.stringify({ expectedLiveVersion: expected, visualsOnly }),
       })
       // A restore event may already have replaced this session before the reply.
       if (!dialog.current?.open) return
@@ -58,17 +60,21 @@ export function RestoreDialog({ revision, url, expected, others, stale, onClose,
   const author = revision.authorName || revision.contributorNames.filter(Boolean).join(', ')
   return <dialog className="restore-dialog" ref={dialog} aria-labelledby="restore-heading"
     onKeyDown={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
-    <h2 id="restore-heading">{review ? 'Document changed' : 'Restore this revision?'}</h2>
+    <h2 id="restore-heading">{review ? 'Document changed' : visualsOnly ? 'Restore visuals?' : 'Restore this revision?'}</h2>
     <strong>{revision.title}</strong>
-    <p>{[revision.name, new Date(revision.createdAt).toLocaleString(), author].filter(Boolean).join(' · ')}</p>
+    <p>{['#' + revision.revisionNumber, revision.name, new Date(revision.createdAt).toLocaleString(), author].filter(Boolean).join(' · ')}</p>
     {review ? <p role="alert">Review the latest changes and confirm again before restoring.</p> : <>
-      <p>The current version will be saved in history. This revision will replace the title, text and diagrams for everyone.</p>
+      {visualsOnly ? <>
+        <p>{visualCount === 0 ? 'This revision has no DocEnv visuals. Restoring it removes all current drawings, images and their links.' :
+          `Replace the current drawings and images with ${visualCount} visual${visualCount === 1 ? '' : 's'} from this revision and reconnect their passages where possible.`}</p>
+        <p>The latest Git title, text and Mermaid diagrams will stay unchanged. The current visuals will be saved in history for everyone.</p>
+      </> : <p>The current version will be saved in history. This revision will replace the title, text and diagrams for everyone.</p>}
       {others && <p role="alert">Other people have this document open. Unsaved edits will stay in their tabs.</p>}
     </>}
     {error && <p role="alert">{error}</p>}
     <footer>
       <button autoFocus disabled={busy} onClick={onClose}>Cancel</button>
-      <button disabled={busy} onClick={confirm}>{review ? 'Review latest changes' : 'Restore document'}</button>
+      <button disabled={busy} onClick={confirm}>{review ? 'Review latest changes' : visualsOnly ? 'Restore visuals' : 'Restore document'}</button>
     </footer>
   </dialog>
 }

@@ -1,8 +1,8 @@
 # Document revision history
 
-Architecture agreed · 2026-12-13 · [Manual and automatic checkpoint APIs](../apps/api/README.md#document-revision-checkpoints) implemented. [Daily retention cleanup](../apps/api/README.md#revision-retention) is active. The timeline, named checkpoints, source filters and read-only previews are available. Inline comparison and confirmed restore are available for DocEnv-owned documents. Repository visual-only restore is pending.
+Architecture agreed · 2026-12-13 · [Manual and automatic checkpoint APIs](../apps/api/README.md#document-revision-checkpoints) implemented. [Daily retention cleanup](../apps/api/README.md#revision-retention) is active. The timeline, named checkpoints, source filters and read-only previews are available. Inline comparison and confirmed restore are available for DocEnv-owned documents. Synced documents support **Restore visuals**.
 
-[Decisions D089–D101](decisions.md) cover the agreed workflow. See the [restore rules](ai-and-repository-sync.md#restoring-a-revision) for permissions and ownership. D094 confirms standalone full Yjs checkpoints in PostgreSQL, separate counters for live changes, history and collaboration generations, and a fresh collaboration session on restoration. D095 confirms the simple retention policy. Repository-owned documents are read-only. Each changed publication records a Repository sync revision. Edit the Markdown in Git and sync again to revert a change. Visual-only restore and asset cleanup remain future work.
+[Decisions D089–D101](decisions.md) cover the agreed workflow. See the [restore rules](ai-and-repository-sync.md#restoring-a-revision) for permissions and ownership. D094 confirms standalone full Yjs checkpoints in PostgreSQL, separate counters for live changes, history and collaboration generations, and a fresh collaboration session on restoration. D095 confirms the simple retention policy. Repository text and embedded Mermaid are read-only. Each changed publication records a Repository sync revision. Edit the Markdown in Git and sync again to revert a change. Asset cleanup remains future work.
 
 ## Current save path
 
@@ -73,7 +73,7 @@ Y.applyUpdate merges changes. In a local experiment with the installed Yjs libra
 1. An authorized person previews a revision against the live version. A viewer can compare. Require an interactive editor or project admin session to confirm. Reject agent and repository credentials.
 2. In one transaction lock the document, recheck access, ownership, revision membership and expected live version. On mismatch return a conflict and require a fresh comparison. Validate the selected state, schema, size and asset access before changing anything. Roll back the entire operation on failure.
 3. Save the current checkpoint if needed. For a DocEnv-owned document, decode the selected bytes into an empty Y.Doc. Persist the restored title, encoded state and regenerated body JSON, keeping existing document identity and canvas metadata. Advance the live version and generation, then append the restore revision. Never roll counters back to historical values.
-4. For a repository-owned document, keep the latest repository text and embedded Mermaid. Restore only DocEnv-managed visuals and reconnect links against current passages under D084. This needs explicit visual ownership metadata before shipping. Never substitute a full historical document for a visual-only restore.
+4. For a repository-owned document, keep the latest repository text and embedded Mermaid. Restore only DocEnv-managed visuals and reconnect links against current passages under D084. On synced documents the drawings and uploaded images belong to DocEnv, while Mermaid belongs to Git. Never substitute a full historical document for a visual-only restore.
 5. After commit, notify document and canvas subscribers. Return the generation on every sync read so missed events are recoverable. Reject stale-generation writes under the same row lock. Ignore late responses from old requests.
 6. A clean tab creates a fresh Y.Doc, editor, undo history and presence session, reloads the title and shows the restore notice. A tab with pending edits or an unsaved drawing pauses writes and keeps a recoverable local draft for comparison or export. Never discard it or silently replay it. A server checkpoint can protect only changes the server has received.
 
@@ -114,6 +114,10 @@ Initial timings are 300 ms for entering or leaving history, 180 ms for switching
 ## Restore confirmation
 
 For a DocEnv document, select a revision and choose **Restore**. After confirmation, the version immediately before the restore is available in the timeline directly below the new restore entry. The [API](../apps/api/README.md#restoring-a-revision) preserves that version using the normal retention policy.
+
+For a synced document, open **Revision history**, select a numbered revision, and inspect the drawings and images in the right panel. **Restore visuals** replaces the entire DocEnv visual set and its links. Selecting a revision with zero DocEnv visuals clears them after confirmation. The historical title, text and Mermaid shown in the preview are for context only. To undo, restore visuals from the entry immediately below the new restore.
+
+A moved passage can reconnect by its text. If a passage disappeared or matches multiple locations without enough context, select new text and use the link button on the visual marked **Needs relinking**.
 
 Tabs without pending work reconnect automatically. A paused draft lives only in its tab. Before leaving, copy title or Mermaid drafts, export text through **More → Export Markdown**, and download unsaved drawings as Excalidraw files. **Open restored version** asks before discarding the draft. A reload or closing the tab can lose local work.
 
