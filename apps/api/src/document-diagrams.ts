@@ -32,7 +32,10 @@ export type Diagram = z.infer<typeof diagram>
 const anchor = z.base64().min(4).max(256)
 const link = z.union([
   z.object({ diagramId: id, from: anchor, to: anchor }).strict(),
-  z.object({ diagramId: id, needsRelinking: z.literal(true) }).strict(),
+  z.object({ diagramId: id, needsRelinking: z.literal(true),
+    original: validText.max(1024).optional(),
+    suggestions: z.array(z.object({ from: anchor, to: anchor }).strict()).max(3).optional(),
+  }).strict(),
 ])
 export type DiagramLink = z.infer<typeof link>
 
