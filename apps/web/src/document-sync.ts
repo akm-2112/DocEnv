@@ -14,6 +14,7 @@ export function connectDocument(url: string, callbacks: {
   onUnavailable: () => void
   onLoadError: () => void
   onSessionExpired: () => void
+  visualsOnly: boolean
   canWrite: () => boolean
 }) {
   const document = new Y.Doc()
@@ -119,7 +120,7 @@ export function connectDocument(url: string, callbacks: {
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ update: btoa(binary), generation }),
+        body: JSON.stringify({ update: btoa(binary), generation, visualsOnly: callbacks.visualsOnly }),
         signal: requests.signal,
       })
       if (requests.signal.aborted) return

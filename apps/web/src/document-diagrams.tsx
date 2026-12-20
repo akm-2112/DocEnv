@@ -4,11 +4,13 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Form
 import { createPortal } from 'react-dom'
 import type { Doc } from 'yjs'
 import { CanvasAction } from './canvas-action'
+import { DiagramPreview } from './diagram-preview'
+import { acceptedImages } from './document-images'
 import { DiagramConnections } from './diagram-connections'
 import { DiagramAddMenu } from './diagram-add-menu'
 import {
   diagramDecorations, readDiagramLinks, resolveDiagramRange, selectedDiagramRange, showDiagramLinks,
-  type Diagram, type DiagramRange, type DrawingDiagram,
+  type Diagram, type DiagramLink, type DiagramRange, type DrawingDiagram,
 } from './document-diagram-links'
 import { DocumentToolbar } from './document-toolbar'
 import { MermaidPreview } from './mermaid-preview'
@@ -26,9 +28,11 @@ type DrawingDraft = { id?: string; original?: DrawingDiagram; imported?: boolean
 type Draft = { id?: string; title: string; source: string }
 type LinkDraft = { range: DiagramRange; diagramId: string; linkId?: string }
 
-export function DocumentDiagrams({ local, preview, editor, document, title, editable, host, paneOpen, openPane, openLinkedDiagrams, showPassage, onDrawingDirtyChange }: {
+export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, editor, document, title, editable, host, paneOpen, openPane, openLinkedDiagrams, showPassage, onDrawingDirtyChange }: {
   local?: boolean
   preview?: boolean
+  visualsOnly?: boolean
+  uploadImage?: (files: FileList, add: (src: string, title: string) => void) => Promise<void>
   editor: Editor
   document: Doc
   title: string
@@ -41,9 +45,10 @@ export function DocumentDiagrams({ local, preview, editor, document, title, edit
   onDrawingDirtyChange: (dirty: boolean) => void
 }) {
   const diagrams = document.getMap<Diagram>('diagrams')
-  const anchors = document.getMap<DiagramRange & { diagramId: string }>('diagramLinks')
+  const anchors = document.getMap<DiagramLink>('diagramLinks')
   const [ordered, setOrdered] = useState<[string, Diagram][]>([])
   const [importing, setImporting] = useState(false)
+  const imageInput = useRef<HTMLInputElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const [drawing, setDrawing] = useState<DrawingDraft | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -156,7 +161,7 @@ export function DocumentDiagrams({ local, preview, editor, document, title, edit
     try {
       const { importDrawing } = await loadDrawing()
       const original = await importDrawing(file)
-      if (editor.isDestroyed || !editor.isEditable) return
+      if (editor.isDestroyed) return
       setDraft(null)
       setLinkDraft(null)
       onDrawingDirtyChange(true)
@@ -208,7 +213,12 @@ export function DocumentDiagrams({ local, preview, editor, document, title, edit
     const existing = readDiagramLinks(editor, document, new Map(diagrams)).find(link =>
       link.from === selection.from && link.to === selection.to)
     setError('')
-    const link = { range, diagramId: existing?.diagramId ?? '', linkId: existing?.id }
+    if (existing && visualsOnly && existing.diagramId !== preferredId) {
+      setError('This passage is already linked. Choose a different passage.')
+      return
+    }
+    const missing = [...anchors].find(([, link]) => link.diagramId === preferredId && 'needsRelinking' in link)
+    const link = { range, diagramId: existing?.diagramId ?? '', linkId: existing?.id ?? missing?.[0] }
     if (preferredId) saveLink({ ...link, diagramId: preferredId })
     else setLinkDraft(link)
   }
@@ -323,7 +333,7 @@ export function DocumentDiagrams({ local, preview, editor, document, title, edit
   }
 
   return <>
-    {!preview && <DocumentToolbar editor={editor} title={title} editable={editable}
+    {!preview && <DocumentToolbar editor={editor} title={title} editable={editable && !visualsOnly}
       onAddDiagram={beginDiagram} onDrawDiagram={() => beginDrawing()} onLinkDiagram={() => beginLink()} diagramSources={ordered.map(([, diagram]) => diagram)}
       onImportDiagrams={importDiagrams} />}
     {host && (paneOpen || drawing) && createPortal(
@@ -335,7 +345,21 @@ export function DocumentDiagrams({ local, preview, editor, document, title, edit
             setFollow(event.target.checked)
           }} /> {follow ? 'Following' : 'Paused'}</label>
           {editable && !drawing && !importing && <DiagramAddMenu
-            onMermaid={beginDiagram} onDraw={() => beginDrawing()} onImport={() => fileInput.current?.click()} />}
+            onImage={visualsOnly && !local ? () => imageInput.current?.click() : undefined}
+            onMermaid={visualsOnly ? undefined : beginDiagram} onDraw={() => beginDrawing()} onImport={() => fileInput.current?.click()} />}
+          {editable && visualsOnly && !local && <input ref={imageInput} type="file" accept={acceptedImages.join(',')} hidden onChange={event => {
+            const files = event.currentTarget.files
+            if (files?.length && diagrams.size < 50) {
+              setError('')
+              void uploadImage?.(files, (src, title) => {
+                if (diagrams.size >= 50) return setError('This document already has 50 diagrams.')
+                const id = crypto.randomUUID()
+                diagrams.set(id, { type: 'image', src, title })
+                setJump({ id })
+              })
+            } else if (files?.length) setError('This document already has 50 diagrams.')
+            event.currentTarget.value = ''
+          }} />}
           {editable && <input ref={fileInput} type="file" accept=".excalidraw" hidden onChange={event => {
             const file = event.currentTarget.files?.[0]
             event.currentTarget.value = ''
@@ -383,7 +407,10 @@ export function DocumentDiagrams({ local, preview, editor, document, title, edit
           }}>
           {!ordered.length && <p>No diagrams yet.</p>}
           {ordered.map(([id, diagram]) => {
+            const writable = editable && !(visualsOnly && 'source' in diagram)
+            const unresolved = [...anchors].filter(([, link]) => link.diagramId === id && 'needsRelinking' in link)
             const passages = links.filter(link => link.diagramId === id)
+            const connections = [...passages, ...unresolved.map(([id]) => ({ id, passage: 'Needs relinking' }))]
             return (
               <article key={id} tabIndex={passages.length > 0 ? 0 : undefined}
                 onMouseEnter={() => setHovered(id)} onMouseLeave={() => setHovered(null)}
@@ -398,25 +425,25 @@ export function DocumentDiagrams({ local, preview, editor, document, title, edit
                   <DiagramConnections card={diagramElements.current.get(id)} links={links} />}
                 <header>
                   <div className="diagram-caption">
-                    <small>{'source' in diagram ? 'Mermaid' : 'Excalidraw'}</small>
+                    <small>{'source' in diagram ? 'Mermaid' : 'src' in diagram ? 'Image' : 'Excalidraw'}</small>
                     <h3 tabIndex={-1}>{diagram.title}</h3>
                   </div>
                   <div className="diagram-card-actions">
                     {passages.length > 0 && <CanvasAction icon="passage" label="Jump to passage" onClick={() => jumpToPassage(id)} />}
                     {local && 'scene' in diagram && <CanvasAction icon="download" label="Download drawing"
                       onClick={async () => (await loadDrawing()).downloadDrawing(diagram.title, JSON.parse(diagram.scene))} />}
-                    {editable && <CanvasAction icon="link-diagram" label="Link selected passage" onClick={() => beginLink(id)} />}
-                    {editable && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
+                    {writable && <CanvasAction icon="link-diagram" label="Link selected passage" onClick={() => beginLink(id)} />}
+                    {writable && !('src' in diagram) && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
                         if ('scene' in diagram) beginDrawing(id, diagram)
                         else { setLinkDraft(null); setError(''); setDraft({ ...diagram, id }) }
                       }} />}
-                    {editable && passages.length > 0 && <CanvasAction icon="more" label="Manage diagram" aria-expanded={manage === id}
+                    {writable && connections.length > 0 && <CanvasAction icon="more" label="Manage diagram" aria-expanded={manage === id}
                       onClick={() => setManage(manage === id ? null : id)} />}
-                    {editable && <CanvasAction icon="trash" label="Delete diagram" onClick={() => deleteDiagram(id, diagram.title)} />}
+                    {writable && <CanvasAction icon="trash" label="Delete diagram" onClick={() => deleteDiagram(id, diagram.title)} />}
                   </div>
                 </header>
-                {editable && manage === id && passages.length > 0 && <div className="diagram-management">
-                  {passages.map(link => {
+                {writable && manage === id && connections.length > 0 && <div className="diagram-management">
+                  {connections.map(link => {
                     const passage = link.passage
                     return <div key={link.id}>
                       <span title={passage}>{passage}</span>
@@ -429,6 +456,7 @@ export function DocumentDiagrams({ local, preview, editor, document, title, edit
                     </div>
                   })}
                 </div>}
+                {unresolved.length > 0 && <p role="status">Needs relinking{writable && ' · Select a passage and use the link button.'}</p>}
                 <VisualPreview diagram={diagram} />
               </article>
             )
@@ -439,6 +467,7 @@ export function DocumentDiagrams({ local, preview, editor, document, title, edit
 }
 
 export function VisualPreview({ diagram }: { diagram: Diagram }) {
+  if ('src' in diagram) return <DiagramPreview url={diagram.src} title={diagram.title} />
   return 'source' in diagram ? <MermaidPreview source={diagram.source} title={diagram.title} /> :
     <Suspense fallback={<p role="status">Loading drawing preview…</p>}>
       <DrawingPreview scene={diagram.scene} title={diagram.title} />

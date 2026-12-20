@@ -20,10 +20,11 @@ export function repositoryLabel(source: Repository) {
   return source.pending ? 'Pending Git sync' : 'Git synced'
 }
 
-export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, onSessionExpired, onUnsavedChange, onTitleUnsavedChange }: {
+export function CanvasDocument({ card, documentsUrl, canEdit, canEditVisuals, onSaved, onClose, onSessionExpired, onUnsavedChange, onTitleUnsavedChange }: {
   card: DocumentCard
   documentsUrl: string
   canEdit: boolean
+  canEditVisuals: boolean
   onSaved: (card: DocumentCard) => void
   onClose: () => void
   onSessionExpired: () => void
@@ -195,7 +196,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
             onSessionExpired={onSessionExpired} onUnsavedChange={trackTitle} />
         ) : <h2 className="canvas-document-title" title={card.title}>{card.title}</h2>}
         {card.repository && <small className="repository-label" title={card.repository.path}>
-          {repositoryLabel(card.repository)} · Read only
+          {repositoryLabel(card.repository)} · Text read only
         </small>}
         <div className="canvas-document-status" ref={setHeader} />
         <CanvasAction ref={historyTrigger} icon="history" label="Revision history" disabled={!live || dirty || titleDirty || notice === 'draft'}
@@ -229,7 +230,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, onSaved, onClose, 
         <div ref={page} className="canvas-document-page">
           <Suspense fallback={<p role="status">Loading editor…</p>}>
             <DocumentContent key={session} onRestore={handleRestore} onGeneration={setGeneration} onOthers={setOthers}
-              onLive={setLive} url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} header={header}
+              onLive={setLive} url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} canEditVisuals={canEditVisuals} header={header}
               diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} openLinkedDiagrams={openLinkedDiagrams}
               showPassage={() => { if (window.matchMedia(diagramTabsQuery).matches) closeDiagrams() }}
               onSessionExpired={onSessionExpired} onUnsavedChange={trackContent} />

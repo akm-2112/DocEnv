@@ -23,7 +23,7 @@ type Props = {
   onGeneration: (generation: string) => void
   onRestore: (pending: boolean) => void
   onOthers: (others: boolean) => void
-  onLive: (doc: Doc | null) => void; url: string; title: string; canEdit: boolean; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; openLinkedDiagrams: () => boolean; showPassage: () => void; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
+  onLive: (doc: Doc | null) => void; url: string; title: string; canEdit: boolean; canEditVisuals: boolean; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; openLinkedDiagrams: () => boolean; showPassage: () => void; onSessionExpired: () => void; onUnsavedChange: (unsaved: boolean) => void }
 
 const WebImage = Image.extend({
   parseHTML() {
@@ -47,7 +47,7 @@ function renderCaret(user: Record<string, unknown>) {
   return caret
 }
 
-export default function DocumentContent({ onGeneration, onRestore, onOthers, onLive, url, title, canEdit, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onSessionExpired, onUnsavedChange }: Props) {
+export default function DocumentContent({ onGeneration, onRestore, onOthers, onLive, url, title, canEdit, canEditVisuals, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onSessionExpired, onUnsavedChange }: Props) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [drawingDirty, setDrawingDirty] = useState(false)
@@ -55,8 +55,8 @@ export default function DocumentContent({ onGeneration, onRestore, onOthers, onL
   useEffect(() => { onUnsavedChange(uploading || drawingDirty || status !== 'saved') }, [uploading, drawingDirty, status, onUnsavedChange])
   const [attempt, setAttempt] = useState(0)
   const [participants, setParticipants] = useState<Participant[]>([])
-  const editAccess = useRef(canEdit)
-  useEffect(() => { editAccess.current = canEdit }, [canEdit])
+  const editAccess = useRef(canEditVisuals)
+  useEffect(() => { editAccess.current = canEditVisuals }, [canEditVisuals])
 
   useEffect(() => {
     const disconnect = connectDocument(url, {
@@ -70,13 +70,14 @@ export default function DocumentContent({ onGeneration, onRestore, onOthers, onL
       onUnavailable: () => setState({ status: 'unavailable' }),
       onLoadError: () => setState({ status: 'error' }),
       onSessionExpired,
+      visualsOnly: !canEdit,
       canWrite: () => editAccess.current,
     })
     return () => {
       disconnect()
       onUnsavedChange(false)
     }
-  }, [url, attempt, onSessionExpired, onUnsavedChange, onGeneration, onRestore])
+  }, [url, canEdit, attempt, onSessionExpired, onUnsavedChange, onGeneration, onRestore])
 
   useEffect(() => {
     onOthers(state.status === 'ready' && participants.some(p => p.clientId !== state.awareness.clientID))
@@ -90,7 +91,7 @@ export default function DocumentContent({ onGeneration, onRestore, onOthers, onL
   if (state.status === 'ready') return <ContentEditor url={url} document={state.document} awareness={state.awareness}
     participants={participants} header={header} diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} openLinkedDiagrams={openLinkedDiagrams} showPassage={showPassage}
     imageUrl={url.split('/documents/')[0] + '/images'} uploading={uploading} onUploading={setUploading}
-    onDrawingDirtyChange={setDrawingDirty} title={title} canEdit={canEdit} status={status} />
+    onDrawingDirtyChange={setDrawingDirty} title={title} canEdit={canEdit} canEditVisuals={canEditVisuals} status={status} />
   if (state.status === 'error') {
     return (
       <div>
@@ -106,17 +107,17 @@ export default function DocumentContent({ onGeneration, onRestore, onOthers, onL
   return <p role="status">Loading document…</p>
 }
 
-function ContentEditor({ url, imageUrl, uploading, onUploading, document, awareness, participants, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onDrawingDirtyChange, title, canEdit, status }: {
+function ContentEditor({ url, imageUrl, uploading, onUploading, document, awareness, participants, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onDrawingDirtyChange, title, canEdit, canEditVisuals, status }: {
   url: string
   imageUrl: string
   uploading: boolean
   onUploading: (busy: boolean) => void
-  document: Doc; awareness: Awareness; participants: Participant[]; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; openLinkedDiagrams: () => boolean; showPassage: () => void; onDrawingDirtyChange: (dirty: boolean) => void; title: string; canEdit: boolean; status: SaveStatus
+  document: Doc; awareness: Awareness; participants: Participant[]; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; openLinkedDiagrams: () => boolean; showPassage: () => void; onDrawingDirtyChange: (dirty: boolean) => void; title: string; canEdit: boolean; canEditVisuals: boolean; status: SaveStatus
 }) {
   const editable = canEdit && status !== 'blocked'
   const editor = useEditor({
     extensions: [
-      ...documentExtensions(document),
+      ...documentExtensions(document, !canEdit),
       // History compares visible content, so internal IDs belong only to the live schema.
       SectionIds,
       CollaborationCaret.configure({ provider: { awareness }, render: renderCaret }),
@@ -149,7 +150,7 @@ function ContentEditor({ url, imageUrl, uploading, onUploading, document, awaren
               })}
             </ul>
           )}
-          {canEdit && (
+          {canEditVisuals && (
             <span className="content-save" role={status === 'blocked' ? 'alert' : 'status'}>
               {status === 'saved' && (uploading ? 'Uploading image…' : 'Saved')}
               {status === 'local' && 'Local draft'}
@@ -163,7 +164,8 @@ function ContentEditor({ url, imageUrl, uploading, onUploading, document, awaren
         header,
       )}
       <ImageUpload.Provider value={images.upload}>
-        {editor && <DocumentDiagrams local={status === 'local'} editor={editor} title={title} editable={editable} document={document}
+        {editor && <DocumentDiagrams local={status === 'local'} editor={editor} title={title} editable={canEditVisuals && status !== 'blocked'} visualsOnly={!canEdit} document={document}
+          uploadImage={images.uploadVisual}
           host={diagramHost} paneOpen={diagramsOpen} openPane={openDiagrams} openLinkedDiagrams={openLinkedDiagrams} showPassage={showPassage} onDrawingDirtyChange={onDrawingDirtyChange} />}
       </ImageUpload.Provider>
       {images.error && <div role="alert" className="document-image-error">
@@ -190,10 +192,12 @@ function ContentEditor({ url, imageUrl, uploading, onUploading, document, awaren
   )
 }
 
-export function documentExtensions(document: Doc) {
+export function documentExtensions(document: Doc, readOnly = false) {
   return [
     StarterKit.configure({
       undoRedo: false,
+      // A trailing empty paragraph would be an unauthorized change to Git content.
+      trailingNode: readOnly ? false : {},
       link: { openOnClick: 'whenNotEditable', isAllowedUri: (url, context) => context.defaultValidate(url) && isDocumentLink(url) },
     }),
     WebImage,

@@ -7,9 +7,9 @@ import { decodeRelativePosition, encodeRelativePosition, type Doc } from 'yjs'
 
 export type MermaidDiagram = { title: string; source: string; sourceOrder?: number }
 export type DrawingDiagram = { type: 'excalidraw'; title: string; scene: string }
-export type Diagram = MermaidDiagram | DrawingDiagram
+export type Diagram = MermaidDiagram | DrawingDiagram | { type: 'image'; title: string; src: string }
 export type DiagramRange = { from: string; to: string }
-type DiagramLink = DiagramRange & { diagramId: string }
+export type DiagramLink = (DiagramRange | { needsRelinking: true }) & { diagramId: string }
 export type ResolvedLink = { id: string; diagramId: string; from: number; to: number }
 
 export const diagramDecorations = new PluginKey<DecorationSet>('diagramLinks')
@@ -64,7 +64,7 @@ export function selectedDiagramRange(editor: Editor, document: Doc): DiagramRang
 
 export function readDiagramLinks(editor: Editor, document: Doc, diagrams: Map<string, Diagram>) {
   return [...document.getMap<DiagramLink>('diagramLinks')].flatMap(([id, link]) => {
-    const range = diagrams.has(link.diagramId) && resolveDiagramRange(editor, document, link)
+    const range = 'from' in link && diagrams.has(link.diagramId) && resolveDiagramRange(editor, document, link)
     return range ? [{ id, diagramId: link.diagramId, ...range }] : []
   }).sort((first, second) => first.from - second.from || first.to - second.to)
 }

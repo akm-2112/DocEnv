@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CanvasAction } from './canvas-action'
 
-export function DiagramAddMenu({ onMermaid, onDraw, onImport }: {
-  onMermaid: () => void
+export function DiagramAddMenu({ onMermaid, onDraw, onImport, onImage }: {
+  onMermaid?: () => void
+  onImage?: () => void
   onDraw: () => void
   onImport: () => void
 }) {
@@ -39,7 +40,8 @@ export function DiagramAddMenu({ onMermaid, onDraw, onImport }: {
       {open && (
         <div className="document-diagram-add-options document-tool-options document-tool-panel" id={menuId}
           role="group" aria-label="Add diagram options">
-          <button type="button" onClick={() => choose(onMermaid)}>Add Mermaid</button>
+          {onMermaid && <button type="button" onClick={() => choose(onMermaid)}>Add Mermaid</button>}
+          {onImage && <button type="button" onClick={() => choose(onImage)}>Upload image</button>}
           <button type="button" onClick={() => choose(onDraw)}>Draw diagram</button>
           <button type="button" onClick={() => choose(onImport)}>Import Excalidraw</button>
         </div>

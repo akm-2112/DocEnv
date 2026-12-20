@@ -242,7 +242,9 @@ Manual sync reads the checked-out commit on any branch. Use `--working-tree` on 
 
 Each changed file gets its own transaction. If a file fails, earlier successes remain published. Fix the reported path and rerun. An unchanged file needs no upload or revision. Removing or excluding a file keeps its last version available. Review possible moves before publishing because new paths create new documents.
 
-The first level-one heading supplies the title, with the filename as fallback. The importer supports headings, lists, links, tables and fenced code. Embedded HTML, images and task lists are rejected. Links styled as inline code keep the link. Edit the original file and sync again to update a read-only document.
+The first level-one heading supplies the title, with the filename as fallback. The importer supports headings, lists, links, tables and fenced code. Embedded HTML, images and task lists are rejected. Links styled as inline code keep the link. Edit the original file and sync again to update the title, text or Mermaid diagrams.
+
+In DocEnv, project editors can add Excalidraw drawings and upload images from the **Diagrams** panel. These stay in DocEnv across Git syncs. If a linked passage changes and the panel shows **Needs relinking**, select a new passage and use the visual’s link button.
 
 Put a top-level `mermaid` fence immediately after a paragraph to link the diagram to that passage. DocEnv lists diagrams in source order in the Diagrams panel. A fence after a heading, list or another diagram stands alone. Nested fences stay in the text. Sync rebuilds the diagrams and links from Markdown, so edit or remove the fence in Git to change the diagram.
 

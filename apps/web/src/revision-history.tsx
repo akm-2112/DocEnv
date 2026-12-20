@@ -25,7 +25,7 @@ function Preview({ compare, snapshot, title, host, diagrams, toggle, position }:
   position: number
 }) {
   const editor = useEditor({
-    extensions: documentExtensions(snapshot),
+    extensions: documentExtensions(snapshot, true),
     editable: false,
     editorProps: { attributes: { class: 'rich-document', role: 'article', 'aria-label': 'Revision preview' } },
   })

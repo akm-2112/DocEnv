@@ -42,15 +42,17 @@ Keep diagrams in the Markdown file as top-level `mermaid` fences. On sync, DocEn
 
 Move, edit or delete the fence in Git and sync again to rebuild the diagrams and links. The Markdown stays intact in Git. The manual importer also extracts Mermaid fences, but leaves the links for the editor to choose. Sync rejects image embeds and does not upload separate attachments.
 
-### Planned support for DocEnv-managed visuals
+### Adding visuals without changing Git
 
-DocEnv will store its own Mermaid diagrams, Excalidraw drawings, images, screenshots and attachments. Editors will be able to add and link these to read-only repository content. Default to the Visuals panel with optional inline placement. Store placements and links in DocEnv so resync preserves them without writing anything back to Git.
+Project editors can open **Diagrams → +** on a synced document and choose **Draw diagram**, **Import Excalidraw** or **Upload image**. Use a PNG, JPEG or WebP file up to 8 MiB and 25 megapixels. Select a passage and click the link button on the visual. Viewers can inspect the result. The title, text, Mermaid diagrams and their original links remain Git-owned.
+
+DocEnv stores drawings and image references in the shared document, with image bytes in project storage. A new sync carries those visuals into the next revision without uploading anything to Git. Deleting a visual from the panel removes its live links. Historical snapshots can still display it.
 
 ### Restoring passage links after sync
 
-For each DocEnv-managed connection, store the selected text and surrounding context in DocEnv. Look for an exact match even if the paragraph moved. Use nearby headings and paragraphs to distinguish repeated text, then compare similarity for rewritten passages. These checks run locally without model calls.
+Sync searches for the selected text in the new paragraphs. For repeated matches it compares the heading and text on either side. A unique match reconnects even when the paragraph moved. If the wording changed, disappeared or remains ambiguous, the visual stays in the panel with **Needs relinking**. Select replacement text and click the visual’s link button to repair one missing connection, or remove the connection under **Manage diagram**.
 
-Restore a link automatically only when one candidate is a confident match. If the passage disappears or several candidates remain plausible, keep the visual available in the panel and mark the affected connection **Needs relinking**. Let an editor select a replacement passage. Preserve other valid links to the same visual.
+Similarity matching for rewritten passages, inline placement, local Mermaid on synced documents and other attachment types remain planned.
 
 ## Essential context and search
 

@@ -18,8 +18,9 @@ export function useImageUpload(editor: Editor | null, url: string, onBusy: (busy
     }
   }, [editor, onBusy])
 
-  async function upload(files: FileList, alt = '', position?: number) {
-    if (!editor?.isEditable || !files.length) return
+  type AddVisual = (src: string, title: string) => void
+  async function upload(files: FileList, alt = '', position?: number, addVisual?: AddVisual) {
+    if (!editor || (!addVisual && !editor.isEditable) || !files.length) return
     const images = Array.from(files)
     if (images.some(file => !acceptedImages.includes(file.type) || file.size > 8 * 1024 * 1024)) {
       setError('Choose PNG, JPEG or WebP images up to 8 MiB each.')
@@ -47,7 +48,12 @@ export function useImageUpload(editor: Editor | null, url: string, onBusy: (busy
           return
         }
         const { src } = await response.json()
-        if (controller.signal.aborted || editor.isDestroyed || !editor.isEditable) return
+        if (controller.signal.aborted || editor.isDestroyed) return
+        if (addVisual) {
+          addVisual(src, Array.from(file.name).slice(0, 120).join('') || 'Image')
+          continue
+        }
+        if (!editor.isEditable) return
         const inserted = editor.commands.insertContentAt(at, { type: 'image', attrs: { src, alt } }, { updateSelection: false })
         if (!inserted) {
           setError('Couldn’t insert the image. Select another paragraph and try again.')
@@ -63,5 +69,5 @@ export function useImageUpload(editor: Editor | null, url: string, onBusy: (busy
     }
   }
 
-  return { upload, error, dismiss: () => setError('') }
+  return { upload, uploadVisual: (files: FileList, add: AddVisual) => upload(files, '', undefined, add), error, dismiss: () => setError('') }
 }
