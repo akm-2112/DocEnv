@@ -25,6 +25,11 @@ test('editors manage local visuals without changing Git content or losing links 
     const { documentId } = await publish('# Test\n\nExact text\n\n~~~mermaid\ngraph LR\nA-->B\n~~~')
     const live = root + '/documents/' + documentId + '/collaboration'
     const read = () => send(viewer, 'GET', live)
+    const report = () => send(editor, 'GET', root + '/visual-links')
+    await send(viewer, 'GET', root + '/visual-links', undefined, 403)
+    await send('', 'GET', root + '/visual-links', undefined, 403, token)
+    await send(editor, 'GET', '/projects/' + randomUUID() + '/visual-links', undefined, 404)
+    assert.deepEqual(await report(), { checked: 1, documents: [] })
     const original = await read()
     const imageId = randomUUID(), picture = randomUUID(), drawing = randomUUID(), connection = randomUUID()
     await db.query("INSERT INTO project_images VALUES ($1,$2,'image/png',$3,now())", [imageId, project.id, Buffer.from('test')])
@@ -77,6 +82,11 @@ test('editors manage local visuals without changing Git content or losing links 
     assert.equal(review.needsRelinking, true)
     assert.equal(review.original, 'Exact text')
     assert.equal(review.suggestions.length, 2)
+    assert.deepEqual(await report(), { checked: 1, documents: [{
+      id: documentId, title: 'guide', path: 'guide.md', links: [{
+        linkId: connection, visual: sketch.title, type: 'excalidraw', excerpt: 'Exact text', suggestions: 2,
+      }],
+    }] })
     await publish('# Latest\n\nRemoved\n\n~~~mermaid\ngraph LR\nC-->D\n~~~')
     const final = await read()
     assert.equal(open(final.state).diagrams.size, 3)
@@ -86,6 +96,7 @@ test('editors manage local visuals without changing Git content or losing links 
       links.delete(connection)
     }), 204)
     assert.equal(open((await read()).state).diagrams.get(drawing).title, 'Renamed')
+    assert.deepEqual((await report()).documents, [])
 
     await t.test('restore only the visuals, keep Git content and make the previous visuals recoverable', async () => {
       const before = await read()
@@ -109,6 +120,7 @@ test('editors manage local visuals without changing Git content or losing links 
       await restart()
       const restored = await read()
       assert.equal(restored.generation, result.generation)
+      assert.equal((await report()).documents[0].links[0].suggestions, 0)
       assert.equal(restored.title, 'Latest')
       const current = open(restored.state), old = open(before.state)
       assert.equal(current.body.toString(), old.body.toString())

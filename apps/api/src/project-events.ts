@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'node:http'
 
 export function createProjectEvents(eventName: 'canvas' | 'document') {
-  type Event = 'canvas' | 'document' | 'presence'
+  type Event = 'canvas' | 'document' | 'presence' | 'visuals'
   const projects = new Map<string, Set<(event: Event, data: unknown) => void>>()
   const streams = new Set<() => void>()
 

@@ -15,6 +15,7 @@ import { editDocument } from './revision-storage.js'
 import { registerDocumentRevisions } from './document-revisions.js'
 import { needsSectionIds, readSections } from './document-sections.js'
 import { syncDocument } from './document-collaboration.js'
+import { visualLinkHealth } from './visual-link-health.js'
 import { searchDocuments } from './document-search.js'
 import { documentSchema, serializeDocumentContent } from './document-content.js'
 import { canvasCoordinateLimit, findDocumentPosition } from './document-placement.js'
@@ -213,6 +214,17 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     )
     return access.rows[0]?.role
   }
+
+  app.get<{ Params: { projectId: string } }>('/projects/:projectId/visual-links', async (request, reply) => {
+    const session = await requireSession(request, reply)
+    if (!session) return reply
+    const { projectId } = request.params
+    const role = projectIdSchema.safeParse(projectId).success && await readProjectRole(session.user.id, projectId)
+    if (!role) return reply.code(404).send({ message: 'Project not found' })
+    if (role !== 'edit') return reply.code(403).send({ message: 'Edit access is required' })
+    reply.header('Cache-Control', 'no-store')
+    return visualLinkHealth(database, projectId)
+  })
 
   app.post<{ Params: { projectId: string } }>('/projects/:projectId/search', async (request, reply) => {
     const session = await requireProjectRead(request, reply, request.params.projectId)
@@ -658,6 +670,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           state: result.state.toString('base64'), generation: result.generation, liveVersion: result.liveVersion, title: result.title,
         }
         documentEvents.publish(documentId)
+        if (request.body?.visualsOnly === true) canvasEvents.publish(projectId, 'visuals')
         if (result.previewChanged) canvasEvents.publish(projectId)
         return reply.code(204).send()
       } catch (error) {
@@ -780,6 +793,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   registerRevisionRetention(app, database, authConfig.origin, requireAdminWorkspace)
   function notifyDocumentChange(projectId: string, documentId: string) {
     documentEvents.publish(documentId)
+    canvasEvents.publish(projectId, 'visuals')
     canvasEvents.publish(projectId)
   }
   registerRepositorySync(app, database, authConfig.origin, notifyDocumentChange)
