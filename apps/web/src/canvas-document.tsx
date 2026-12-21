@@ -1,4 +1,5 @@
-import { useCallback, type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useCallback, type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ReviewLink } from './project-visual-links'
 import { CanvasAction } from './canvas-action'
 import { animateDocument, phoneEditorQuery } from './document-motion'
 import { DocumentOutline, narrowOutlineQuery } from './document-outline'
@@ -61,16 +62,17 @@ export function CanvasDocument({ card, documentsUrl, canEdit, canEditVisuals, on
   const trackTitle = useCallback((value: boolean) => { setTitleDirty(value); onTitleUnsavedChange(value) }, [onTitleUnsavedChange])
   const historyTrigger = useRef<HTMLButtonElement>(null)
   const history = position !== null && live !== null
-  const [fullScreen, setFullScreen] = useState(false)
+  const reviewing = Boolean(useContext(ReviewLink))
+  const [fullScreen, setFullScreen] = useState(reviewing)
   const [onPhone, setOnPhone] = useState(() => window.matchMedia(phoneEditorQuery).matches)
   const [header, setHeader] = useState<HTMLDivElement | null>(null)
-  const [diagramsOpen, setDiagramsOpen] = useState(false)
+  const [diagramsOpen, setDiagramsOpen] = useState(reviewing)
   const [diagramHost, setDiagramHost] = useState<HTMLElement | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [outlineOpen, setOutlineOpen] = useState(true)
   const [outlineWidth, setOutlineWidth] = useDocumentPaneWidth('outline')
   const [diagramWidth, setDiagramWidth] = useDocumentPaneWidth('diagrams')
-  const diagramsChosen = useRef(false)
+  const diagramsChosen = useRef(reviewing)
   const expanded = onPhone || fullScreen
   const dialog = useRef<HTMLElement>(null)
   const page = useRef<HTMLDivElement>(null)

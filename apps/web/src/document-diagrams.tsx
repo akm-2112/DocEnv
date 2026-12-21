@@ -1,8 +1,9 @@
 import type { Transaction } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { useContext, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { Doc } from 'yjs'
+import { ReviewLink } from './project-visual-links'
 import { CanvasAction } from './canvas-action'
 import { DiagramPreview } from './diagram-preview'
 import { acceptedImages } from './document-images'
@@ -56,7 +57,9 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
     if (!drawing) onDrawingDirtyChange(Boolean(draft || importing))
   }, [draft, drawing, importing, onDrawingDirtyChange])
   const [linkDraft, setLinkDraft] = useState<LinkDraft | null>(null)
-  const [follow, setFollow] = useState(true)
+  const review = useContext(ReviewLink)
+  const requested = useRef(preview ? null : review)
+  const [follow, setFollow] = useState(!review || Boolean(preview))
   const [error, setError] = useState('')
   const [jump, setJump] = useState<{ id: string; linkId?: string; focus?: boolean } | null>(null)
   const [active, setActive] = useState<typeof jump>(null)
@@ -86,6 +89,15 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
       if (editor.isDestroyed) return
       const entries = new Map(diagrams)
       const links = readDiagramLinks(editor, document, entries)
+      if (requested.current) {
+        const link = anchors.get(requested.current)
+        if (link && 'needsRelinking' in link && entries.has(link.diagramId)) {
+          setJump({ id: link.diagramId, linkId: requested.current, focus: true })
+        } else {
+          setError('This link is no longer waiting for review.')
+        }
+        requested.current = null
+      }
       const first = links[0]
       if (first && openLinkedDiagrams()) setJump({ id: first.diagramId, linkId: first.id })
       setLinks(links.map(({ id, diagramId, from, to }) => ({
@@ -274,7 +286,14 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
     const item = diagramElements.current.get(jump.id)
     if (!item) return
     list.current.scrollTop = item.offsetTop
-    if (jump.focus) item.querySelector('h3')?.focus({ preventScroll: true })
+    if (jump.focus) {
+      const review = item.querySelector<HTMLDetailsElement>(`details[data-review-id="${jump.linkId}"]`)
+      if (review) {
+        review.open = true
+        review.querySelector('summary')?.focus({ preventScroll: true })
+        list.current.scrollTop += review.getBoundingClientRect().top - list.current.getBoundingClientRect().top - 12
+      } else item.querySelector('h3')?.focus({ preventScroll: true })
+    }
     setActive({ id: jump.id, linkId: jump.linkId })
     setJump(null)
   }, [host, paneOpen, jump, ordered])
@@ -478,7 +497,7 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
                   })}
                 </div>}
                 {unresolved.map(([linkId, link]) => 'needsRelinking' in link && (
-                  <details key={linkId} className="passage-review">
+                  <details key={linkId} data-review-id={linkId} className="passage-review">
                     <summary>Needs relinking{writable && ' · Review passage'}</summary>
                     {link.original && <blockquote>{link.original}</blockquote>}
                     {writable && <>

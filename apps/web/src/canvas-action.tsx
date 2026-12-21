@@ -13,6 +13,7 @@ const icons = {
   search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
   copy: 'M10 8h9q2 0 2 2v10q0 2-2 2h-9q-2 0-2-2V10q0-2 2-2ZM15 5V4q0-2-2-2H5Q3 2 3 4v10q0 2 2 2',
   'link-diagram': diagramLinkIcon,
+  'visual-health': 'M8 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM8 6h2q2 0 2 2v8q0 2 2 2h1M15 18l2.5 2.5L22 15',
   minus: 'M4 12h16',
   edit: 'M15 5l4 4M4 20l4-1L21 6l-3-3L5 16z',
   unlink: 'M9 5l2-2m4 16-2 2M4 4l16 16M6 10l-2 2a5 5 0 0 0 7 7l2-2M11 7l2-2a5 5 0 0 1 7 7l-2 2',

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { CanvasAction } from './canvas-action'
+import { ProjectVisualLinks, ReviewLink } from './project-visual-links'
 import { DocumentSearch } from './document-search'
 import { CanvasDocument, type DocumentCard } from './canvas-document'
 import { connectionKey, type CanvasCard, type Connection, type Point } from './canvas-layout'
@@ -18,6 +20,9 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   const [canvas, setCanvas] = useState<CanvasState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null)
+  const [reviewOpen, setReviewOpen] = useState(false)
+  const [reviewLink, setReviewLink] = useState<string | null>(null)
+  const [visualVersion, setVisualVersion] = useState(0)
   const [missingDocument, setMissingDocument] = useState(false)
   const [revealId, setRevealId] = useState<string | null>(null)
   const viewport = useRef<CanvasViewportHandle>(null)
@@ -44,9 +49,13 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     url.searchParams.delete('document')
     window.history.replaceState(window.history.state, '', url)
     setOpenDocumentId(null)
+    if (reviewLink) {
+      setReviewLink(null)
+      setReviewOpen(true)
+    }
     setRevealId(null)
     setClosingDocument(false)
-  }, [])
+  }, [reviewLink])
 
   useEffect(() => {
     if (!unsaved) return
@@ -77,7 +86,12 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     function connectStream() {
       const updates = new EventSource(`${projectUrl}/events`)
       stream = updates
-      updates.onopen = refresh
+      const visualChange = () => setVisualVersion(value => value + 1)
+      updates.onopen = () => {
+        refresh()
+        visualChange()
+      }
+      updates.addEventListener('visuals', visualChange)
       updates.addEventListener('canvas', refresh)
       updates.onerror = () => {
         refresh()
@@ -249,7 +263,9 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
           {canvas.status === 'ready' && <h1>{canvas.name}</h1>}
         </div>
         <div className="project-actions">
-          {canvas.status === 'ready' && !openDocument && !creating && (
+          {canvas.status === 'ready' && canvas.role === 'edit' && !openDocument && !creating &&
+            <CanvasAction icon="visual-health" label="Visual link health" onClick={() => setReviewOpen(true)} />}
+          {canvas.status === 'ready' && !openDocument && !creating && !reviewOpen && (
             <DocumentSearch documents={canvas.documents} projectUrl={projectUrl} onSessionExpired={onSessionExpired} onOpen={id => {
               if (!canvas.documents.some(card => card.id === id)) {
                 window.location.assign(`/projects/${projectId}?document=${encodeURIComponent(id)}`)
@@ -277,6 +293,19 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       )}
       {canvas.status === 'ready' && (
         <>
+          {reviewOpen && canvas.role === 'edit' && !openDocument && <ProjectVisualLinks
+            projectUrl={projectUrl} version={visualVersion} onSessionExpired={onSessionExpired}
+            onClose={() => setReviewOpen(false)} onOpen={(id, linkId) => {
+              setReviewOpen(false)
+              if (!canvas.documents.some(card => card.id === id)) {
+                setMissingDocument(true)
+                refreshCanvas.current()
+                return
+              }
+              setReviewLink(linkId)
+              setRevealId(id)
+              openCard(id)
+            }} />}
           {missingDocument && <p className="canvas-error" role="alert">This document is unavailable in this project.</p>}
           {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
           <CanvasViewport ref={viewport} userId={userId} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
@@ -286,9 +315,11 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
             }} onClose={closeDocument}
             closing={closingDocument} onClosed={finishClosingDocument} emptyAction={createButton || undefined}>
             {openDocument && (
-              <CanvasDocument key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
-                canEdit={canvas.role === 'edit' && !openDocument.repository} canEditVisuals={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}
-                onSessionExpired={onSessionExpired} onUnsavedChange={setUnsavedBody} onTitleUnsavedChange={setUnsavedTitle} />
+              <ReviewLink.Provider value={reviewLink}>
+                <CanvasDocument key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
+                  canEdit={canvas.role === 'edit' && !openDocument.repository} canEditVisuals={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}
+                  onSessionExpired={onSessionExpired} onUnsavedChange={setUnsavedBody} onTitleUnsavedChange={setUnsavedTitle} />
+              </ReviewLink.Provider>
             )}
           </CanvasViewport>
         </>

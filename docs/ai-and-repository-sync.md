@@ -48,6 +48,12 @@ Project editors can open **Diagrams → +** on a synced document and choose **Dr
 
 DocEnv stores drawings and image references in the shared document, with image bytes in project storage. A new sync carries those visuals into the next revision without uploading anything to Git. Deleting a visual from the panel removes its live links. Historical snapshots can still display it.
 
+### Checking visual links across a project
+
+On the canvas, select **Visual link health** beside Search. Project editors see the number of synced documents checked and a list of unresolved passage links grouped by document. Each entry shows the visual, a passage excerpt when available and the number of suggestions. Standalone visuals and historical revisions are excluded.
+
+Select an entry to open that specific review in the Diagrams panel. Close the document to return to the list. If a teammate repairs a link while the list is open, it disappears from the list automatically.
+
 ### Restoring passage links after sync
 
 Sync and **Restore visuals** look for the selected text in the current document. Nearby words and headings help distinguish duplicates. If no exact match remains, DocEnv compares sentences and paragraphs locally using the Dice coefficient over overlapping groups of three characters. No text leaves the server for matching.
