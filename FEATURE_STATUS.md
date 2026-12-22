@@ -6,6 +6,8 @@ Use this sheet to check claims for guides, demos and launch copy. **Local** mean
 
 ## Technical status · Codex
 
+**Public beta readiness — hold.** The [engineering audit and checklist](docs/0.1-beta-engineering-checklist.md) records a successful local three-role trial and small database restore. Unsaved offline edits were lost after session expiry. Packaged recovery and access management remain open.
+
 | Area | Status | Current behavior and limits | Evidence |
 | --- | --- | --- | --- |
 | Workspace and access | Local | Initial admin setup, project invitations and View/Edit grants. A shared document link still requires access. | [API setup](apps/api/README.md), [invites](apps/api/src/project-invites.ts) |
