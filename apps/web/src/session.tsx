@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ProjectCanvas } from './project-canvas'
 import { AppearanceControl } from './appearance'
+import { Logo } from './logo'
 import { Workspace } from './workspace'
 
 type User = { id: string; name: string }
@@ -201,7 +202,7 @@ export function SessionGate() {
       {!showingProject && (
         <header className="workspace-header">
           <div className="container header-content">
-            <span>DocEnv</span>
+            <Logo />
             {accountControls}
           </div>
         </header>

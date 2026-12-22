@@ -62,6 +62,8 @@ input, select { color: inherit; background: var(--surface); }
 }
 
 .header-content { justify-content: space-between; }
+.logo { display: block; width: 6.1rem; height: auto; flex: none; }
+.logo-link { fill: light-dark(#2f5bff, #6f93ff); }
 .account { min-width: 0; font-weight: 400; }
 .account > span { min-width: 0; overflow-wrap: anywhere; }
 .account > button { white-space: nowrap; }
