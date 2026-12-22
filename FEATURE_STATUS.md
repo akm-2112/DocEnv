@@ -6,7 +6,7 @@ Use this sheet to check claims for guides, demos and launch copy. **Local** mean
 
 ## Technical status · Codex
 
-**Public beta readiness — hold.** The [engineering audit and checklist](docs/0.1-beta-engineering-checklist.md) records a successful local three-role trial and small database restore. Unsaved offline edits were lost after session expiry. Packaged recovery and access management remain open.
+**Public beta readiness — hold.** The [engineering audit and checklist](docs/0.1-beta-engineering-checklist.md) records a successful local three-role trial and small database restore. Same-tab [draft recovery](apps/web/src/document-draft.ts) now handles session expiry. Refreshing or closing the tab loses pending work. Packaged recovery and access management remain open.
 
 | Area | Status | Current behavior and limits | Evidence |
 | --- | --- | --- | --- |
