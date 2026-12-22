@@ -1,3 +1,4 @@
+import { ActiveDraft } from './document-draft'
 import { TableKit } from '@tiptap/extension-table'
 import Collaboration from '@tiptap/extension-collaboration'
 import CollaborationCaret from '@tiptap/extension-collaboration-caret'
@@ -5,7 +6,7 @@ import Image from '@tiptap/extension-image'
 import { Markdown } from '@tiptap/markdown'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Doc } from 'yjs'
 import type { Awareness } from 'y-protocols/awareness'
@@ -48,6 +49,7 @@ function renderCaret(user: Record<string, unknown>) {
 }
 
 export default function DocumentContent({ onGeneration, onRestore, onOthers, onLive, url, title, canEdit, canEditVisuals, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onSessionExpired, onUnsavedChange }: Props) {
+  const capture = useContext(ActiveDraft)!
   const [state, setState] = useState<State>({ status: 'loading' })
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [drawingDirty, setDrawingDirty] = useState(false)
@@ -60,6 +62,7 @@ export default function DocumentContent({ onGeneration, onRestore, onOthers, onL
 
   useEffect(() => {
     const disconnect = connectDocument(url, {
+      capture,
       onReady: (document, awareness, generation) => {
         onGeneration(generation)
         setState({ status: 'ready', document, awareness })
@@ -77,7 +80,7 @@ export default function DocumentContent({ onGeneration, onRestore, onOthers, onL
       disconnect()
       onUnsavedChange(false)
     }
-  }, [url, canEdit, attempt, onSessionExpired, onUnsavedChange, onGeneration, onRestore])
+  }, [capture, url, canEdit, attempt, onSessionExpired, onUnsavedChange, onGeneration, onRestore])
 
   useEffect(() => {
     onOthers(state.status === 'ready' && participants.some(p => p.clientId !== state.awareness.clientID))

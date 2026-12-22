@@ -52,5 +52,5 @@ export async function fixture(t) {
     app = createApp(url.href, auth)
     await app.ready()
   }
-  return { db, editor, viewer, project, root, send, login, restart, credentials }
+  return { db, editor, viewer, project, root, send, login, restart, credentials, get app() { return app } }
 }

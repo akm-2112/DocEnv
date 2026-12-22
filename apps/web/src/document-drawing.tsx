@@ -1,9 +1,10 @@
+import { ActiveDraft } from './document-draft'
 import { DiagramPreview } from './diagram-preview'
 import { Excalidraw, exportToSvg, getSceneVersion, MainMenu, restoreElements } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types'
 import '@excalidraw/excalidraw/index.css'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useLayoutEffect, useEffect, useRef, useState } from 'react'
 import type { DrawingDiagram } from './document-diagram-links'
 
 const drawingTypes = new Set(['rectangle', 'diamond', 'ellipse', 'arrow', 'line', 'freedraw', 'text', 'frame'])
@@ -84,6 +85,15 @@ export function DrawingEditor({ local, original, imported = false, onSave, onCan
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
   const api = useRef<ExcalidrawImperativeAPI>(null)
+  const capture = useContext(ActiveDraft)
+  useLayoutEffect(() => {
+    if (!capture) return
+    capture.readDrawing = () => {
+      if (!api.current || !(changed || imported || title !== (original?.title ?? ''))) return
+      return { type: 'excalidraw', title, scene: JSON.stringify(api.current.getSceneElements()) }
+    }
+    return () => { capture.readDrawing = undefined }
+  }, [capture, changed, imported, original, title])
   const appearance = document.documentElement.dataset.appearance
   const dark = appearance === 'dark' || (appearance !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
 

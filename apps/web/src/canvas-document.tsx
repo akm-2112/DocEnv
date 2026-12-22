@@ -1,3 +1,4 @@
+import { ActiveDraft, DraftCapture, Drafts } from './document-draft'
 import { useContext, useCallback, type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ReviewLink } from './project-visual-links'
 import { CanvasAction } from './canvas-action'
@@ -21,7 +22,8 @@ export function repositoryLabel(source: Repository) {
   return source.pending ? 'Pending Git sync' : 'Git synced'
 }
 
-export function CanvasDocument({ card, documentsUrl, canEdit, canEditVisuals, onSaved, onClose, onSessionExpired, onUnsavedChange, onTitleUnsavedChange }: {
+type DocumentProps = {
+  userId: string
   card: DocumentCard
   documentsUrl: string
   canEdit: boolean
@@ -31,7 +33,42 @@ export function CanvasDocument({ card, documentsUrl, canEdit, canEditVisuals, on
   onSessionExpired: () => void
   onUnsavedChange: (unsaved: boolean) => void
   onTitleUnsavedChange: (unsaved: boolean) => void
-}) {
+}
+
+export function CanvasDocument(props: DocumentProps) {
+  const drafts = useContext(Drafts)!
+  const { userId, documentsUrl, card, canEditVisuals } = props
+  const [scope] = useState(() => ({ userId, url: documentsUrl + '/' + card.id, visualsOnly: Boolean(card.repository) }))
+  const [capture, setCapture] = useState(() => new DraftCapture(scope))
+  const recovery = drafts.find(scope, canEditVisuals)
+  useLayoutEffect(() => {
+    if (recovery) return
+    drafts.active = capture
+    return () => { if (drafts.active === capture) drafts.active = undefined }
+  }, [drafts, capture, recovery])
+
+  if (recovery) {
+    function choose(resume: boolean) {
+      if (!resume && !window.confirm('Discard the unsaved draft from this tab?')) return
+      drafts.clear()
+      setCapture(new DraftCapture(scope, resume ? recovery : undefined))
+    }
+    return (
+      <section className="canvas-document" role="dialog" aria-labelledby="recover-heading">
+        <div className="state">
+          <h2 id="recover-heading">Recover unsaved changes?</h2>
+          <p>Your session ended while editing {card.title}. Recovering resumes autosave if the document hasn’t been restored.</p>
+          <button type="button" autoFocus className="primary-action" onClick={() => choose(true)}>Recover draft</button>{' '}
+          <button type="button" onClick={() => choose(false)}>Discard draft</button>
+        </div>
+      </section>
+    )
+  }
+  return <ActiveDraft.Provider value={capture}><OpenDocument {...props} /></ActiveDraft.Provider>
+}
+
+function OpenDocument({ card, documentsUrl, canEdit, canEditVisuals, onSaved, onClose, onSessionExpired, onUnsavedChange, onTitleUnsavedChange }: DocumentProps) {
+  const capture = useContext(ActiveDraft)!
   const [linkMessage, setLinkMessage] = useState('')
   useEffect(() => {
     if (!linkMessage) return
@@ -66,7 +103,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, canEditVisuals, on
   const [fullScreen, setFullScreen] = useState(reviewing)
   const [onPhone, setOnPhone] = useState(() => window.matchMedia(phoneEditorQuery).matches)
   const [header, setHeader] = useState<HTMLDivElement | null>(null)
-  const [diagramsOpen, setDiagramsOpen] = useState(reviewing)
+  const [diagramsOpen, setDiagramsOpen] = useState(reviewing || Boolean(capture.recovery?.drawing || capture.recovery?.mermaid))
   const [diagramHost, setDiagramHost] = useState<HTMLElement | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [outlineOpen, setOutlineOpen] = useState(true)
@@ -128,6 +165,7 @@ export function CanvasDocument({ card, documentsUrl, canEdit, canEditVisuals, on
   }
 
   function reopenRestored() {
+    capture.recovery = undefined
     setPosition(null)
     setGeneration('')
     setLive(null)

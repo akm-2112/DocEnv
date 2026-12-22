@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Drafts, TabDrafts } from './document-draft'
 import { ProjectCanvas } from './project-canvas'
 import { AppearanceControl } from './appearance'
 import { Logo } from './logo'
@@ -38,10 +39,18 @@ export function SessionGate() {
   const [creatingAccount, setCreatingAccount] = useState(false)
   const projectId = /^\/projects\/([^/]+)\/?$/.exec(window.location.pathname)?.[1]
   const unusableInvite = invite?.status === 'invalid' || invite?.status === 'unavailable'
+  const [drafts] = useState(() => new TabDrafts())
   const clearSession = useCallback(() => {
+    drafts.expire()
     setSession({ status: 'signed-out' })
     setInvite((current) => current?.status === 'accepted' ? null : current)
-  }, [])
+  }, [drafts])
+
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => { if (drafts.pending) event.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [drafts])
 
   useEffect(() => {
     const request = new AbortController()
@@ -90,11 +99,15 @@ export function SessionGate() {
   }
 
   async function signOut() {
+    if ((drafts.pending || drafts.active?.capture()) && !window.confirm('Sign out and discard your unsaved changes?')) return
     setMessage('')
     setPending(true)
     try {
       const response = await postAuth('sign-out', {})
-      if (response.ok || response.status === 401) clearSession()
+      if (response.ok || response.status === 401) {
+        drafts.clear()
+        clearSession()
+      }
       else setMessage('Couldn’t sign out. Try again.')
     } catch {
       setMessage('Couldn’t sign out. Try again.')
@@ -239,6 +252,7 @@ export function SessionGate() {
         {session.status === 'signed-out' && !unusableInvite && !creatingAccount && (
           <form className="state sign-in" onSubmit={signIn}>
             <h1>Sign in</h1>
+            {drafts.pending && <p role="status">Unsaved work is in this tab. Sign in with the same account before closing or refreshing.</p>}
             {invite?.status === 'pending' && <p>Sign in to accept the project invitation.</p>}
             <label>Email<input name="email" type="email" autoComplete="username" required /></label>
             <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
@@ -261,8 +275,8 @@ export function SessionGate() {
           <>
             {invite?.status === 'accepted' && <p role="status">Project invitation accepted.</p>}
             {projectId
-              ? <ProjectCanvas key={`${session.user.id}/${projectId}`} projectId={projectId} userId={session.user.id}
-                  accountControls={accountControls} onSessionExpired={clearSession} />
+              ? <Drafts.Provider value={drafts}><ProjectCanvas key={`${session.user.id}/${projectId}`} projectId={projectId} userId={session.user.id}
+                  accountControls={accountControls} onSessionExpired={clearSession} /></Drafts.Provider>
               : <Workspace onSessionExpired={clearSession} />}
           </>
         )}

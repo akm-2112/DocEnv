@@ -88,7 +88,12 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       return null
     }
     const session = await auth.api.getSession({ headers: fromNodeHeaders(request.headers) })
-    if (!session) reply.code(401).send({ message: 'Sign in to continue' })
+    // A cookie may have changed in another tab. This header can only narrow access.
+    const expectedUser = request.headers['x-docenv-user']
+    if (!session || (expectedUser !== undefined && expectedUser !== session.user.id)) {
+      reply.code(401).send({ message: 'Sign in to continue' })
+      return null
+    }
     return session
   }
 
@@ -652,6 +657,9 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           return reply.code(404).send({ message: 'Project or document not found' })
         }
 
+        if (request.headers['x-docenv-recover'] && await readDocumentRole(session.user.id, projectId, documentId) !== 'edit') {
+          return reply.code(404).send({ message: 'Document unavailable for recovery' })
+        }
         let update: Buffer | undefined
         if (request.method === 'POST') {
           const parsed = documentUpdateSchema.safeParse(request.body?.update)

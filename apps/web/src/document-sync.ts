@@ -1,3 +1,4 @@
+import type { DraftCapture } from './document-draft'
 import * as Y from 'yjs'
 import { Awareness } from 'y-protocols/awareness'
 import { connectPresence, type Participant } from './document-presence'
@@ -7,6 +8,7 @@ export type SavedVersion = { title: string; state: string; liveVersion: string; 
 export type SaveStatus = 'local' | 'saved' | 'saving' | 'retrying' | 'blocked'
 
 export function connectDocument(url: string, callbacks: {
+  capture: DraftCapture
   onReady: (document: Y.Doc, awareness: Awareness, generation: string) => void
   onRestore: (pending: boolean) => void
   onParticipants: (people: Participant[]) => void
@@ -27,6 +29,9 @@ export function connectDocument(url: string, callbacks: {
   let retrySave: number | undefined
   let retryPull: number | undefined
   let pending: Uint8Array[] = []
+  const { capture } = callbacks
+  const headers = { 'X-DocEnv-User': capture.scope.userId }
+  let inFlight: Uint8Array[] = []
   let saving = false
   let blocked = false
   let pulling = false
@@ -34,7 +39,17 @@ export function connectDocument(url: string, callbacks: {
   let loaded = false
   let generation = ''
 
-  function restored() {
+  capture.readBody = includeClean => {
+    if (!loaded) return
+    const edits = [...inFlight, ...pending]
+    if (!includeClean && !edits.length && !blocked) return
+    return {
+      generation, snapshot: Y.encodeStateAsUpdate(document), local: blocked,
+      update: edits.length ? Y.mergeUpdates(edits) : undefined,
+    }
+  }
+
+  function restored(recovering = false) {
     if (requests.signal.aborted) return
     requests.abort()
     stream?.close()
@@ -42,7 +57,7 @@ export function connectDocument(url: string, callbacks: {
     window.clearTimeout(retryPull)
     window.clearTimeout(retrySave)
     callbacks.onStatus('local')
-    callbacks.onRestore(saving || blocked || pending.length > 0)
+    callbacks.onRestore(recovering || saving || blocked || pending.length > 0)
     blocked = true
   }
 
@@ -55,13 +70,17 @@ export function connectDocument(url: string, callbacks: {
     window.clearTimeout(retryPull)
     pulling = true
     try {
-      const response = await fetch(url, { signal: requests.signal })
+      const draft = !loaded && capture.recovery?.body
+      const response = await fetch(url, {
+        signal: requests.signal,
+        headers: draft ? { ...headers, 'X-DocEnv-Recover': '1' } : headers,
+      })
       if (requests.signal.aborted) return
       if (response.status === 401) {
         callbacks.onSessionExpired()
         return
       }
-      if (response.status === 404) {
+      if (response.status === 404 || response.status === 403) {
         blocked = true
         presence.pause()
         callbacks.onUnavailable()
@@ -74,11 +93,22 @@ export function connectDocument(url: string, callbacks: {
       const version: SavedVersion = await response.json()
       if (requests.signal.aborted) return
       if (loaded && generation !== version.generation) return restored()
+      if (draft && (draft.local || draft.generation !== version.generation)) {
+        // Never mix an earlier Yjs generation with a restored document.
+        generation = draft.generation
+        Y.applyUpdate(document, draft.snapshot, remote)
+        loaded = true
+        callbacks.onReady(document, awareness, generation)
+        restored(true)
+        return
+      }
       generation = version.generation
       Y.applyUpdate(document, Uint8Array.from(atob(version.state), (character) => character.charCodeAt(0)), remote)
       if (!loaded) {
         loaded = true
         callbacks.onReady(document, awareness, generation)
+        // Yjs emits only updates missing from the freshly authorized state.
+        if (draft && draft.update) Y.applyUpdate(document, draft.update)
         startStream()
       }
     } catch {
@@ -111,6 +141,7 @@ export function connectDocument(url: string, callbacks: {
     if (saving || blocked || !pending.length || requests.signal.aborted) return
     saving = true
     const batch = pending
+    inFlight = batch
     pending = []
     callbacks.onStatus('saving')
     try {
@@ -119,14 +150,14 @@ export function connectDocument(url: string, callbacks: {
       for (const byte of bytes) binary += String.fromCharCode(byte)
       const response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ update: btoa(binary), generation, visualsOnly: callbacks.visualsOnly }),
         signal: requests.signal,
       })
       if (requests.signal.aborted) return
       if (response.status === 401) {
-        blocked = true
         callbacks.onSessionExpired()
+        blocked = true
         return
       }
       if (response.status === 409) return restored()
@@ -146,6 +177,7 @@ export function connectDocument(url: string, callbacks: {
         void save()
       }, 2_000)
     } finally {
+      inFlight = []
       saving = false
       if (retrySave === undefined && !requests.signal.aborted) void save()
     }
@@ -158,6 +190,7 @@ export function connectDocument(url: string, callbacks: {
   })
   void pull()
   return () => {
+    capture.readBody = undefined
     requests.abort()
     presence.close()
     stream?.close()

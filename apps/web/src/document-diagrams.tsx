@@ -1,3 +1,4 @@
+import { ActiveDraft, type DrawingDraft, type MermaidDraft as Draft } from './document-draft'
 import type { Transaction } from '@tiptap/pm/state'
 import type { Editor } from '@tiptap/react'
 import { useContext, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
@@ -25,8 +26,6 @@ function loadDrawing() {
 const DrawingEditor = lazy(() => loadDrawing().then(module => ({ default: module.DrawingEditor })))
 const DrawingPreview = lazy(() => loadDrawing().then(module => ({ default: module.DrawingPreview })))
 
-type DrawingDraft = { id?: string; original?: DrawingDiagram; imported?: boolean }
-type Draft = { id?: string; title: string; source: string }
 type LinkDraft = { range: DiagramRange; diagramId: string; linkId?: string }
 
 export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, editor, document, title, editable, host, paneOpen, openPane, openLinkedDiagrams, showPassage, onDrawingDirtyChange }: {
@@ -51,8 +50,20 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
   const [importing, setImporting] = useState(false)
   const imageInput = useRef<HTMLInputElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  const [drawing, setDrawing] = useState<DrawingDraft | null>(null)
-  const [draft, setDraft] = useState<Draft | null>(null)
+  const editorDraft = useContext(ActiveDraft)
+  const capture = preview ? null : editorDraft
+  const [drawing, setDrawing] = useState<DrawingDraft | null>(() => capture?.recovery?.drawing ?? null)
+  const [draft, setDraft] = useState<Draft | null>(() => capture?.recovery?.mermaid ?? null)
+  useLayoutEffect(() => {
+    if (!capture) return
+    capture.drawing = drawing ?? undefined
+    capture.mermaid = draft ?? undefined
+    capture.recovery = undefined
+    return () => {
+      capture.drawing = undefined
+      capture.mermaid = undefined
+    }
+  }, [capture, drawing, draft])
   useEffect(() => {
     if (!drawing) onDrawingDirtyChange(Boolean(draft || importing))
   }, [draft, drawing, importing, onDrawingDirtyChange])
@@ -237,7 +248,15 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
   function saveDiagram(event: FormEvent) {
     event.preventDefault()
     if (!editable || !draft) return
-    const { id, title, source } = draft
+    const { id, title, source, original } = draft
+    if (id && original) {
+      const current = diagrams.get(id)
+      if (!current || !('source' in current) || current.title !== original.title || current.source !== original.source) {
+        setError('This diagram changed. Save again to keep your draft as a separate diagram.')
+        setDraft({ title, source })
+        return
+      }
+    }
     if ((!id && diagrams.size >= 50) || !title.trim() || !source.trim()) {
       setError(diagrams.size >= 50 && !id ? 'This document already has 50 diagrams.' : 'Enter a title and Mermaid source.')
       return
@@ -411,7 +430,7 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
         {error && <p className="document-diagram-error" role="alert">{error}</p>}
         {editable && drawing && (
           <Suspense fallback={<p role="status">Loading drawing tools…</p>}>
-            <DrawingEditor local={local} original={drawing.original} imported={drawing.imported} onSave={saveDrawing} onCancel={cancelDrawing}
+            <DrawingEditor local={local} original={drawing.resume ?? drawing.original} imported={Boolean(drawing.resume || drawing.imported)} onSave={saveDrawing} onCancel={cancelDrawing}
               onDirtyChange={onDrawingDirtyChange} />
           </Suspense>
         )}
@@ -475,7 +494,7 @@ export function DocumentDiagrams({ local, preview, visualsOnly, uploadImage, edi
                     {writable && !unresolved.length && <CanvasAction icon="link-diagram" label="Link selected passage" onClick={() => beginLink(id)} />}
                     {writable && !('src' in diagram) && <CanvasAction icon="edit" label={`Edit diagram: ${diagram.title}`} onClick={() => {
                         if ('scene' in diagram) beginDrawing(id, diagram)
-                        else { setLinkDraft(null); setError(''); setDraft({ ...diagram, id }) }
+                        else { setLinkDraft(null); setError(''); setDraft({ ...diagram, id, original: diagram }) }
                       }} />}
                     {writable && passages.length > 0 && <CanvasAction icon="more" label="Manage diagram" aria-expanded={manage === id}
                       onClick={() => setManage(manage === id ? null : id)} />}
