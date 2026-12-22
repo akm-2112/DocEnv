@@ -1,10 +1,18 @@
 # Open questions
 
-Last updated: 2026-12-14.
+Last updated: 2026-12-17.
 
 This is a discussion backlog, not a request to answer everything at once. Work through one topic at a time.
 
 See the [API documentation walkthrough](workflow-api-handoff.md) for a complete example, with confirmed behavior distinguished from open details. The walkthrough is not a release scope.
+
+## Design backlog
+
+Revisit these concepts after V1 using feedback from the early trials. These are discussion topics, not settled designs.
+
+- [ ] Project canvas — How should readers find a starting point and explore related documents as a project grows? Revisit card layout, navigation and connections.
+- [ ] Document editor — How should reading and editing feel with the outline and visuals open? Revisit panel sizing, focus, formatting tools and transitions.
+- [ ] Diagrams — How should readers discover which passage or section a diagram explains? Revisit standalone diagrams, linking, scroll following, focus and preview sizing for Mermaid and Excalidraw.
 
 ## Current topic: structured documents on a canvas
 
@@ -98,6 +106,8 @@ A useful next discussion would follow one concrete example, such as an architect
 - How should the later Review policy handle proposals when the document changes during review?
 
 ## Delivery and project setup
+
+- Should DocEnv power its own public documentation? Explore a dedicated read-only instance or a static export of selected guides. Keep private workspaces isolated and installation instructions accessible before setup.
 
 - What is the product name?
 - Who should be named as the MIT copyright holder?

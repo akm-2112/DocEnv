@@ -1,34 +1,75 @@
-# Documentation platform — planning
+# DocEnv
 
-An open-source, self-hosted documentation platform for people and AI, with a visual canvas at the center of each project.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/site/public/logo-dark.svg">
+  <img src="apps/site/public/logo-light.svg" alt="DocEnv logo" width="260">
+</picture>
 
-Built for company-wide documents and files across departments and fields. Software engineering is an initial use case, not the limit of the product.
+**Docs that stay current for your team and your AI agents.**
 
-The product name is undecided. This repository contains the planning documents and a local prototype of the shared canvas and collaborative editor.
+DocEnv is an open source, self-hosted home for project documentation. Update a Markdown file in Git, run one command, and your teammates see the new version at the same link.
 
-## Start here
+> [!NOTE]
+> DocEnv 0.1 is in private development. Expect rough edges and manual setup. The source will be released under the MIT license.
 
-- [Product vision](docs/product-vision.md): purpose, agreed direction, and proposed experiences.
-- [Decision log](docs/decisions.md): decisions confirmed during discussion.
-- [Version 1 UI and UX decisions](docs/version-1-ui-ux.md) for the workspace, canvas, editor, and motion.
-- [Open questions](docs/open-questions.md): proposals and questions still to explore.
-- [Revision history architecture](docs/revision-history.md) describes the current save path and proposed recovery design.
-- [How an AI agent updates one section](docs/ai-section-updates.md) walks through permissions, conflicts and recovery.
-- [Build and run the Go CLI](apps/cli/README.md) covers help, version, offline project status, personal token and SSH login, interactive setup, document search and reading, tests and startup measurements.
-- [CLI and MCP walkthrough](docs/cli-and-mcp.md) explains the Go executable, team setup and performance goals. [Connect a local MCP client](apps/cli/README.md#how-do-i-connect-an-mcp-client) to try the read tools.
-- [AI integration and repository sync](docs/ai-and-repository-sync.md) covers standards, publishing routes and the planned trial with DocEnv’s own docs.
-- [API documentation walkthrough](docs/workflow-api-handoff.md): one complete workflow and the gaps it exposes.
-- [Collaboration prototype](prototype/README.md): how to try the canvas and editor in two browser sessions.
-- [Version 1 technical proposal](docs/version-1-technical-proposal.md): candidate stack and validation checks.
+## Why DocEnv?
 
-## How we work
+Writing API docs is the easy part. Then an endpoint changes, and you send another Markdown file to a teammate and explain which copy is current.
 
-Discuss the product gradually and build module by module. Distinguish confirmed decisions from ideas, examples, and unresolved questions. Update these documents as discussions produce new decisions; do not silently turn a proposal into a requirement.
+With DocEnv, you change the file where you already work and publish it:
 
-The founder's company will be the first practical use case, but the product is intended for other organizations and individuals as well.
+```sh
+git commit -am "Add receiptUrl to the checkout response"
+docenv sync --dry-run   # preview what will change
+docenv sync             # publish it
+```
 
-## License direction
+Your teammate opens the link they already have. The earlier version stays in the revision history.
 
-MIT is the agreed software license. Before distributing the software, add the standard MIT `LICENSE` file with the confirmed copyright holder. Documents that users create or upload are not automatically covered by the platform's software license.
+## What can it do?
 
-Last updated: 2026-11-23.
+- **Sync Markdown from Git.** Git stays the source for those files. Updating a file keeps its document link, history and place on the canvas.
+- **Write together.** Create documents in DocEnv and edit them live with your teammates.
+- **Give AI agents the right context.** Agents connect through MCP to search and read the sections you allow. If you turn on writes, they can update one section at a time, and an outdated edit is rejected.
+- **Keep diagrams beside the text.** Link Mermaid diagrams, [Excalidraw](https://github.com/excalidraw/excalidraw) drawings and images to the passage they explain.
+- **See the whole project.** Arrange and connect documents on a shared canvas.
+- **Look back safely.** Compare revisions and restore an earlier version of a document written in DocEnv. Revert synced files through Git.
+
+You run DocEnv on your own server, with your documents in PostgreSQL.
+
+## Try it locally
+
+You need Node.js 22, PostgreSQL with `psql`, and Go 1.25 or newer for the CLI.
+
+1. [Set up the database and start the API](apps/api/README.md). The console prints a one-time link for creating the first admin account.
+2. [Start the web app](apps/web/README.md) and create a project.
+3. [Build the CLI and connect a repository](apps/cli/README.md#how-do-i-connect-my-repository), then [publish your Markdown](apps/cli/README.md#how-do-i-publish-markdown).
+4. Optionally, [connect an AI agent through MCP](apps/cli/README.md#how-do-i-connect-an-mcp-client).
+
+A simpler Docker Compose setup is on the [roadmap](ROADMAP.md).
+
+## Learn more
+
+- **Using DocEnv:** [Start here](documentation/getting-started/start.md), [Git sync](documentation/developers/git-sync.md) and [AI agents](documentation/developers/ai-agents.md)
+- **Where it is going:** [Roadmap](ROADMAP.md) and [product vision](docs/product-vision.md)
+- **How it is built:** [Decision log](docs/decisions.md), [Git sync and AI design](docs/ai-and-repository-sync.md), [CLI and MCP](docs/cli-and-mcp.md), [revision history](docs/revision-history.md) and [open questions](docs/open-questions.md)
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `apps/web` | React web app |
+| `apps/api` | Fastify API and PostgreSQL migrations |
+| `apps/cli` | Go CLI and MCP server |
+| `apps/site` | Public website |
+| `documentation` | User guides |
+| `docs` | Product decisions and design notes |
+| `prototype` | The original canvas and editor experiment |
+
+## License
+
+DocEnv will be released under the MIT license. The `LICENSE` file will be added before the public release. Documents you create or upload remain separate from the software license.
+
+## Built with
+
+Drawings are powered by [Excalidraw](https://github.com/excalidraw/excalidraw). DocEnv also relies on Mermaid, Tiptap, Yjs, React and Fastify. See [third-party notices](THIRD_PARTY_NOTICES.md) for credits and licenses.
