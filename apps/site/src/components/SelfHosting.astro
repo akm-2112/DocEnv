@@ -1,0 +1,71 @@
+---
+import { roadmap } from '../project'
+---
+<section id="self-hosting" aria-labelledby="infra-title">
+  <div class="infra-layout">
+    <div class="infra-copy">
+      <div class="mono eyebrow"><span></span>06 / Self-hosting</div>
+      <h2 id="infra-title" tabindex="-1">Your knowledge.<br>Your infrastructure<span>.</span></h2>
+      <p>Run DocEnv on your own server. Your team manages access, stores documents in PostgreSQL and decides which projects AI agents can read.</p>
+      <div class="release-note">
+        <strong>Open source at 1.0</strong>
+        <p>DocEnv 0.1 is in private development. We plan to publish the source under the MIT license with a self-hosting guide.</p>
+      </div>
+      <div class="actions">
+        <a id="release-plan" href={roadmap ?? '/docs/developers/'}>{roadmap ? 'Roadmap on GitHub' : 'Developer guide'} <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <button id="restart">Back to top ↑</button>
+      </div>
+    </div>
+    <figure class="infra-art">
+      <svg viewBox="0 0 560 490" role="img" aria-labelledby="stack-title stack-desc">
+        <title id="stack-title">Inside a DocEnv installation</title>
+        <desc id="stack-desc">The server serves the React web app. The Fastify API handles access to documents and revisions in PostgreSQL.</desc>
+        <defs>
+          <g id="rack">
+            <path d="M82 106 248 14 414 106 248 198Z"/>
+            <path d="M82 106v37l166 92 166-92v-37L248 198Z"/>
+            <path d="M248 198v37l166-92v-37Z" class="side"/>
+            <path class="accent" d="M96 126v10l10 5v-10Z"/>
+            <path d="M118 143l32 18m39 14v14m8-10v14m8-9v14m8-10v14m8-10v14m8-10v14"/>
+          </g>
+        </defs>
+        <g class="construction">
+          <path d="M248 0V480M82 82v302M414 82v302M26 75l442 245M26 320 468 75M26 280l222 123 220-122M26 332l222 123 220-122"/>
+          <path d="M43 105v242m-7-242h15m-15 242h15"/>
+        </g>
+        <g class="tier" data-layer="base">
+          <use href="#rack" y="225"/>
+          <path d="M129 330 247 265 367 331 248 396Z" class="side"/>
+          <path d="M164 333l84 46 84-46" fill="none" stroke="var(--hot)" stroke-width="4"/>
+        </g>
+        <g class="tier" data-layer="api">
+          <use href="#rack" y="114"/>
+          <path d="M110 220l80 44 32-18 50 28 107-59M151 215l55 30m89 5 37-21" fill="none"/>
+          <circle cx="190" cy="264" r="5" class="accent"/><circle cx="272" cy="274" r="5" class="accent"/>
+        </g>
+        <g class="tier" data-layer="web">
+          <use href="#rack"/>
+          <g transform="matrix(1 .55 -1 .55 247 37)">
+            <rect width="125" height="125" rx="5"/>
+            <path d="M0 22h125M34 22v103M9 36h16M9 47h12M9 58h16M46 83h64M46 94h49M46 105h57"/>
+            <circle cx="10" cy="11" r="3" class="accent"/><circle cx="20" cy="11" r="3"/>
+            <rect x="46" y="34" width="64" height="36" class="accent"/>
+          </g>
+        </g>
+        <g class="leaders">
+          <path pathLength="1" d="M371 84l48-48h122"/>
+          <path pathLength="1" d="M382 237l48-48h111"/>
+          <path pathLength="1" d="M371 395l48-48h122"/>
+        </g>
+        <g class="stack-labels">
+          <circle cx="371" cy="84" r="4"/><circle cx="382" cy="237" r="4"/><circle cx="371" cy="395" r="4"/>
+          <text x="541" y="25">Web app</text><text x="541" y="58">React</text>
+          <text x="541" y="178">API</text><text x="541" y="211">Fastify</text>
+          <text x="541" y="336">Database</text><text x="541" y="369">PostgreSQL</text>
+        </g>
+      </svg>
+      <figcaption class="mono">Fig. 05 &nbsp; / &nbsp; Your server</figcaption>
+    </figure>
+  </div>
+</section>
+<script src="../scripts/self-hosting.js"></script>

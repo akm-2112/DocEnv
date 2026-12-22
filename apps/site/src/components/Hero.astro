@@ -1,0 +1,34 @@
+---
+import Artwork from './Artwork.astro'
+---
+<div class="hero">
+<div class="frame">
+<div id="map">
+<svg id="routes" aria-hidden="true"></svg>
+<section class="intro">
+  <div class="mono eyebrow"><span></span>Self-hosted documentation</div>
+  <h1>Change the docs.<br>Keep the link<span>.</span></h1>
+  <p class="messages">
+    <span aria-hidden="false">Update Markdown in Git and run one command.<br class="wide"> Your team and AI agents see the new version.</span>
+    <span id="docs-message" aria-hidden="true">Write together in real time.<br class="wide"> Share one link as the document evolves.</span>
+    <span id="diagrams-message" aria-hidden="true">Link a diagram to a paragraph.<br class="wide"> See them side by side as you read.</span>
+    <span id="agents-message" aria-hidden="true">Select a passage and give your AI agent<br class="wide"> the context it needs for a task.</span>
+    <span id="sync-message" aria-hidden="true">Keep writing Markdown in Git.<br class="wide"> Sync changes to the same DocEnv page.</span>
+  </p>
+  <div class="actions"><button id="explore">Explore the canvas <svg class="icon"><use href="#arrow"/></svg></button>
+  <button id="tour"><svg class="icon" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg>Take a tour</button></div>
+</section>
+<a draggable="false" href="/docs/documents/" class="node" id="docs" aria-describedby="docs-message hint">
+<Artwork name="documents" /><span><b>01</b> Documents</span></a>
+<a draggable="false" href="/docs/diagrams/" class="node" id="diagrams" aria-describedby="diagrams-message hint">
+<Artwork name="diagrams" /><span><b>02</b> Diagrams</span></a>
+<a draggable="false" href="/docs/ai-agents/" class="node" id="agents" aria-describedby="agents-message hint">
+<Artwork name="ai-agents" /><span><b>03</b> AI agents</span></a>
+<a draggable="false" href="/docs/git-sync/" class="node" id="sync" aria-describedby="sync-message hint">
+<Artwork name="git-sync" /><span><b>04</b> Git sync</span></a>
+</div>
+</div>
+<div class="canvas-footer mono"><span id="coords" aria-hidden="true">X 0000　 Y 0000</span><span id="hint">Drag or use arrow keys · Select to explore</span><button hidden id="layout" aria-label="Reset layout" title="Reset layout">↺ Reset layout</button><div><button id="minus" aria-label="Zoom out">−</button><button id="reset" aria-label="Reset zoom, 100%">100%</button><button id="plus" aria-label="Zoom in">+</button></div></div>
+</div>
+<dialog aria-labelledby="title" aria-describedby="copy"><button id="close" aria-label="Close">×</button><div id="number" class="mono"></div><h2 id="title" tabindex="-1"></h2><p id="copy"></p><div id="picker" hidden></div><div id="example"></div><button id="next"></button></dialog>
+<script src="../scripts/hero.js"></script>

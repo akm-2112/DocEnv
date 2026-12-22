@@ -1,0 +1,111 @@
+---
+import CanvasDemo from './CanvasDemo'
+import DiagramDemo from './DiagramDemo'
+---
+<div class="features" id="features" tabindex="-1">
+  <aside class="feature-index">
+    <nav aria-label="Features">
+      <a href="#canvas-tour"><span>01</span><b>Project canvas</b><em>Canvas</em></a>
+      <a href="#documents"><span>02</span><b>Documents</b><em>Docs</em></a>
+      <a href="#linked-diagrams"><span>03</span><b>Linked diagrams</b><em>Diagrams</em></a>
+      <a href="#git-sync"><span>04</span><b>Git sync</b><em>Git sync</em></a>
+      <a href="#ai-agents"><span>05</span><b>AI agents</b><em>AI agents</em></a>
+    </nav>
+  </aside>
+  <div class="feature-list">
+  <section class="feature" id="canvas-tour" tabindex="-1" aria-labelledby="canvas-title">
+  <div class="feature-copy">
+    <div class="mono eyebrow"><span></span>01 / Project canvas</div>
+    <h2 id="canvas-title">Map the documents in your project<span>.</span></h2>
+    <p>Arrange documents on a shared canvas and draw connections between them. See how the checkout API connects to the payment flow and release notes.</p>
+    <p class="try">Open a card to explore the project.</p>
+  </div>
+  <CanvasDemo client:idle />
+  </section>
+  <section tabindex="-1" id="documents" class="feature" aria-labelledby="documents-title">
+    <div class="feature-copy">
+      <div class="mono eyebrow"><span></span>02 / Documents</div>
+      <h2 id="documents-title">See what changed<span>.</span></h2>
+      <p>When an API changes, your team can keep the same document link. Compare the current response with an earlier revision.</p>
+    </div>
+    <div class="revision-demo">
+      <div class="demo-bar"><strong>Checkout API</strong><span class="mono">POST /checkout</span></div>
+      <div class="excerpt">
+        <h3>Successful response</h3>
+        <p>Returns the order ID<span> and a link to the receipt</span>.</p>
+        <code>orderId <span>receiptUrl</span></code>
+        <label><input type="checkbox" /> Show additions since the previous revision</label>
+      </div>
+    </div>
+    <a class="guide-link" href="/docs/documents/">Explore documents →</a>
+  </section>
+  <section tabindex="-1" id="linked-diagrams" class="feature" aria-labelledby="diagram-title">
+    <div class="feature-copy">
+      <div class="mono eyebrow"><span></span>03 / Linked diagrams</div>
+      <h2 id="diagram-title">Keep the diagram beside the explanation<span>.</span></h2>
+      <p>Link a sentence or paragraph to a diagram. Readers can follow the flow beside the text without losing their place.</p>
+      <p class="try">Select a paragraph to compare payment outcomes.</p>
+    </div>
+    <div class="example">
+      <div class="demo-bar"><strong>Checkout API</strong><span class="mono">Document</span></div>
+      <DiagramDemo client:idle />
+    </div>
+    <a class="guide-link" href="/docs/diagrams/">Explore diagrams →</a>
+  </section>
+  <section tabindex="-1" id="git-sync" class="feature" aria-labelledby="git-title">
+    <div class="feature-copy">
+      <div class="mono eyebrow"><span></span>04 / Git sync</div>
+      <h2 id="git-title">Update the docs without changing the link<span>.</span></h2>
+      <p>Keep Markdown in your repository. Preview a commit, then publish a new revision to the same DocEnv link your team already uses.</p>
+      <p class="try">Sync the new <code>receiptUrl</code> field.</p>
+    </div>
+    <div class="example sync-demo">
+        <div class="terminal">
+          <div class="terminal-title">~/checkout <span>⑂ main</span></div>
+          <div class="patch">docs/checkout.md · HEAD<br><ins>+ receiptUrl: string</ins></div>
+          <div class="command" data-command="docenv sync --dry-run"></div>
+          <div class="result">update &nbsp;"docs/checkout.md"<br>Nothing published.</div>
+          <div class="command" data-command="docenv sync"></div>
+          <div class="result">1 file updated</div>
+        </div>
+        <div class="sync-page">
+          <div class="mono">POST /checkout</div>
+          <h3>201 Created</h3>
+          <div class="field">orderId <code>string</code></div>
+          <div class="field receipt" id="source-field" tabindex="-1">receiptUrl <code>string</code></div>
+          <div class="sync-status mono" aria-live="polite"></div>
+          <button class="sync-step"></button>
+          <a class="ask-agent" href="#ai-agents">Ask an agent ↓</a>
+        </div>
+    </div>
+    <a class="guide-link" href="/docs/git-sync/">Explore Git sync →</a>
+  </section>
+  <section tabindex="-1" id="ai-agents" class="feature" aria-labelledby="ai-title">
+    <div class="feature-copy">
+      <div class="mono eyebrow"><span></span>05 / AI agents</div>
+      <h2 id="ai-title">Ask a question and check the source<span>.</span></h2>
+      <p>Connect an agent through MCP. It can search the documents it has permission to read and cite the section behind its answer.</p>
+      <p class="try">Follow the citation back to the Checkout API.</p>
+    </div>
+    <div class="example">
+        <div class="agent-demo">
+          <div class="agent-head"><div class="mono">DocEnv MCP · Read-only demo</div>
+            <button class="replay" title="Replay agent lookup" aria-label="Replay agent lookup">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></svg>
+            </button>
+          </div>
+          <div class="question">Which field links to the receipt?</div>
+          <ol class="lookup">
+            <li><code>search_documents</code> Checkout API</li>
+            <li><code>read_outline</code> 201 Created</li>
+            <li><code>read_section</code> receiptUrl</li>
+          </ol>
+          <div class="answer">Use <code>receiptUrl</code> from the <strong>201 Created</strong> response to <code>POST /checkout</code>.</div>
+          <button class="citation" aria-controls="source-field">[1] Checkout API · 201 Created ↗</button>
+        </div>
+    </div>
+    <a class="guide-link" href="/docs/ai-agents/">Explore AI agents →</a>
+  </section>
+  </div>
+</div>
+<script src="../scripts/canvas-tour.js"></script>

@@ -1,0 +1,75 @@
+---
+import { indexGuide } from '../../search-index'
+import { guides } from '../../guides'
+import Layout from '../../layouts/Layout.astro'
+import DiagramPanel from '../../components/DiagramPanel.astro'
+import { renderDiagrams } from '../../render-diagrams'
+import CodeTools from '../../components/CodeTools.astro'
+import { renderCallouts } from '../../render-callouts'
+import Feedback from '../../components/Feedback'
+import '../../styles/reader.css'
+
+export function getStaticPaths() {
+  return guides.map(({slug}, index) => ({
+    params: {slug: slug === 'start' ? undefined : slug}, props: {index}
+  }))
+}
+const {index} = Astro.props
+const guide = guides[index]
+const {getHeadings} = guide.page
+const {body, count} = renderDiagrams((await indexGuide(guide)).html)
+const headings = getHeadings()
+const groups = [...new Set(guides.map(g => g.group))]
+const prev = guides[index-1]
+const next = guides[index+1]
+---
+<Layout title={guide.title + ' — DocEnv Docs'} description={guide.description}>
+  <div class="reader">
+    <div class="reading-bar">
+      <button id="show-topics" aria-label="Toggle documentation navigation" aria-controls="topics" aria-expanded="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M9 4v16"/></svg>
+      </button>
+      <span>{guide.group}</span><span aria-hidden="true">/</span><strong>{guide.title}</strong>
+      {count > 0 && <button id="diagram-mode" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M15 4v16"/></svg>
+        <b>Side panel</b>
+      </button>}
+      <button id="focus-mode" aria-label="Focus mode" aria-pressed="false" title="Focus mode">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg>
+      </button>
+    </div>
+    <div class="drawer-shade" aria-hidden="true"></div>
+    <aside id="topics" aria-label="Documentation">
+      <nav aria-label="Documentation topics">
+        {groups.map(group => (
+          <div class="topic-group">
+            <div class="mono">{group}</div>
+            {guides.filter(g => g.group === group).map(g => (
+              <div class="topic" data-slug={g.slug}>
+                <a href={g.href} aria-current={g === guide ? 'page' : undefined}>{g.title}</a>
+                {g === guide && <div class="outline">
+                  {headings.map(h => <a href={'#'+h.slug} style={'--depth:'+ (h.depth-2)}>{h.text}</a>)}
+                </div>}
+              </div>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <div class="nav-divider" role="separator" aria-orientation="vertical" aria-label="Navigation width"
+        title="Drag to resize or double-click to reset" tabindex="0"></div>
+    </aside>
+    <article class="reading-page">
+      <h1>{guide.title}</h1>
+      <p id="summary" class="summary">{guide.description}</p>
+      <Fragment set:html={renderCallouts(body)} />
+      {guide.slug === 'contact' && <Feedback client:load />}
+      <nav aria-label="Adjacent guides">
+        {prev && <a rel="prev" href={prev.href}>← {prev.title}</a>}
+        {next && <a rel="next" href={next.href}>{next.title} →</a>}
+      </nav>
+    </article>
+    {count > 0 && <DiagramPanel />}
+  </div>
+  {body.includes('<pre') && <CodeTools />}
+</Layout>
+<script src="../../scripts/reader.ts"></script>

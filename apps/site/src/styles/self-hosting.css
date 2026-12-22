@@ -1,0 +1,48 @@
+#self-hosting {
+  min-height: calc(100svh - var(--header));
+  scroll-margin-top: var(--header);
+  display: grid;
+  align-content: center;
+  padding: 5vh 4vw;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(var(--grid) 1px,transparent 1px) center/32px 32px,
+              linear-gradient(90deg,var(--grid) 1px,transparent 1px) center/32px 32px;
+}
+.infra-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  margin: auto;
+  width: min(100%,1440px);
+  border: 1px solid var(--line);
+  padding: clamp(28px,4vw,68px);
+}
+.infra-copy h2 { font-size: min(4.55vw,72px); line-height: 1.02; margin: .38em 0; }
+.infra-copy h2 span { color: var(--accent-text); }
+.infra-copy p { max-width: 43ch; font-size: clamp(16px,1.3vw,21px); }
+.release-note { margin-top: 28px; padding-left: 16px; border-left: 2px solid var(--hot); }
+.release-note p { margin-top: 5px; font-size: 15px; max-width: 47ch; }
+.infra-copy .actions { justify-content: start; }
+#release-plan { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+#release-plan svg { color: var(--hot-on-ink); }
+.infra-art { margin: 0; text-align: center; }
+.infra-art svg { display: block; width: 100%; fill: var(--paper); stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; }
+.infra-art figcaption { text-transform: uppercase; }
+.construction { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 5; opacity: .6; }
+.leaders { fill: none; stroke: var(--hot); stroke-width: 2; }
+.stack-labels { stroke: none; fill: var(--hot); }
+.stack-labels text { text-anchor: end; fill: var(--ink); font: 700 21px 'Space Grotesk',sans-serif; }
+.stack-labels text:nth-of-type(even) { fill: var(--muted); font: 500 17px 'IBM Plex Mono',monospace; }
+@media(prefers-reduced-motion:no-preference) {
+  .tier { translate: 0 calc((1 - var(--reveal,1)) * 94px); opacity: var(--reveal,1); }
+  .leaders { stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--labels,1)); }
+  .stack-labels { opacity: var(--labels,1); }
+}
+@media(max-width:850px) {
+  .infra-layout { grid-template-columns: 1fr; gap: 24px; padding: 26px 5vw; }
+  .infra-art { width: min(100%,440px); justify-self: center; }
+  .infra-copy { justify-self: center; }
+  .infra-copy h2 { font-size: clamp(30px,8.6vw,52px); }
+  .infra-copy .actions { flex-wrap: wrap; }
+  .release-note p { font-size: 14px; }
+}

@@ -1,0 +1,51 @@
+---
+import '../styles/diagrams.css'
+const paths = {
+  pin: 'M14 3l7 7-3 1-5 5v4l-9-9h4l5-5zM9 15l-6 6',
+  expand: 'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',
+  close: 'M5 5l14 14M19 5L5 19',
+  minus: 'M5 12h14',
+  plus: 'M5 12h14M12 5v14',
+  previous: 'M15 6l-6 6 6 6',
+  next: 'M9 6l6 6-6 6',
+}
+---
+<aside id="diagram-panel" aria-label="Diagrams" hidden>
+  <div class="splitter" title="Drag to resize or double-click to reset" role="separator" aria-label="Diagram panel width" aria-orientation="vertical" tabindex="0"></div>
+  <div class="diagram-head">
+    <strong>Diagrams</strong>
+    <button data-action="pin" title="Pin diagram" aria-label="Pin diagram" aria-pressed="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths.pin}/></svg>
+    </button>
+    <button data-action="expand" title="Expand diagram" aria-label="Expand diagram">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths.expand}/></svg>
+    </button>
+  </div>
+  <div class="viewer">
+    <div class="diagram-head" hidden>
+      <strong></strong>
+      <button data-action="close" aria-label="Close fullscreen" title="Close fullscreen">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths.close}/></svg>
+      </button>
+    </div>
+    <div class="viewport" tabindex="0" role="group" aria-label="Diagram. Use arrow keys to pan when zoomed.">
+      <div class="drawing"></div>
+    </div>
+    <div class="zoom-tools">
+      <button data-action="minus" aria-label="Zoom out" title="Zoom out"><svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths.minus}/></svg></button>
+      <button data-action="reset" aria-label="Fit diagram" title="Fit diagram">100%</button>
+      <button data-action="plus" aria-label="Zoom in" title="Zoom in"><svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths.plus}/></svg></button>
+    </div>
+  </div>
+  <div class="diagram-foot">
+    <button data-action="previous" aria-label="Previous diagram" title="Previous diagram"><svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths.previous}/></svg></button>
+    <button data-action="jump" aria-live="polite" title="Jump to passage"></button>
+    <button data-action="next" aria-label="Next diagram" title="Next diagram"><svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths.next}/></svg></button>
+  </div>
+  <button data-action="resume" hidden>Resume following</button>
+</aside>
+<dialog id="diagram-modal" aria-label="Expanded diagram"></dialog>
+<script>
+  import { setupDiagrams } from '../scripts/diagrams'
+  setupDiagrams()
+</script>

@@ -1,0 +1,68 @@
+.code-space, .code-block { margin: 20px 0 26px; }
+.code-block {
+  position: relative;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.dark .code-block { background: #202221; }
+.code-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px 5px 15px;
+  border-bottom: 1px solid var(--line);
+  background: var(--grid);
+  color: var(--muted);
+}
+.code-bar::before {
+  content: ''; position: absolute; top: 17px; left: 0;
+  width: 3px; height: 12px; background: var(--hot);
+}
+.code-bar svg {
+  width: 17px; height: 17px; stroke-width: 1.7; stroke: currentColor; fill: none;
+  stroke-linecap: round; stroke-linejoin: round; flex: none;
+}
+.code-symbol { color: var(--accent-text); }
+.code-name { margin-left: 4px; font: 500 13px 'IBM Plex Mono',monospace; color: var(--ink); }
+.code-result { margin-left: auto; font: 500 12px Inter,sans-serif; }
+.code-bar button:not([hidden]) { display: grid; place-items: center; height: 36px; width: 36px; border-radius: 7px; }
+.code-bar button:hover { background: var(--grid); color: var(--ink); }
+.code-bar button:focus-visible { outline-offset: -2px; }
+.code-bar button[aria-pressed=true], .code-bar .copied { color: var(--accent-text); background: var(--grid); }
+.code-bar .check, .code-bar .close-code,
+.code-bar .copied svg:first-child, #code-dialog [data-code=expand] svg:first-child { display:none; }
+.code-bar .copied .check, #code-dialog .close-code { display: block; }
+.code-block pre.astro-code {
+  background: transparent !important; margin: 0; padding: 19px 21px; border-radius: 0;
+  line-height: 1.75; overflow: auto; overflow-wrap: normal; tab-size: 2;
+  counter-reset: row;
+}
+.code-block pre:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.code-block code { font: 500 14px/1.75 'IBM Plex Mono',monospace; }
+.dark .astro-code { background-color: var(--shiki-dark-bg) !important; }
+.dark .astro-code, .dark .astro-code span { color: var(--shiki-dark) !important; }
+.code-block.wrapped pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.numbered .line::before, .shell .line::before {
+  display: inline-block; margin-right: 16px; color: var(--muted); user-select: none;
+}
+.numbered .line::before { counter-increment: row; content: counter(row); width: 2ch; text-align: right; }
+.shell .line::before { content: '$'; color: var(--accent-text); }
+.code-block .output-line span { color: var(--muted) !important; }
+.code-block .command-line span { color: var(--accent-text) !important; }
+#code-dialog { padding: 0; width: 96vw; height: 94dvh; border: 0; }
+#code-dialog .code-block { display: flex; flex-direction: column; height: 100%; margin: 0; }
+#code-dialog pre { flex: 1; padding: clamp(16px,3vw,42px); }
+@media(max-width:580px) {
+  .code-bar { padding-inline: 10px 4px; gap: 0; }
+  .code-bar button:not([hidden]) { width: 34px; height: 40px; }
+  .code-block pre.astro-code { padding: 14px; }
+  .code-block code { font-size: 13px; }
+  .code-result { font-size: 11px; }
+  .numbered .line::before, .shell .line::before { margin-right: 9px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .code-bar .copied .check { animation: code-confirm .2s ease-out; }
+  @keyframes code-confirm { from { opacity: 0; transform: scale(.6); } }
+}

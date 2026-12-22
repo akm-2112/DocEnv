@@ -1,0 +1,88 @@
+---
+import '../styles/style.css'
+import Search from '../components/Search.astro'
+import '../styles/pages.css'
+interface Props { title: string; description: string }
+const {title, description} = Astro.props
+import { repository, roadmap } from '../project'
+const navigation = [
+  ['Product', '/#blueprint'], ['Docs', '/docs/'],
+  ...(roadmap ? [['GitHub ↗', repository]] : [])
+]
+const footerLinks = [
+  ['Product', '/#blueprint'], ['Docs', '/docs/'],
+  ['Self-hosting', '/#self-hosting'], ['Cookbook', '/docs/cookbook/'],
+  ['About', '/docs/about/'], ['Feedback', '/docs/contact/'],
+  ...(roadmap ? [['Roadmap ↗', roadmap]] : [])
+]
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preload" href="/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+  <script is:inline>
+    try { document.documentElement.classList.toggle('dark', localStorage.getItem('site-theme') === 'dark') } catch {}
+  </script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to main content</a>
+{Astro.url.pathname === '/' && <a class="skip" href="#features">Skip to feature navigation</a>}
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<symbol id="logo" viewBox="0 -58 370 114"><g fill="none" stroke="currentColor" stroke-width="13"><circle cx="30" cy="0" r="23.5"/><path d="M53.5-56V30"/><circle cx="97" cy="0" r="23.5"/><path d="M179.19-16.03A23.5 23.5 0 1 0 179.19 16.03M193.5 0H240.5A23.5 23.5 0 1 0 235.52 14.47M261.5-30V30M261.5-2A20.5 21.5 0 0 1 302.5-2V30"/><path d="M312-30h14.5l14.5 40 14.5-40H370L347.5 30h-13z" fill="currentColor" stroke="none"/><path d="M0 43H370V54H0Z" fill="var(--hot)" stroke="none"/></g></symbol>
+<pattern id="hatch" patternUnits="userSpaceOnUse" width="4" height="4"><path d="M-1 1L1 -1M0 4L4 0M3 5L5 3" stroke="currentColor" stroke-width=".65"/></pattern>
+<g id="page"><path d="M17 65 107 13 185 58 95 110Z"/><path d="M17 65v5l78 45 90-52v-5l-90 52Z" class="side"/><path d="M95 110v5"/></g>
+<g id="box"><path d="M0 0 30-17 60 0 30 17Z"/><path d="M0 0v29l30 17 30-17V0L30 17Z"/><path d="M30 17v29L60 29V0Z" class="side"/></g>
+<g id="server"><path d="M20 51 94 9 180 57 106 99Z"/><path d="M20 51v21l86 48 74-42V57l-74 42Z"/><path class="side" d="M106 99v21l74-42V57Z"/><path class="accent" d="M30 63v6l6 3v-6Z"/><path d="m46 75 30 17m10 2v7m5-4v7m5-4v7"/></g>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+</defs></svg>
+<header>
+  <a class="brand" href="/" aria-label="DocEnv home"><svg viewBox="0 0 370 114" width="117" height="36" aria-hidden="true"><use href="#logo"/></svg></a>
+  <span class="version mono">v0.1</span>
+  <nav aria-label="Main">
+    <button id="menu" aria-controls="sections" aria-expanded="false" aria-label="Navigation menu">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18"/><path d="M3 16h18"/></svg>
+    </button>
+    <div id="sections">
+      {navigation.map(([name, href], i) => (
+        <a href={href} aria-current={Astro.url.pathname === href || (href === '/docs/' && Astro.url.pathname.startsWith(href)) ? 'page' : undefined}>
+          <span aria-hidden="true">0{i+1}</span>{name}
+        </a>
+      ))}
+    </div>
+    <button id="open-search" type="button" aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+      <span class="search-text">Search docs</span><kbd aria-hidden="true">Ctrl K</kbd>
+    </button>
+    <button id="theme" aria-label="Switch to dark mode"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg></button>
+  </nav>
+</header>
+<main id="content" tabindex="-1"><slot /></main>
+<footer class="site-footer" id="footer">
+  <div class="footer-plan">
+    <div class="footer-brand">
+      <button class="brand" id="footer-home" aria-label="DocEnv, back to top">
+        <svg viewBox="0 0 370 114" width="117" height="36" aria-hidden="true"><use href="#logo"/></svg>
+      </button>
+      <p>Change the docs. Keep the link<span>.</span></p>
+    </div>
+    <div class="footer-links" role="navigation" aria-label="Project">
+      <h2 class="mono">Project</h2>
+      {footerLinks.map(([name, href]) => <a href={href}>{name}</a>)}
+    </div>
+    <div class="footer-release">
+      <h2 class="mono">Release</h2>
+      <p><span class="mono">0.1</span> Private development</p>
+      <p><span class="mono">1.0</span> Planned public release under MIT</p>
+    </div>
+  </div>
+</footer>
+<Search />
+<script src="../scripts/navigation.js"></script>
+</body>
+</html>

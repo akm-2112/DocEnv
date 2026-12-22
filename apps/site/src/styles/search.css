@@ -1,0 +1,70 @@
+#open-search {
+  display:flex; gap:9px; align-items:center; padding:8px 10px; border:1px solid var(--line);
+  border-radius:12px; color:var(--muted); font-size:13px;
+}
+#open-search:hover { color:var(--ink); border-color:var(--muted); }
+#open-search svg { width:17px; height:17px; }
+#open-search kbd { font:500 11px 'IBM Plex Mono',monospace; margin-left:14px; }
+#docs-search {
+  background:transparent; width:min(600px,94vw); max-width:100%; max-height:90dvh;
+  color:var(--ink); border:0; border-radius:0; padding:0; box-shadow:none;
+  overflow:visible;
+}
+#docs-search::backdrop { background:#10120f5e; backdrop-filter:blur(4px); }
+#docs-search[open] { display:flex; flex-direction:column; gap:10px; }
+.search-field,.search-panel {
+  border:1px solid color-mix(in srgb,var(--line) 80%,transparent);
+  background:color-mix(in srgb,var(--paper) 95%,transparent);
+  box-shadow:0 15px 60px #0002,inset 0 1px #ffffff21;
+  backdrop-filter:blur(18px);
+}
+.search-field { display:flex; align-items:center; gap:14px; border-radius:36px; padding:12px 14px 12px 24px; }
+.search-field .icon { flex:none; color:var(--muted); }
+.search-field input {
+  min-width:0; flex:1; background:none; font:500 20px Inter,sans-serif; letter-spacing:-.03em;
+  color:var(--ink); caret-color:var(--hot); outline:none; border:0; padding:0;
+}
+.search-field input::placeholder { color:var(--muted); }
+.search-field button { width:40px; height:40px; display:grid; place-items:center; border-radius:50%; }
+.search-field button:hover { background:var(--grid); }
+.search-panel { display:flex; flex-direction:column; border-radius:26px; min-height:0; }
+#matches { padding:10px; max-height:min(50dvh,444px); overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+#matches:empty { display:none; }
+#matches .mono { text-transform:uppercase; font-size:11px; letter-spacing:.12em; margin:12px 16px 8px; }
+#matches [role=option] { display:flex; align-items:center; gap:12px; border-radius:16px; padding:12px; cursor:pointer; }
+#matches [role=option]:hover { background:var(--grid); }
+#matches [aria-selected=true] { background:color-mix(in srgb,var(--hot) 13%,transparent); }
+#matches [aria-selected=true]::after { content:'↵'; color:var(--accent-text); margin-left:auto; }
+#matches [aria-hidden] { flex:none; width:25px; text-align:center; font:500 18px 'IBM Plex Mono',monospace; color:var(--muted); }
+.match-label { font-size:15px; font-weight:500; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+#matches mark { background:none; color:var(--accent-text); font-weight:650; }
+#matches small { display:block; margin-top:4px; color:var(--muted); font-size:12px; line-height:1.5; }
+.search-foot { display:flex; align-items:center; gap:14px; padding:15px 22px; font:500 12px Inter,sans-serif; color:var(--muted); }
+#matches:not(:empty)+.search-foot { border-top:1px solid var(--line); }
+.search-foot button { color:var(--accent-text); }
+.search-foot span:last-child { margin-left:auto; }
+.reading-page :is(.code-block,[id^=match-],#summary) { scroll-margin-top:calc(var(--top) + 26px); }
+.reading-page .search-hit { outline:2px solid var(--hot); outline-offset:4px; border-radius:5px; }
+.reading-page [tabindex="-1"]:focus:not(:focus-visible) { outline-color:transparent; }
+.reading-page .search-hit[tabindex="-1"]:focus { outline-color:var(--hot); }
+@media(prefers-reduced-motion:no-preference) {
+  .reading-page .search-hit { animation:search-flash 1.8s ease-out; }
+  @keyframes search-flash {
+    from { background-color:color-mix(in srgb,var(--hot) 18%,transparent); }
+  }
+}
+@media(max-width:850px) {
+  #open-search { border:none; padding:0; justify-content:center; width:40px; height:40px; }
+  #open-search .search-text { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  #open-search kbd { display:none; }
+  #open-search svg { width:20px;height:20px; }
+}
+@media(max-width:580px) {
+  .search-field { padding:6px 8px 6px 16px; gap:7px; }
+  .search-field input { font-size:16px; }
+  .search-foot span:last-child { display:none; }
+  .search-foot button { margin-left:auto; }
+  #matches [role=option] { padding:10px 6px; gap:8px; }
+  #matches [aria-selected=true]::after { display:none; }
+  #matches small { font-size:11px; }
+}
