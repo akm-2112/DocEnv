@@ -32,22 +32,9 @@ Each installation controls its documentation and access. Content may be restrict
 
 People have accounts in the company workspace. A project can be accessible to all workspace members or restricted to selected people or groups. Documents normally inherit their project's access rather than requiring individual access configuration. Company-wide publication of an individual document is a separate, deliberate choice.
 
-Details of roles, editing rights, document-level exceptions, global-document permissions, AI credential management, and company-wide sharing remain open. Personal study spaces are private by default. Authentication technology has not been selected.
+The [0.1 Settings design](0.1-settings.md) defines Viewer, Editor and Project Admin. Commenting and private study remain longer-term goals. Workspace administration alone does not grant content access. Private and Restricted projects require explicit membership. Workspace projects grant active members Viewer access. Record administrator self-grants in the audit log.
 
-The agreed starting project roles are:
-
-| Role | Main abilities |
-| --- | --- |
-| Viewer | Read documents and create private study work. |
-| Commenter | Viewer abilities, plus comments on shared content where access permits. |
-| Editor | Commenter abilities, plus creating/editing documents and managing canvas content. |
-| Project admin | Editor abilities, plus managing project settings and access. |
-
-These roles do not grant automatic access to another user's private study space. Detailed action permissions, custom roles, deletion, and workspace-wide administration remain to be discussed. Sharing a study space still grants recipients only view/comment capabilities under the current scope.
-
-Workspace admins automatically have read access to restricted projects in their workspace without requiring a separate project invitation. This does not grant access to another user's unshared personal study space. Workspace-admin editing powers and detailed administration permissions remain open.
-
-Workspace admins can configure who may create projects: all workspace members, or selected people and groups. The default setting and how the creator receives project permissions remain open.
+Workspace Admins can create projects by default and may allow all members to do so. The creator becomes Project Admin.
 
 Documents inherit project permissions by default, with an option to restrict individual documents further, such as a confidential budget in a broadly accessible project. Company-wide publication remains a separate choice. Who may set these exceptions, their effect on child documents, references, search, AI access, and admin access remains to be specified.
 

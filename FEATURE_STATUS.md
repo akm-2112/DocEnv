@@ -11,6 +11,7 @@ Use this sheet to check claims for guides, demos and launch copy. **Local** mean
 | Area | Status | Current behavior and limits | Evidence |
 | --- | --- | --- | --- |
 | Workspace and access | Local | Initial admin setup, project invitations and View/Edit grants. A shared document link still requires access. | [API setup](apps/api/README.md), [invites](apps/api/src/project-invites.ts) |
+| Settings and administration | Planned | The 14-page modal, Project Admin, visibility policies, independent sync scope and lifecycle controls are design decisions. The current API still grants workspace admins inherited reads. | [Settings design](docs/0.1-settings.md), [current access checks](apps/api/src/app.ts) |
 | Project canvas | Local | Arrange and connect document cards, preview content and search within a project. Pan, zoom and background preferences are personal. | [Canvas](apps/web/src/project-canvas.tsx), [viewport](apps/web/src/canvas-viewport.tsx) |
 | Collaborative documents | Local | Live editing, cursors, formatting, tables and Markdown import/export for DocEnv documents. Markdown support has format limits. | [Editor](apps/web/src/document-content.tsx), [Markdown](apps/web/src/document-markdown.tsx) |
 | Git sync | Local | Preview with `docenv sync --dry-run` and publish with `docenv sync`. Git controls synced title, text and embedded Mermaid. Sync is manual. | [CLI guide](apps/cli/README.md), [sync tests](apps/api/test/repository-sync.test.mjs) |
