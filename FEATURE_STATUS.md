@@ -1,0 +1,37 @@
+# DocEnv shared feature status
+
+**0.1 · Private development** — Technical baseline through `e6226aa`. The maintainer decides when to release. MIT is the intended license. Verify the license file and third-party notices before announcing distribution.
+
+Use this sheet to check claims for guides, demos and launch copy. **Local** means implemented in the development checkout. **Partial** means only the listed scope works. **Planned** means the capability should be described as future work. Evidence links point to implementation, tests or operating instructions. This is not a fresh release certification.
+
+## Technical status · Codex
+
+| Area | Status | Current behavior and limits | Evidence |
+| --- | --- | --- | --- |
+| Workspace and access | Local | Initial admin setup, project invitations and View/Edit grants. A shared document link still requires access. | [API setup](apps/api/README.md), [invites](apps/api/src/project-invites.ts) |
+| Project canvas | Local | Arrange and connect document cards, preview content and search within a project. Pan, zoom and background preferences are personal. | [Canvas](apps/web/src/project-canvas.tsx), [viewport](apps/web/src/canvas-viewport.tsx) |
+| Collaborative documents | Local | Live editing, cursors, formatting, tables and Markdown import/export for DocEnv documents. Markdown support has format limits. | [Editor](apps/web/src/document-content.tsx), [Markdown](apps/web/src/document-markdown.tsx) |
+| Git sync | Local | Preview with `docenv sync --dry-run` and publish with `docenv sync`. Git controls synced title, text and embedded Mermaid. Sync is manual. | [CLI guide](apps/cli/README.md), [sync tests](apps/api/test/repository-sync.test.mjs) |
+| Mermaid from Git | Local | Top-level fences appear in source order. An immediately preceding paragraph gets a link. Standalone diagrams stay unlinked. Repeating unchanged sync avoids duplicate revisions. | [Mermaid tests](apps/api/test/repository-diagrams.test.mjs) |
+| Drawings and images | Local | Editors can draw, import Excalidraw and upload images in the synced document panel. These visuals stay in DocEnv across syncs. | [Visual tests](apps/api/test/repository-visuals.test.mjs) |
+| Passage review | Local | Exact and high-confidence wording matches reconnect locally. Editors review uncertain links from the project’s **Visual link health** control. It checks synced documents. | [Matcher tests](apps/api/test/passage-match.test.mjs), [project report](apps/api/src/visual-link-health.ts) |
+| History and recovery | Local | Timeline, checkpoints, comparison, retention and confirmed restore with backup and conflict checks. Synced documents offer **Restore visuals**. Recover Git text through Git. | [History guide](docs/revision-history.md), [restore](apps/api/src/revision-restore.ts) |
+| CLI and AI agents | Partial | Go CLI, SSH or personal token login, local stdio MCP, scoped reads, passage handoff and opt-in version-checked section writes. Agents cannot restore revisions. | [CLI and MCP](apps/cli/README.md), [section tests](apps/api/test/section-updates.test.mjs) |
+| Self-hosting | Partial | Manual local setup with Node.js and PostgreSQL. Build the CLI separately with Go. Docker Compose and clean-install release validation remain open. | [API](apps/api/README.md), [web](apps/web/README.md), [CLI](apps/cli/README.md) |
+| Further work | Planned | Automatic Git publishing, inline and contextual diagram reading in the app, freehand project canvas and personal study annotations. No release commitment. | [Open questions](docs/open-questions.md), [decisions](docs/decisions.md) |
+
+## Public experience and handoff · Claude
+
+The local checkout contains website and public guide drafts. Verify that files are included in the intended release branch before linking to them. Website demonstrations alone do not establish app support.
+
+| State | Owner | Next action |
+| --- | --- | --- |
+| Open | Claude | Reconcile the root roadmap’s unfinished Mermaid sync item with the tested behavior above. Heading-level linking is a separate proposal. |
+| Open | Claude | Explain **Restore visuals** alongside Git recovery in the root README and public guides. Include the project review shortcut for unresolved passages. |
+| Open | Codex | Record clean-install and recovery trial evidence before recommending production deployment. |
+
+## Keeping this current
+
+- Codex updates affected technical rows after behavior changes. Include a test or implementation link, limitations and any copy that needs attention.
+- Claude updates the public handoff with affected pages and verification results. Close a handoff when the work is verified. Flag discrepancies for technical review.
+- Both contributors read the latest diff before editing this file and preserve each other’s entries. Follow the [ownership and Git rules](AGENTS.md) and [Claude instructions](CLAUDE.md).
