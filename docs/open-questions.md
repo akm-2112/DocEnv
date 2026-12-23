@@ -56,7 +56,7 @@ A useful next discussion would follow one concrete example, such as an architect
 
 ## Workspace and canvas organization
 
-- [Canvas design](project-canvas.md) D128–D130 settles the drawing tools, manual placement, frames, explorer and release split. Decide touch interactions, keyboard conflicts and implementation order next. Resolve overlapping frames, mixed deletion and Git-owned document handling before shipping.
+- [Canvas design](project-canvas.md) D128–D130 settles the drawing tools, manual placement, frames, explorer and release split. D131 sets mobile behavior and delivery order. Check shortcut conflicts on each platform. Resolve overlapping frames, mixed deletion and Git-owned document handling before shipping.
 - AI-created cards are placed automatically in an available canvas area and can be rearranged afterward. What placement behavior handles crowded canvases? AI agents do not need layout instructions.
 - Document cards use a small content preview. How is preview content selected and rendered? Should cards show child-document indicators or support resizing?
 - How should non-engineering departments use and name project/product areas while retaining customizable organization and global documentation? Do not assume a department hierarchy or change the agreed structure without discussion.

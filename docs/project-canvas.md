@@ -143,9 +143,27 @@ sequenceDiagram
 - Show saved, saving, reconnecting, offline and failed states with retry. While disconnected, block new shared edits and preserve unfinished local work for recovery. Revalidate before retrying.
 - In 0.2 add transient cursors, names that fade while idle, collaborator colors, selections, active avatars, optional cursor hiding, preview messages and teammate following. Acquire temporary locks on manipulation or label editing, including affected frame members. Selection alone takes no lock. Expire locks on disconnect or inactivity and keep version checks. Evaluate transport separately.
 
-## Next discussion
+## Mobile editing · option B
 
-The desktop conventions above are the design baseline. The following mapping is a working proposal pending conflict checks with browser, editor and operating system shortcuts. Use Cmd on macOS or Ctrl elsewhere.
+Phones open in Hand. Tablets and desktop start in Select. A single tap selects, double-tap opens a document full screen on phones or edits a shape label, and tapping blank space clears selection. Use one finger on blank space to pan, drag selected objects in Select to move and drag with a drawing tool to create. Two fingers pan and pinch. Long-press opens contextual actions.
+
+Support drawing, movement, resizing, connections and styling. Use a bottom sheet for formatting, a horizontally scrolling tool row and touch targets of at least 44 × 44 CSS pixels. Keep the explorer in a drawer and dismiss it on navigation. Simplify advanced controls on phones. Verify that a second finger cancels an unfinished drag before navigating.
+
+## Implementation order · option A
+
+Complete canvas work before the remaining Settings work. Verify each increment and keep existing projects usable throughout. Integrate final document deletion when Trash is available.
+
+1. Establish object storage, legacy data migration, geometry, versions and access checks.
+2. Build the interaction engine, selection, resize, input routing, gestures and personal history.
+3. Add shapes, text, theme-aware styles and toolbars.
+4. Add arrow directions, edge binding, labels, elbows and reconnection.
+5. Introduce frames and the shared explorer in canvas and editor.
+6. Polish snapping, stacking, zoom, header, preferences and phone layouts.
+7. Verify two-session conflicts, permission changes, restart, upgrade, recovery and large projects. Recheck deletion after Trash integration.
+
+## Keyboard conventions
+
+The desktop conventions above are the design baseline. Use these defaults after checking browser and OS conflicts. Route keys to the active dialog, text field or editor before canvas actions. Preserve browser zoom and history shortcuts. Provide a keyboard reference with ? and Enter to open a card or edit a label. Use Cmd on macOS or Ctrl elsewhere.
 
 | Context | Proposed inputs |
 | --- | --- |
@@ -155,4 +173,4 @@ The desktop conventions above are the design baseline. The following mapping is 
 | Layer order | Cmd/Ctrl + brackets moves a step. Add Shift for front/back. Check browser history conflicts. |
 | Navigation | Cmd/Ctrl + K search, Cmd/Ctrl + B explorer, +/− zoom, 0 reset, 1 fit all, 2 fit selection, M minimap when available |
 
-Decide touch selection versus panning, pinch cancellation, touch equivalents for modifiers, mobile panel behavior, keyboard focus and the implementation sequence before coding. Retain accessible alternatives for pointer-only actions.
+Check touch alternatives for keyboard modifiers during interaction design. Retain accessible alternatives for pointer-only actions.

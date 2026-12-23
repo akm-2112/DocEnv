@@ -136,6 +136,7 @@ On 2026-11-22, D038–D042 record the local-first documentation workflow, and D0
 | D128 | Amend D127 for the [project canvas](project-canvas.md). Extend React and SVG with rounded shapes, text, frames, unified arrows and basic snapping. Keep the blue brand and static backgrounds. | Manual placement for the document tool. Select drags a marquee, Hand pans. Supersedes conflicting parts of D059–D061. |
 | D129 | Use frames as explorer groups with an optional flat list in both canvas and editor. | Preserve document identity and access when moving or removing frames. No separate folders. |
 | D130 | Ship committed HTTP/SSE changes, atomic operations, conflict protection and personal session undo/redo in 0.1. | Move live canvas presence, previews, temporary locks, following, minimap and advanced alignment to 0.2. Document collaboration remains on Yjs. |
+| D131 | Choose mobile-friendly editing (B) and canvas-first delivery (A). | Follow the [seven phases](project-canvas.md#implementation-order--option-a). Finish document deletion with Trash. Keep 0.2 refinements out of the beta. |
 
 ## Revision architecture
 
