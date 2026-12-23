@@ -1,7 +1,7 @@
 import { repositoryLabel } from './canvas-document'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { CanvasConnectionLabel } from './canvas-connection-label'
-import { cardEdgeToward, cardPosition, connectionBetween, connectionKey, defaultCardSize, type CanvasCard, type CardSize, type Connection, type Point } from './canvas-layout'
+import { objectEdgeToward, cardPosition, connectionBetween, connectionKey, defaultCardSize, type CanvasCard, type CardSize, type Connection, type ConnectionEndpoints, type Point } from './canvas-layout'
 import { fitCards, initialView, maxScale, minScale, readCanvasView, saveCanvasView, zoomCanvasView } from './canvas-view'
 import { animateDocument, phoneEditorQuery } from './document-motion'
 
@@ -16,7 +16,7 @@ export type CanvasViewportHandle = {
 
 type Gesture = { pointerId: number } & (
   | { kind: 'pan'; point: Point; moved: boolean }
-  | { kind: 'move'; id: string; start: Point; origin: Point; moved: boolean }
+  | { kind: 'move'; id: string; version: string; start: Point; origin: Point; moved: boolean }
   | { kind: 'connect'; id: string }
 )
 
@@ -29,9 +29,9 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
   connections: Connection[]
   canEdit: boolean
   busy: boolean
-  onMove: (id: string, point: Point) => Promise<boolean>
-  onConnectionChange: (connection: Connection, remove: boolean) => Promise<boolean>
-  onConnectionLabel: (connection: Connection, label: string) => Promise<boolean>
+  onMove: (id: string, point: Point, version: string) => Promise<boolean>
+  onConnectionChange: (...args: [ConnectionEndpoints, false] | [Connection, true]) => Promise<boolean>
+  onConnectionLabel: (connection: Connection, label: string, version: string) => Promise<boolean>
   openId: string | null
   revealId: string | null
   onOpen: (id: string) => void
@@ -64,7 +64,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
   const [connectFrom, setConnectFrom] = useState<string | null>(null)
   const presentedDocument = useRef<string | null>(null)
   const placed = new Map(documents.map((card, index) => [card.id, {
-    title: card.title,
+    title: card.title, version: card.version,
     size: cardSizes.get(card.id) ?? defaultCardSize,
     point: dragged?.id === card.id ? dragged.point : cardPosition(card, index),
   }]))
@@ -86,8 +86,8 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
     const from = placed.get(connection.firstId)
     const to = placed.get(connection.secondId)
     if (!from || !to) return []
-    const start = cardEdgeToward(from, to.point)
-    const end = cardEdgeToward(to, from.point)
+    const start = objectEdgeToward(from, to.point)
+    const end = objectEdgeToward(to, from.point)
     return [{ connection, from, to, start, end }]
   })
 
@@ -219,7 +219,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
       return
     }
     if (position && button?.dataset.documentId && canEdit && !busy && !connectFrom && !openId) {
-      pointer.current = { kind: 'move', pointerId: event.pointerId, id: button.dataset.documentId,
+      pointer.current = { kind: 'move', pointerId: event.pointerId, id: button.dataset.documentId, version: position.version,
         start: screenPoint(event), origin: position.point, moved: false }
       return
     }
@@ -287,7 +287,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
     if (gesture.kind === 'move' && gesture.moved) {
       const point = movedPosition(gesture, event)
       setDragged({ id: gesture.id, point })
-      void onMove(gesture.id, point).finally(() => setDragged(null))
+      void onMove(gesture.id, point, gesture.version).finally(() => setDragged(null))
     }
     if (gesture.kind === 'connect') {
       const destination = connectionTarget(event, gesture.id)
@@ -309,7 +309,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
 
   const pendingStart = wire && placed.get(wire.id)
   const pendingTarget = wire?.targetId ? placed.get(wire.targetId) : undefined
-  const pendingEnd = pendingStart && pendingTarget ? cardEdgeToward(pendingTarget, pendingStart.point) : wire?.point
+  const pendingEnd = pendingStart && pendingTarget ? objectEdgeToward(pendingTarget, pendingStart.point) : wire?.point
 
   function zoom(factor: number) {
     setView((current) => zoomCanvasView(current ?? initialView, factor, initialView))
@@ -418,9 +418,9 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
           if (!active && (!related || !connection.label)) return null
           const x = view.x + (start.x + end.x) * view.scale / 2
           const y = view.y + (start.y + end.y) * view.scale / 2
-          return <CanvasConnectionLabel key={key} label={connection.label} active={active} canEdit={canEdit}
+          return <CanvasConnectionLabel key={connection.id} version={connection.version} label={connection.label} active={active} canEdit={canEdit}
             busy={busy} style={{ left: `calc(50% + ${x}px)`, top: `calc(50% + ${y}px)` }}
-            onSelect={() => selectLine(key)} onSave={(label) => onConnectionLabel(connection, label)}
+            onSelect={() => selectLine(key)} onSave={(label, version) => onConnectionLabel(connection, label, version)}
             onRemove={() => {
               void onConnectionChange(connection, true).then((saved) => {
                 if (saved) setSelectedLine((current) => current === key ? null : current)

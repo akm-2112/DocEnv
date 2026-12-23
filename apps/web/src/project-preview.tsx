@@ -1,9 +1,9 @@
-import { cardEdgeToward, cardPosition, connectionKey, defaultCardSize, type CanvasPosition, type Connection } from './canvas-layout'
+import { objectEdgeToward, cardPosition, connectionKey, defaultCardSize, type CanvasPosition, type ConnectionEndpoints } from './canvas-layout'
 import { fitCards } from './canvas-view'
 
 export type ProjectPreviewLayout = {
   cards: (CanvasPosition & { id: string })[]
-  connections: Connection[]
+  connections: ConnectionEndpoints[]
 }
 
 const previewSize = { width: 940, height: 500 }
@@ -21,8 +21,8 @@ export function ProjectPreview({ layout }: { layout?: ProjectPreviewLayout }) {
           const from = cards.get(connection.firstId)
           const to = cards.get(connection.secondId)
           if (!from || !to) return null
-          const start = cardEdgeToward(from, to.point)
-          const end = cardEdgeToward(to, from.point)
+          const start = objectEdgeToward(from, to.point)
+          const end = objectEdgeToward(to, from.point)
           return <line key={connectionKey(connection)} x1={start.x} y1={start.y} x2={end.x} y2={end.y}
             vectorEffect="non-scaling-stroke" />
         })}

@@ -3,7 +3,7 @@ import { CanvasAction } from './canvas-action'
 import { ProjectVisualLinks, ReviewLink } from './project-visual-links'
 import { DocumentSearch } from './document-search'
 import { CanvasDocument, type DocumentCard } from './canvas-document'
-import { connectionKey, type CanvasCard, type Connection, type Point } from './canvas-layout'
+import { connectionKey, type CanvasCard, type Connection, type ConnectionEndpoints, type Point } from './canvas-layout'
 import { CanvasViewport, type CanvasViewportHandle } from './canvas-viewport'
 
 type Project = { name: string; role: 'view' | 'edit'; documents: CanvasCard[]; connections: Connection[] }
@@ -67,7 +67,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   const [createError, setCreateError] = useState('')
   const [layoutBusy, setLayoutBusy] = useState(false)
   const [layoutError, setLayoutError] = useState('')
-  const refreshCanvas = useRef<() => void>(() => {})
+  const refreshCanvas = useRef<() => void | Promise<void>>(() => {})
   const projectUrl = `/api/projects/${encodeURIComponent(projectId)}`
   const documentsUrl = `${projectUrl}/documents`
   const openDocument = canvas.status === 'ready' && canvas.documents.find((card) => card.id === openDocumentId)
@@ -141,7 +141,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     }
 
     function refresh() {
-      void loadProject()
+      return loadProject()
     }
 
     refreshCanvas.current = refresh
@@ -197,7 +197,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       : current)
   }, [])
 
-  async function saveLayout(url: string, options: RequestInit, update?: (project: Project) => Project) {
+  async function saveLayout(url: string, options: RequestInit) {
     setLayoutBusy(true)
     setLayoutError('')
     try {
@@ -210,9 +210,13 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
         setLayoutError('Edit access is required to change the canvas.')
         return false
       }
+      if (response.status === 409) {
+        setLayoutError('This item changed. Review the latest canvas before trying again.')
+        await refreshCanvas.current()
+        return false
+      }
       if (!response.ok) throw new Error('Could not save canvas layout')
-      refreshCanvas.current()
-      if (update) setCanvas((current) => current.status === 'ready' ? { ...update(current), status: 'ready' } : current)
+      await refreshCanvas.current()
       return true
     } catch {
       setLayoutError('Couldn’t save the canvas change. Try again.')
@@ -222,27 +226,22 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     }
   }
 
-  function moveCard(id: string, position: Point) {
+  function moveCard(id: string, position: Point, version: string) {
     return saveLayout(`${documentsUrl}/${id}/position`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(position),
-    }, (current) => ({
-      ...current, documents: current.documents.map((card) => card.id === id ? { ...card, ...position } : card),
-    }))
-  }
-
-  function changeConnection(connection: Connection, remove: boolean) {
-    const key = connectionKey(connection)
-    return saveLayout(`${projectUrl}/connections/${key}`, { method: remove ? 'DELETE' : 'PUT' }, (current) => {
-      if (remove) return { ...current, connections: current.connections.filter((entry) => connectionKey(entry) !== key) }
-      if (current.connections.some((entry) => connectionKey(entry) === key)) return current
-      return { ...current, connections: [...current.connections, connection] }
+      body: JSON.stringify({ ...position, version }),
     })
   }
 
-  function labelConnection(connection: Connection, label: string) {
-    return saveLayout(`${projectUrl}/connections/${connectionKey(connection)}`, {
+  function changeConnection(...[connection, remove]: [ConnectionEndpoints, false] | [Connection, true]) {
+    const url = `${projectUrl}/connections/${connectionKey(connection)}`
+    return remove ? saveLayout(`${url}?version=${connection.version}`, { method: 'DELETE' })
+      : saveLayout(url, { method: 'PUT' })
+  }
+
+  function labelConnection(connection: Connection, label: string, version: string) {
+    return saveLayout(`${projectUrl}/connections/${connectionKey(connection)}?version=${version}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ label }),
