@@ -1,7 +1,12 @@
+import { useCanvasInteractions } from './use-canvas-interactions'
+import { CanvasShortcuts } from './canvas-shortcuts'
+import { CanvasAction } from './canvas-action'
+import { layoutOf, type Change, type HistoryDirection } from './canvas-history'
+import { boundsOf, corners } from './canvas-transform'
 import { repositoryLabel } from './canvas-document'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from 'react'
 import { CanvasConnectionLabel } from './canvas-connection-label'
-import { objectEdgeToward, cardPosition, connectionBetween, connectionKey, defaultCardSize, type CanvasCard, type CardSize, type Connection, type ConnectionEndpoints, type Point } from './canvas-layout'
+import { objectEdgeToward, connectionBetween, connectionKey, defaultCardSize, type CanvasCard, type CardSize, type Connection, type ConnectionEndpoints, type Point } from './canvas-layout'
 import { fitCards, initialView, maxScale, minScale, readCanvasView, saveCanvasView, zoomCanvasView } from './canvas-view'
 import { animateDocument, phoneEditorQuery } from './document-motion'
 
@@ -14,13 +19,7 @@ export type CanvasViewportHandle = {
   getCreationViewport: () => (Point & CardSize) | undefined
 }
 
-type Gesture = { pointerId: number } & (
-  | { kind: 'pan'; point: Point; moved: boolean }
-  | { kind: 'move'; id: string; version: string; start: Point; origin: Point; moved: boolean }
-  | { kind: 'connect'; id: string }
-)
-
-export function CanvasViewport({ ref, userId, viewKey, documents, connections, canEdit, busy, onMove, onConnectionChange,
+export function CanvasViewport({ ref, userId, viewKey, documents, connections, canEdit, busy, onLayout, onHistory, canUndo, canRedo, onConnectionChange,
   onConnectionLabel, openId, revealId, onOpen, onClose, closing, onClosed, emptyAction, children }: {
   ref: Ref<CanvasViewportHandle>
   userId: string
@@ -29,7 +28,10 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
   connections: Connection[]
   canEdit: boolean
   busy: boolean
-  onMove: (id: string, point: Point, version: string) => Promise<boolean>
+  onLayout: (change: Change) => Promise<boolean>
+  onHistory: (direction: HistoryDirection) => void
+  canUndo: boolean
+  canRedo: boolean
   onConnectionChange: (...args: [ConnectionEndpoints, false] | [Connection, true]) => Promise<boolean>
   onConnectionLabel: (connection: Connection, label: string, version: string) => Promise<boolean>
   openId: string | null
@@ -44,7 +46,6 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
   const viewport = useRef<HTMLElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const cards = useRef(new Map<string, HTMLButtonElement>())
-  const pointer = useRef<Gesture | null>(null)
   const [cardSizes, setCardSizes] = useState(new Map<string, CardSize>())
   const [storedView, setView] = useState(() => readCanvasView(viewKey))
   const view = storedView ?? initialView
@@ -56,18 +57,36 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
     } catch { /* Storage may be disabled. */ }
     return 'grid'
   })
-  const [panning, setPanning] = useState(false)
-  const [selected, setSelected] = useState<string | null>(null)
-  const [selectedLine, setSelectedLine] = useState<string | null>(null)
-  const [dragged, setDragged] = useState<{ id: string; point: Point } | null>(null)
-  const [wire, setWire] = useState<{ id: string; point: Point; targetId?: string } | null>(null)
-  const [connectFrom, setConnectFrom] = useState<string | null>(null)
+  const lastTap = useRef<{ id: string; time: number } | null>(null)
   const presentedDocument = useRef<string | null>(null)
-  const placed = new Map(documents.map((card, index) => [card.id, {
-    title: card.title, version: card.version,
-    size: cardSizes.get(card.id) ?? defaultCardSize,
-    point: dragged?.id === card.id ? dragged.point : cardPosition(card, index),
+  const items = documents.map(card => ({
+    layout: layoutOf(card),
+    size: card.width && card.height ? { width: card.width, height: card.height } : cardSizes.get(card.id) ?? defaultCardSize,
+  }))
+  const interactions = useCanvasInteractions({
+    items, view, setView, open: !!openId, closing, editable: canEdit && !busy && !openId,
+    onLayout, onHistory, onOpen, fit: fitToView, targetFor: connectionTarget,
+    connect: (from, to) => { void onConnectionChange(connectionBetween(from, to), false) },
+    onClose: () => { if (!panel.current?.querySelector('[data-full-screen]')) onClose() },
+    removeLine: key => {
+      const line = connections.find(c => connectionKey(c) === key)
+      if (line) void onConnectionChange(line, true).then(ok => { if (ok) setSelectedLine(null) })
+    },
+  })
+  const { hand, chooseTool, selected, selectCard, selectedLine, selectLine, setSelectedLine, connectFrom,
+    setConnectFrom, wire, panning, marquee, preview, zoom, additive, setAdditive } = interactions
+  const live = new Map(preview.map(item => [item.id, item]))
+  const displayed = items.map(item => {
+    const layout = live.get(item.layout.id) ?? item.layout
+    return { layout, size: layout.width && layout.height ? { width: layout.width, height: layout.height } : item.size }
+  })
+  const placed = new Map(displayed.map(({ layout, size }, index) => [layout.id, {
+    title: documents[index].title, point: layout, size,
   }]))
+  const selection = displayed.filter(item => selected.has(item.layout.id))
+  const box = selection.length ? boundsOf(selection) : null
+  const screenX = (x: number) => `calc(50% + ${view.x + x * view.scale}px)`
+  const screenY = (y: number) => `calc(50% + ${view.y + y * view.scale}px)`
 
   useImperativeHandle(ref, () => ({
     getCreationViewport() {
@@ -107,10 +126,12 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
     return () => observer.disconnect()
   }, [documents])
 
-  function fitToView() {
+  function fitToView(ids?: string[]) {
     const element = viewport.current
     if (!element) return
-    const bounds = [...placed].map(([id, card]) => {
+    const filter = ids && new Set(ids)
+    if (filter && !filter.size) return
+    const bounds = [...placed].filter(([id]) => !filter || filter.has(id)).map(([id, card]) => {
       const button = cards.current.get(id)
       return button ? { point: card.point, size: { width: button.offsetWidth, height: button.offsetHeight } } : card
     })
@@ -139,6 +160,14 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
         return
       }
       event.preventDefault()
+      if (interactions.active()) return
+      if (!event.ctrlKey && event.deltaMode === 0 && (event.deltaX || Math.abs(event.deltaY) < 60)) {
+        setView(current => {
+          const v = current ?? initialView
+          return { ...v, x: v.x - event.deltaX, y: v.y - event.deltaY }
+        })
+        return
+      }
       const bounds = element.getBoundingClientRect()
       const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.032 : 0.002))
       const x = event.clientX - bounds.left - bounds.width / 2
@@ -187,50 +216,6 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
     if (previous !== openId) animateDocument(target, 'open', visibleCard)
   }, [openId, revealId, closing, onClosed, view])
 
-  function selectLine(key: string) {
-    setSelectedLine(key)
-    setSelected(null)
-    setConnectFrom(null)
-  }
-
-  function screenPoint(event: PointerEvent): Point {
-    return { x: event.clientX, y: event.clientY }
-  }
-
-  function worldPoint(event: PointerEvent<HTMLDivElement>): Point {
-    const bounds = event.currentTarget.getBoundingClientRect()
-    return {
-      x: (event.clientX - bounds.left - bounds.width / 2 - view.x) / view.scale,
-      y: (event.clientY - bounds.top - bounds.height / 2 - view.y) / view.scale,
-    }
-  }
-
-  function startGesture(event: PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || pointer.current || closing) return
-    const target = event.target as Element
-    const handle = target.closest<HTMLElement>('[data-connect-id]')
-    const button = target.closest<HTMLElement>('[data-document-id]')
-    const position = button?.dataset.documentId && placed.get(button.dataset.documentId)
-    const connectId = handle?.dataset.connectId
-    if (connectId && canEdit && !busy && !openId) {
-      pointer.current = { kind: 'connect', pointerId: event.pointerId, id: connectId }
-      event.currentTarget.setPointerCapture(event.pointerId)
-      setWire({ id: connectId, point: worldPoint(event) })
-      return
-    }
-    if (position && button?.dataset.documentId && canEdit && !busy && !connectFrom && !openId) {
-      pointer.current = { kind: 'move', pointerId: event.pointerId, id: button.dataset.documentId, version: position.version,
-        start: screenPoint(event), origin: position.point, moved: false }
-      return
-    }
-    if (target.closest('button, [data-connection]')) return
-    event.currentTarget.setPointerCapture(event.pointerId)
-    pointer.current = { kind: 'pan', pointerId: event.pointerId, point: screenPoint(event), moved: false }
-    setSelected(null)
-    setSelectedLine(null)
-    setConnectFrom(null)
-  }
-
   function connectionTarget(event: PointerEvent, source: string) {
     const id = document.elementFromPoint(event.clientX, event.clientY)
       ?.closest<HTMLElement>('[data-document-id]')?.dataset.documentId
@@ -239,104 +224,16 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
     if (!connections.some((connection) => connectionKey(connection) === key)) return id
   }
 
-  function moveGesture(event: PointerEvent<HTMLDivElement>) {
-    const gesture = pointer.current
-    if (gesture?.pointerId !== event.pointerId) return
-    if (gesture.kind === 'connect') {
-      setWire({ id: gesture.id, point: worldPoint(event), targetId: connectionTarget(event, gesture.id) })
-    } else if (gesture.kind === 'move') {
-      const dx = event.clientX - gesture.start.x
-      const dy = event.clientY - gesture.start.y
-      if (!gesture.moved && Math.hypot(dx, dy) < 4) return
-      if (!gesture.moved) {
-        gesture.moved = true
-        event.currentTarget.setPointerCapture(event.pointerId)
-        setSelected(gesture.id)
-        setSelectedLine(null)
-      }
-      setDragged({ id: gesture.id, point: movedPosition(gesture, event) })
-    } else {
-      const dx = event.clientX - gesture.point.x
-      const dy = event.clientY - gesture.point.y
-      if (!gesture.moved) {
-        if (Math.hypot(dx, dy) < 4) return
-        gesture.moved = true
-        setPanning(true)
-      }
-      gesture.point = screenPoint(event)
-      setView((previous) => {
-        const current = previous ?? initialView
-        return { ...current, x: current.x + dx, y: current.y + dy }
-      })
-    }
-  }
-
-  function movedPosition(gesture: Extract<Gesture, { kind: 'move' }>, event: PointerEvent): Point {
-    return {
-      x: canvasCoordinate(gesture.origin.x + (event.clientX - gesture.start.x) / view.scale),
-      y: canvasCoordinate(gesture.origin.y + (event.clientY - gesture.start.y) / view.scale),
-    }
-  }
-
-  function finishGesture(event: PointerEvent<HTMLDivElement>) {
-    const gesture = pointer.current
-    if (gesture?.pointerId !== event.pointerId) return
-    pointer.current = null
-    setPanning(false)
-    setWire(null)
-    if (gesture.kind === 'move' && gesture.moved) {
-      const point = movedPosition(gesture, event)
-      setDragged({ id: gesture.id, point })
-      void onMove(gesture.id, point, gesture.version).finally(() => setDragged(null))
-    }
-    if (gesture.kind === 'connect') {
-      const destination = connectionTarget(event, gesture.id)
-      if (destination) void onConnectionChange(connectionBetween(gesture.id, destination), false)
-    }
-    if (gesture.kind === 'pan' && !gesture.moved && openId && !panel.current?.querySelector('[data-full-screen]')) {
-      const target = document.elementFromPoint(event.clientX, event.clientY)
-      if (event.currentTarget.contains(target)) onClose()
-    }
-  }
-
-  function cancelGesture(event: PointerEvent<HTMLDivElement>) {
-    if (pointer.current?.pointerId !== event.pointerId) return
-    pointer.current = null
-    setPanning(false)
-    setDragged(null)
-    setWire(null)
-  }
-
   const pendingStart = wire && placed.get(wire.id)
   const pendingTarget = wire?.targetId ? placed.get(wire.targetId) : undefined
   const pendingEnd = pendingStart && pendingTarget ? objectEdgeToward(pendingTarget, pendingStart.point) : wire?.point
-
-  function zoom(factor: number) {
-    setView((current) => zoomCanvasView(current ?? initialView, factor, initialView))
-  }
 
   const zoomPercent = view.scale < 0.01 ? '<1%' : `${Math.round(view.scale * 100)}%`
 
   return (
     <section ref={viewport} className="project-canvas" aria-label="Project canvas">
-      <div className="canvas-surface" data-background={background} data-panning={panning}
-        onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={finishGesture}
-        onPointerCancel={cancelGesture} onLostPointerCapture={(event) => {
-          if (event.target === event.currentTarget) cancelGesture(event)
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            if (pointer.current?.kind === 'connect') {
-              const { pointerId } = pointer.current
-              pointer.current = null
-              setWire(null)
-              if (event.currentTarget.hasPointerCapture(pointerId)) event.currentTarget.releasePointerCapture(pointerId)
-            }
-            setConnectFrom(null)
-            setSelected(null)
-            setSelectedLine(null)
-          }
-        }}>
+      <div ref={interactions.surface} tabIndex={0} className="canvas-surface" data-background={background}
+        data-hand={hand} data-panning={panning} {...interactions.events}>
         {documents.length === 0 && (
           <div className="canvas-empty">{emptyAction ?? 'No documents yet.'}</div>
         )}
@@ -353,7 +250,9 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
                   onKeyDown={(event) => {
                     if (event.key !== 'Enter' && event.key !== ' ') return
                     event.preventDefault()
-                    selectLine(key)
+                    if (active && canEdit && event.key === 'Enter') {
+                      viewport.current?.querySelector<HTMLButtonElement>('.canvas-connection-label button[aria-expanded]')?.click()
+                    } else selectLine(key)
                   }}>
                   <line {...line} className="canvas-connection-hit" />
                   <line {...line} className="canvas-connection-line" />
@@ -366,19 +265,19 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
           </svg>
           <ul className="document-cards" role="list" aria-label="Document cards">
             {documents.map((card) => (
-              <li key={card.id} style={{ left: placed.get(card.id)?.point.x, top: placed.get(card.id)?.point.y }}>
+              <li key={card.id} style={{ left: placed.get(card.id)?.point.x, top: placed.get(card.id)?.point.y,
+                width: placed.get(card.id)?.point.width ?? undefined }}>
                 <button type="button" ref={(element) => {
                   if (element) cards.current.set(card.id, element)
                   else cards.current.delete(card.id)
-                }} className="canvas-card" data-selected={selected === card.id || openId === card.id}
+                }} className="canvas-card" style={{ height: placed.get(card.id)?.point.height ?? undefined }} data-selected={selected.has(card.id) || openId === card.id}
                   data-connect-target={wire?.targetId === card.id || undefined}
-                  data-document-id={card.id} data-movable={canEdit} aria-expanded={openId === card.id}
+                  data-document-id={card.id} data-movable={canEdit} aria-pressed={selected.has(card.id)} aria-expanded={openId === card.id}
                   aria-label={card.title} aria-description={card.preview || undefined} title={card.repository ? card.repository.path : 'Double-click to open'}
                   onKeyDown={(event) => {
                     if (event.key !== ' ' || connectFrom) return
                     event.preventDefault()
-                    setSelected(card.id)
-                    setSelectedLine(null)
+                    if (!event.repeat && (!selected.has(card.id) || event.shiftKey || additive)) selectCard(card.id, event.shiftKey || additive)
                   }}
                   onClick={(event) => {
                     setSelectedLine(null)
@@ -388,13 +287,16 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
                       return
                     }
                     const tapped = event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === 'touch'
-                    if (event.detail === 0 || (tapped && selected === card.id)) {
+                    const twice = tapped && lastTap.current?.id === card.id && event.timeStamp - lastTap.current.time < 400
+                    lastTap.current = tapped ? { id: card.id, time: event.timeStamp } : null
+                    if (!additive && !event.shiftKey && (event.detail === 0 || (twice && selected.has(card.id)))) {
+                      lastTap.current = null
                       onOpen(card.id)
                     } else {
-                      setSelected(card.id)
+                      selectCard(card.id, event.shiftKey || additive)
                     }
                   }}
-                  onDoubleClick={() => onOpen(card.id)}>
+                  onDoubleClick={event => { if (!openId && !event.shiftKey && !additive) onOpen(card.id) }}>
                   <span className="canvas-card-icon" aria-hidden="true" />
                   <span className="canvas-card-text">
                     <span className="canvas-card-title">{card.title}</span>
@@ -402,7 +304,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
                     {card.preview && <span className="canvas-card-preview">{card.preview}</span>}
                   </span>
                 </button>
-                {canEdit && selected === card.id && !openId && (
+                {canEdit && selected.size === 1 && selected.has(card.id) && !openId && !hand && (
                   <button className="canvas-handle" type="button" data-connect-id={card.id} disabled={busy}
                     aria-label={`Connect ${card.title}`} aria-pressed={connectFrom === card.id}
                     onClick={(event) => { if (event.detail === 0) setConnectFrom((current) => current === card.id ? null : card.id) }} />
@@ -411,10 +313,21 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
             ))}
           </ul>
         </div>
+        {marquee && <div className="canvas-marquee" style={{
+          left: `calc(50% + ${Math.min(marquee.start.x, marquee.end.x)}px)`,
+          top: `calc(50% + ${Math.min(marquee.start.y, marquee.end.y)}px)`,
+          width: Math.abs(marquee.end.x - marquee.start.x), height: Math.abs(marquee.end.y - marquee.start.y),
+        }} />}
+        {box && canEdit && !hand && !openId && !wire && !marquee && (
+          <div className="canvas-selection" style={{ left: screenX(box.x), top: screenY(box.y),
+            width: box.width * view.scale, height: box.height * view.scale }}>
+            {corners.map(corner => <span key={corner} data-resize={corner} />)}
+          </div>
+        )}
         {!openId && !wire && lines.map(({ connection, start, end }) => {
           const key = connectionKey(connection)
           const active = selectedLine === key
-          const related = selected === connection.firstId || selected === connection.secondId
+          const related = selected.has(connection.firstId) || selected.has(connection.secondId)
           if (!active && (!related || !connection.label)) return null
           const x = view.x + (start.x + end.x) * view.scale / 2
           const y = view.y + (start.y + end.y) * view.scale / 2
@@ -428,6 +341,16 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
             }} />
         })}
       </div>
+      {!openId && <div className="canvas-mode-bar" role="group" aria-label="Canvas interaction tools">
+        <CanvasAction icon="pointer" label="Select (V)" aria-pressed={!hand && !additive} onClick={() => chooseTool(false)} />
+        <CanvasAction icon="hand" label="Hand (H)" aria-pressed={hand} onClick={() => chooseTool(true)} />
+        <CanvasAction icon="multi" label="Toggle multiple selection" aria-pressed={additive}
+          onClick={() => { chooseTool(false); setAdditive(!additive) }} />
+        {canEdit && <>
+          <CanvasAction icon="undo" label="Undo canvas action" disabled={busy || !canUndo} onClick={() => onHistory('undo')} />
+          <CanvasAction icon="redo" label="Redo canvas action" disabled={busy || !canRedo} onClick={() => onHistory('redo')} />
+        </>}
+      </div>}
       <div className="canvas-tools" role="group" aria-label="Canvas controls" inert={closing}>
         <select aria-label="Canvas background" title="Canvas background" value={background}
           onChange={(event) => {
@@ -446,13 +369,14 @@ export function CanvasViewport({ ref, userId, viewKey, documents, connections, c
         </button>
         <button type="button" aria-label="Zoom canvas in" title="Zoom in" disabled={view.scale >= maxScale} onClick={() => zoom(1.25)}>+</button>
         <button className="canvas-fit" type="button" aria-label="Fit to view" title="Fit to view"
-          disabled={!documents.length} onClick={fitToView}>
+          disabled={!documents.length} onClick={() => fitToView()}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />
           </svg>
         </button>
       </div>
+      {interactions.shortcuts && <CanvasShortcuts canEdit={canEdit} onClose={() => interactions.setShortcuts(false)} />}
       <div ref={panel} inert={closing}>{children}</div>
     </section>
   )

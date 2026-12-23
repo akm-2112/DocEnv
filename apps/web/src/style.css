@@ -1409,3 +1409,126 @@ button.diagram-thumbnail {
 .visual-link-list button:is(:hover, :focus-visible) { background: var(--selected); }
 .visual-link-list button small { color: var(--accent); }
 .visual-link-list span { grid-column: 1 / -1; }
+
+/* Keep interaction targets in screen space while the cards scale. */
+.project-canvas {
+  --canvas-active: light-dark(#2f5bff, #6f93ff);
+}
+.canvas-surface[data-hand="false"] { cursor: default; }
+.canvas-surface[data-panning="true"], .canvas-surface[data-panning="true"] .canvas-card { cursor: grabbing; }
+.canvas-surface[data-hand="true"][data-panning="false"] .canvas-card { cursor: grab; }
+.canvas-surface:focus-visible { outline-offset: -3px; }
+.canvas-card { overflow: hidden; border-radius: 16px; }
+.canvas-card-text { max-height: 100%; overflow: hidden; }
+.canvas-card[data-selected="true"] { border-color: var(--canvas-active); }
+.canvas-marquee, .canvas-selection {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 1px solid var(--canvas-active);
+}
+.canvas-marquee {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--canvas-active) 11%, transparent);
+}
+.canvas-selection {
+  border-radius: 18px;
+  outline: 1px solid var(--canvas-active);
+  outline-offset: 4px;
+  border-color: transparent;
+}
+.canvas-selection [data-resize] {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  cursor: nwse-resize;
+}
+.canvas-selection [data-resize]::before {
+  content: "";
+  background: var(--surface);
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--canvas-active);
+}
+.canvas-selection [data-resize]:hover::before { background: var(--canvas-active); }
+.canvas-selection [data-resize$="e"] { left: 100%; }
+.canvas-selection [data-resize^="s"] { top: 100%; }
+.canvas-selection :is([data-resize="ne"], [data-resize="sw"]) { cursor: nesw-resize; }
+
+.canvas-mode-bar {
+  position: absolute;
+  display: flex;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: clamp(0.75rem, 3vw, 1.5rem);
+  padding: 4px;
+  border: 1px solid var(--dock-border);
+  border-radius: 999px;
+  background: var(--editor-glass);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 5px 20px var(--dock-shadow);
+}
+.canvas-mode-bar .canvas-action-icon {
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+}
+.canvas-mode-bar .canvas-action-icon:hover { background: var(--hover); }
+.canvas-mode-bar .canvas-action-icon[aria-pressed="true"] {
+  color: var(--canvas-active);
+  background: color-mix(in srgb, var(--canvas-active) 13%, transparent);
+}
+.canvas-mode-bar .canvas-action-icon:disabled { opacity: 0.42; }
+.canvas-mode-bar .document-tooltip {
+  top: auto;
+  bottom: calc(100% + 12px);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+}
+@media (max-width: 860px) {
+  .canvas-mode-bar { bottom: 12px; }
+  .canvas-tools { bottom: 76px; }
+}
+@media (pointer: coarse) {
+  .canvas-selection [data-resize] { width: 44px; height: 44px; }
+  .canvas-selection [data-resize]::before { width: 13px; height: 13px; }
+}
+
+.canvas-shortcuts {
+  margin: auto;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--dock-border);
+  border-radius: 1.25rem;
+  width: min(30rem, 94vw);
+  max-height: 85dvh;
+}
+.canvas-shortcuts::backdrop { background: #0006; }
+.canvas-shortcuts section { padding: 1rem 1.25rem; }
+.canvas-shortcuts header, .canvas-shortcuts dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.canvas-shortcuts dl { margin: 0.5rem 0 0; font-size: 0.875rem; }
+.canvas-shortcuts dl div { border-top: 1px solid var(--border-subtle); padding: 0.5rem 0; }
+.canvas-shortcuts dd { margin: 0; color: var(--muted); text-align: right; }
+@media (pointer: coarse) {
+  .canvas-handle::before {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    width: 44px;
+    height: 44px;
+  }
+}

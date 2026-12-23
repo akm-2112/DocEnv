@@ -17,7 +17,13 @@ As a workspace admin, choose **Invite** on a project, select **View** or **Edit*
 
 Open a project invite link in the browser. Sign in and choose **Accept invite**, or choose **Create account** if you’re new. Both paths open the project canvas. You can also open authorized canvases by selecting the project name in the workspace. [API invite instructions](../api/README.md)
 
-Drag the canvas background to pan. Scroll, pinch on a trackpad, or use the zoom controls to change the view. Double-click a card or press Enter when it has keyboard focus to zoom into the document. On a touchscreen, editors tap to select and tap again to open. Viewers can open a card with one tap. The visible desktop canvas can still pan while you read. **Zoom out** returns to the canvas, and **Full screen** expands the document while you work. On phones, documents open full screen directly. Reduced motion uses a short fade.
+## Working with the project canvas
+
+Press **?** on the canvas for shortcuts. Choose **Select** (V) to drag a selection box, Shift-click cards to toggle membership or use the multiple-selection button. Drag a selected card to move the group. Drag a circular corner to resize, holding Shift for proportional scaling. Shift also constrains a move to one axis. Escape cancels a gesture. Arrow keys move by one unit, Shift increases the step to ten and Alt/Option + arrows resizes. Press Ctrl/Cmd + A to select all cards.
+
+Use **Hand** (H), Space-drag or the middle button to pan. Phones start in Hand. On touchscreens, swipe the background to pan, use two fingers to pan and pinch, or choose Select, tap a card and drag it. Starting a pinch cancels a pending drag. Double-click or double-tap a card to open it. With keyboard focus, Space selects and Enter opens. Phones open documents full screen. Keyboard shortcuts for the canvas pause inside forms and the editor.
+
+Use +/− to zoom, 0 to reset, 1 to fit all or 2 to fit selected cards. Camera and selection stay personal. Group edits save as one operation. Use Ctrl/Cmd + Z to undo or add Shift to redo. The last 100 local canvas changes belong to the current project session in this tab. History includes moves, resizes and connection creation, labeling and removal. It clears on reload. If someone changes the same object, the server rejects stale history and the canvas skips that step. Document content has separate history.
 
 In full screen, **On this page** lists the current document’s headings and highlights the section you’re reading. Select a heading to jump to it. On narrow screens, **Contents** opens the same outline in a bottom sheet.
 
