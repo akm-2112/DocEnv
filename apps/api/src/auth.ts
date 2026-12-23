@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Pool } from 'pg'
 
 export type AuthConfig = {
+  setupOrigin?: string
   origin: string
   secret: string
 }

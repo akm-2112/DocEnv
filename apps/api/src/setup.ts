@@ -19,7 +19,7 @@ function readText(value: unknown) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-export function registerSetup(app: FastifyInstance, database: Pool) {
+export function registerSetup(app: FastifyInstance, database: Pool, setupOrigin?: string) {
   let setupToken: Buffer | undefined
 
   function matchesToken(value: unknown) {
@@ -35,7 +35,7 @@ export function registerSetup(app: FastifyInstance, database: Pool) {
 
   app.addHook('onListen', async () => {
     if (setupToken) {
-      console.log(`DocEnv setup: ${app.listeningOrigin}/setup#token=${setupToken.toString('hex')}`)
+      console.log(`DocEnv setup: ${setupOrigin ?? app.listeningOrigin}/setup#token=${setupToken.toString('hex')}`)
     }
   })
 

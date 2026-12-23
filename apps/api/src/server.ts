@@ -12,10 +12,16 @@ if (!authSecret || authSecret.length < 32) {
   throw new Error('Set AUTH_SECRET to a random secret of at least 32 characters')
 }
 
-const app = createApp(databaseUrl, { origin, secret: authSecret })
+const host = process.env.DOCENV_HOST || '127.0.0.1'
+const app = createApp(databaseUrl, {
+  origin, secret: authSecret, setupOrigin: process.env.DOCENV_HOST ? origin : undefined,
+})
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.once(signal, () => void app.close())
+}
 
 try {
-  await app.listen({ host: '127.0.0.1', port: 3000 })
+  await app.listen({ host, port: 3000 })
 } catch (error) {
   app.log.error(error, 'Could not start the API')
   await app.close()

@@ -78,7 +78,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     await database.end()
   })
 
-  registerSetup(app, database)
+  registerSetup(app, database, authConfig.setupOrigin)
   const auth = registerAuth(app, database, authConfig)
 
   async function requireSession(request: FastifyRequest, reply: FastifyReply) {
@@ -133,6 +133,15 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
 
   registerPersonalTokens(app, database, authConfig.origin, projectAccess, requireSession)
   registerAiPolicy(app, database, authConfig.origin, requireAdminWorkspace)
+
+  app.get('/ready', async (_request, reply) => {
+    try {
+      await database.query('SELECT 1 FROM repository_sources LIMIT 0')
+      return { status: 'ready' }
+    } catch {
+      return reply.code(503).send({ status: 'unavailable' })
+    }
+  })
 
   app.get('/health', async () => {
     return { status: 'ok' }
