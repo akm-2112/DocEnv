@@ -7,8 +7,8 @@ export const canvasPosition = z.object({ x: coordinate, y: coordinate })
 export const objectMove = canvasPosition.extend({ id: z.uuid().toLowerCase(), version: z.uuid() })
 // Omit both dimensions to move only. A null pair restores content-sized cards.
 const change = objectMove.extend({
-  width: z.number().int().min(160).max(4096).nullable().optional(),
-  height: z.number().int().min(78).max(4096).nullable().optional(),
+  width: z.number().int().min(32).max(4096).nullable().optional(),
+  height: z.number().int().min(32).max(4096).nullable().optional(),
 }).refine(({ width, height }) => typeof width === typeof height)
 export const canvasMoves = z.array(change).min(1).max(1000)
   .refine(moves => new Set(moves.map(move => move.id)).size === moves.length)
@@ -45,12 +45,18 @@ export async function createCanvasCard(client: PoolClient, projectId: string, id
 // Lock in stable order and compare every original version before moving anything.
 // A stale member invalidates the whole gesture, even when other members match.
 export async function moveCanvasObjects(client: PoolClient, projectId: string, moves: z.infer<typeof canvasMoves>) {
-  const locked = await client.query<{ id: string; version: string }>(
-    `SELECT id, version FROM canvas_objects WHERE project_id = $1 AND id = ANY($2::uuid[])
+  const locked = await client.query<{ id: string; version: string; kind: string }>(
+    `SELECT id, version, kind FROM canvas_objects WHERE project_id = $1 AND id = ANY($2::uuid[])
      ORDER BY id FOR UPDATE`, [projectId, moves.map(move => move.id)])
   if (locked.rowCount !== moves.length) return 404
-  const versions = new Map(locked.rows.map(row => [row.id, row.version]))
-  if (moves.some(move => versions.get(move.id) !== move.version)) return 409
+  const objects = new Map(locked.rows.map(row => [row.id, row]))
+  for (const move of moves) {
+    const object = objects.get(move.id)
+    if (object?.version !== move.version) return 409
+    if (object.kind === 'document') {
+      if ((move.width ?? 160) < 160 || (move.height ?? 78) < 78) return 400
+    } else if (move.width === null) return 400
+  }
   const result = await client.query<{ id: string; version: string }>(
     `UPDATE canvas_objects o SET x = change.x, y = change.y,
        width = CASE WHEN change.resize THEN change.width ELSE o.width END,

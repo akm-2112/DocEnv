@@ -134,3 +134,43 @@ test('resize and undo use exact write versions and preserve automatic sizing', o
   assert.notEqual(renamed.json().version, line.version)
   assert.equal((await request(edge + '?version=' + renamed.json().version, undefined, 'DELETE')).statusCode, 200)
 })
+
+test('drawings persist, validate styles, protect cards and reject stale batches', options, async t => {
+  const f = await fixture(t)
+  const { send, editor, viewer, root } = f
+  const url = root + '/canvas/drawings'
+  const read = async () => (await send(viewer, 'GET', root)).drawings
+  const card = await send(editor, 'POST', root + '/documents', {}, 201)
+  const style = { color: 'blue', fill: 'soft', stroke: 'dotted', weight: 2, size: 18, bold: true, align: 'center' }
+  const rows = ['rectangle','ellipse','text'].map((kind, zIndex) => ({
+    id: randomUUID(), version: null, drawing: { kind, label: 'API\nစာ', x: 180 * zIndex, y: 45,
+      width: 100, height: 64, zIndex, style },
+  }))
+  const write = (changes, status = 204) => send(editor, 'PUT', url, changes, status)
+  await send(viewer, 'PUT', url, rows, 403)
+  await send('', 'PUT', url, rows, 401)
+  await send(editor, 'PUT', url, rows, 403, 'Bearer invalid')
+  for (const patch of [{ kind: 'document' }, { kind: 'text', label: ' ' }, { style: { ...style, color: 'url(x)' } },
+    { label: 'x'.repeat(4001) }, { width: 0 }, { style: { ...style, weight: 5 } }]) {
+    await write([{ ...rows[0], drawing: { ...rows[0].drawing, ...patch } }], 400)
+  }
+  await write([{ id: card.id, version: card.version, drawing: null }], 404)
+  await write(rows)
+  await write(rows, 409)
+  await f.restart()
+  const saved = await read()
+  assert.deepEqual(saved.map(({ version, id, ...drawing }) => ({ id, drawing, version: null })), rows)
+  const changes = saved.map(({ id, version }, i) => ({ id, version, drawing: { ...rows[i].drawing, style: { ...style, fill: 'solid' } } }))
+  await write([changes[0]])
+  await write(changes, 409)
+  assert.equal((await read())[1].style.fill, 'soft')
+  const other = await send(editor, 'POST', '/projects', { name: 'Other' }, 201)
+  await send(editor, 'PUT', '/projects/' + other.id + '/canvas/drawings', [changes[1]], 409)
+  await send(editor, 'PUT', root + '/canvas/positions', [{ ...saved[1], width: 48, height: 48 }, { ...card, x: 91 }], 204)
+  assert.equal((await read())[1].height, 48)
+  const remove = (await read()).map(({ id, version }) => ({ id, version, drawing: null }))
+  await write(remove)
+  await write(remove, 409)
+  assert.deepEqual(await read(), [])
+  assert.equal((await send(viewer, 'GET', root)).documents[0].id, card.id)
+})

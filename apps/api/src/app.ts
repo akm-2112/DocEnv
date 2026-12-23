@@ -19,6 +19,7 @@ import { visualLinkHealth } from './visual-link-health.js'
 import { searchDocuments } from './document-search.js'
 import { documentSchema, serializeDocumentContent } from './document-content.js'
 import { canvasCoordinateLimit } from './document-placement.js'
+import { changeDrawings, drawingChanges } from './canvas-drawings.js'
 import { canvasMoves, canvasPosition, createCanvasCard, moveCanvasObjects, type CanvasObject } from './canvas-objects.js'
 import { createDocumentPresence, presenceBody, presenceClientId } from './document-presence.js'
 import { registerProjectImages } from './project-images.js'
@@ -208,6 +209,10 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
                                     ORDER BY d.created_at, d.id)
                      FROM documents d JOIN canvas_objects o ON o.project_id = d.project_id AND o.document_id = d.id
                      WHERE d.project_id = p.id), '[]'::json) AS documents,
+           COALESCE((SELECT json_agg(json_build_object('id', id, 'kind', kind, 'version', version,
+                       'x', x, 'y', y, 'width', width, 'height', height, 'label', label, 'style', style, 'zIndex', z_index)
+                       ORDER BY z_index, id) FROM canvas_objects
+                     WHERE project_id = p.id AND kind IN ('rectangle','ellipse','text')), '[]'::json) AS drawings,
            COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id, 'label', label,
                        'id', id, 'version', version, 'direction', direction)
                                     ORDER BY first_id, second_id)
@@ -292,7 +297,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   }
 
   // Keep the single-card URL and share validation and atomicity with batch moves.
-  for (const path of ['/projects/:projectId/documents/:documentId/position', '/projects/:projectId/canvas/positions']) {
+  for (const path of ['/projects/:projectId/documents/:documentId/position', '/projects/:projectId/canvas/positions', '/projects/:projectId/canvas/drawings']) {
     app.put<{ Params: { projectId: string; documentId?: string } }>(path, async (request, reply) => {
       if (request.headers.origin && request.headers.origin !== authConfig.origin) {
         return reply.code(403).send({ message: 'Origin is not allowed' })
@@ -301,16 +306,22 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       if (!session) return reply
       const { projectId, documentId } = request.params
       if (!projectIdSchema.safeParse(projectId).success) return reply.code(404).send()
-      const moves = canvasMoves.safeParse(documentId ? [{ ...(request.body as object), id: documentId }] : request.body)
-      if (!moves.success) return reply.code(400).send({ message: 'Expected distinct objects with positions and versions' })
+      const updates = path.endsWith('/drawings')
+        ? drawingChanges.safeParse(request.body)
+        : canvasMoves.safeParse(documentId ? [{ ...(request.body as object), id: documentId }] : request.body)
+      if (!updates.success) return reply.code(400).send({ message: 'Invalid canvas changes' })
       const status = await transaction(database, async client => {
         const grant = await client.query(
           `SELECT 1 FROM project_access_grants g JOIN workspace_memberships m USING (workspace_id, user_id)
            WHERE g.user_id = $1 AND g.project_id = $2 AND g.role = 'edit' FOR SHARE`,
           [session.user.id, projectId])
         if (!grant.rowCount) return 403
-        return moveCanvasObjects(client, projectId, moves.data)
+        const changes = updates.data
+        return 'drawing' in changes[0]
+          ? changeDrawings(client, projectId, changes as z.infer<typeof drawingChanges>)
+          : moveCanvasObjects(client, projectId, changes as z.infer<typeof canvasMoves>)
       })
+      if (status === 400) return reply.code(400).send({ message: 'Invalid canvas dimensions' })
       if (status === 403) return documentWriteUnavailable(session.user.id, projectId, reply)
       if (status === 404) return reply.code(404).send({ message: 'Canvas object not found' })
       if (status === 409) return reply.code(409).send({ message: 'Canvas object changed. Refresh and retry.' })

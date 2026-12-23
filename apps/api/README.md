@@ -76,7 +76,7 @@ The API checks current account access on each request. A reported `write` requir
 
 ## AI section updates
 
-Apply migrations through 021 before starting the API. Existing write-scoped tokens can now modify eligible sections. Review tokens and AI permissions before enabling this version on a shared instance.
+Apply migrations through 022 before starting the API. Existing write-scoped tokens can now modify eligible sections. Review tokens and AI permissions before enabling this version on a shared instance.
 
 Use a personal bearer token with `PUT /projects/:projectId/documents/:documentId/sections/:sectionId`. Send the exact string version from GET on that section and the complete replacement body as ProseMirror blocks.
 
@@ -138,3 +138,9 @@ Workspace admins can use `/workspace/revision-retention` with their existing ses
 The batch positions route also accepts paired integer `width` (160–4096) and `height` (78–4096) in canvas units. Omit both to preserve size, or send both as null to restore automatic document sizing. The entire batch succeeds or fails together.
 
 Send `Prefer: return=representation` to receive HTTP 200 and the committed `versions` array of ID/version pairs for layout changes, or `version` for a connection mutation (the removed version on deletion). Connection PUT accepts an optional label for restoration. With this preference an existing connection returns 409 so the caller cannot claim someone else's connection for undo. The original 204 behavior remains available without this header.
+
+### Project drawings
+
+Apply migration 022 before starting the updated API. Project details for browser sessions include a separate `drawings` array. Send a same-origin Edit session request to `PUT /projects/:projectId/canvas/drawings` with an array of `{id, version, drawing}` changes. Use a fresh UUID and null version to create, the observed version to update, or a null drawing and observed version to delete. Each batch contains one operation type and commits atomically. A stale version returns 409. With `Prefer: return=representation`, the response contains the resulting versions. A deletion returns an empty versions array.
+
+A drawing contains kind, integer center x/y, width, height, zIndex, plain label and a validated named style. Rectangles, ellipses and text use 32–4096 units per side. Position batches can include cards and drawings together. Document cards retain their previous minimums and automatic sizing. Drawing changes never grant document access.
