@@ -1,0 +1,42 @@
+# Run the 0.1 development build with Docker Compose
+
+Use a fresh installation for evaluation with fictional data. This milestone covers one server and one API process. A clean installation on macOS arm64 has been tested over loopback HTTP. The public beta still needs recovery, security and independent installation trials.
+
+## First start
+
+Install Docker with Compose v2 or newer supporting `up --wait`, a POSIX shell and OpenSSL. Start Docker. From the repository root run the following commands.
+
+```sh
+./scripts/init-env.sh
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+docker compose logs api | grep 'DocEnv setup:' | tail -1
+```
+
+The first command generates three random secrets in a private, ignored `.env` and refuses to overwrite it. Skip it on subsequent starts. An existing file must contain the three values in [.env.example](../.env.example). Preserve this file separately from the database. Editing database passwords here does not rotate existing database roles. Avoid sharing logs or rendered Compose configuration.
+
+Open the latest setup link privately on this machine. It contains a one-time token. Create the workspace and first administrator, then sign in at [DocEnv](http://127.0.0.1:8080). Restarting the API before setup issues a replacement link. The setup endpoint closes after initialization.
+
+Only Nginx publishes a port, bound to loopback. Change `DOCENV_PORT` in `.env` before startup if 8080 is occupied. The default origin follows that port. Use the exact configured hostname for sign-in and the [separately built CLI](../apps/cli/README.md). For a remote server, terminate TLS at a trusted proxy, set `APP_ORIGIN` to the external HTTPS origin without a path and forward the entire site including setup, API and event streams. Disable event buffering, allow idle times above 20 seconds and support 8 MiB uploads. Verify this configuration independently before external use.
+
+## Verify and restart
+
+```sh
+curl -fsS http://127.0.0.1:8080/api/health
+curl -fsS http://127.0.0.1:8080/api/ready
+docker compose exec db psql -U postgres -d docenv -c 'SELECT count(*) FROM docenv_migrations'
+docker compose down
+docker compose up -d --wait
+docker compose logs api | grep 'migrations applied'
+```
+
+Health checks the process. Readiness queries the repository table after migrations. For a restart trial, save a document and its URL before stopping, then reopen that URL after startup. The project-scoped data volume survives normal shutdown. Keep the Compose project name stable. Removing volumes deletes the database. A volume alone is not a backup.
+
+## Migration contract
+
+On API container start, [the runner](../apps/api/src/migrations.ts) takes a PostgreSQL transaction advisory lock, checks ordered filenames and checksums, and applies pending files and their ledger rows in one transaction. Concurrent starts serialize. An error rolls back the batch and prevents the API from starting. Review the failed filename in API logs. Restore the expected migration files or correct a new unapplied migration, then rebuild. Never edit applied migrations or invent ledger rows.
+
+Use the built-in database for a new instance. A manually populated database without a ledger is intentionally refused. Keep existing DBngin data on its current setup. Converting a legacy installation requires a separately tested migration plan. No automated adoption or downgrade is provided.
+
+For future upgrades, verify a restorable backup first, keep the previous code and secrets, stop old writers and rebuild with `docker compose up -d --build --wait`. Check readiness, roles, links and uploads. A failed application start after a committed migration does not revert the database. An older image can require restoration of the matching backup. Packaged backup and upgrade rehearsal remain beta gates.

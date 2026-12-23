@@ -1,6 +1,6 @@
 # Product vision
 
-Status: evolving planning document.
+The [frozen 0.1 beta scope](0.1-beta-engineering-checklist.md) takes precedence for delivery. The role model, visibility options and delegated controls below describe the longer-term product. The beta uses private invitation-only projects, Workspace Admins and View/Edit grants.
 
 Last updated: 2026-12-16.
 

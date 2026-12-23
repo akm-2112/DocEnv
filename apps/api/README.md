@@ -2,41 +2,20 @@
 
 `src/app.ts` sets up Fastify and registers routes. `src/server.ts` starts the HTTP listener. Keeping those separate lets us exercise the routes without opening a port.
 
-Create a dedicated `docenv` database in a local PostgreSQL instance. DBngin works for local development. With Node.js 22 and PostgreSQL's `psql` client available, run these commands from the repository root. Replace the example connection URL with your database login and port.
+For Docker Compose use the [self-hosting guide](../../docs/self-hosting.md). For a new local development database with PostgreSQL and Node.js 22, run these commands from the repository root. Replace the example URL and keep the generated secret stable.
 
 ```sh
 export DATABASE_URL='postgresql://postgres@127.0.0.1:5432/docenv'
 export AUTH_SECRET="$(openssl rand -hex 32)"
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/001_create_projects.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/002_create_workspaces.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/003_create_auth_and_memberships.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/004_create_project_invites.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/005_create_project_access_grants.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/006_create_documents.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/007_add_document_content.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/008_add_canvas_layout.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/009_add_document_collaboration.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/010_add_document_card_previews.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/011_add_canvas_connection_labels.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/012_add_project_images.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/013_document_revisions.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/014_automatic_revisions.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/015_revision_retention.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/016_revision_restore.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/017_personal_access_tokens.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/018_ai_revision_attribution.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/019_ssh_login.sql
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/api/migrations/020_repository_sources.sql
 npm ci --prefix apps/api
 npm run build --prefix apps/api
+npm run migrate --prefix apps/api
 npm start --prefix apps/api
 ```
 
-Open `http://127.0.0.1:3000/health`. The route returns HTTP 200 with `{"status":"ok"}` when the API is running.
+Run migrations again before starting updated code. The runner refuses databases previously migrated manually. Keep those on their existing manual workflow and skip the runner. Never clear a database to bypass this check.
 
-For an existing development database, apply the migrations it is missing. Migration 003 creates Better Auth's PostgreSQL tables and DocEnv workspace memberships. Apply it once.
-
-When the database has no workspace, the server prints a setup link in its console. Treat it as a credential. Open it to name the workspace and enter the first admin's name, email, and password. The password must be between 12 and 128 characters. A successful submission creates the workspace, account, and admin membership together and closes setup. Restarting the API issues a replacement link while the database is empty.
+Use `/health` for process status and `/ready` for database readiness. First setup uses the private link printed in API logs. Enter the workspace and admin details with a 12–128 character password. Restarting before setup replaces the token.
 
 Open the [web app](../web/README.md) and sign in with the admin account. Keep the same `AUTH_SECRET` across restarts to preserve existing sessions. The app origin defaults to `http://127.0.0.1:5173`. Set `APP_ORIGIN` if you run the browser app on a different origin.
 

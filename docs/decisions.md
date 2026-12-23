@@ -132,6 +132,7 @@ On 2026-11-22, D038–D042 record the local-first documentation workflow, and D0
 | D124 | Use Viewer, Editor and Project Admin for 0.1. Workspace Admins create projects by default and can allow all members. Creators become Project Admins. | Refines D044 and replaces D046 for the beta. See [membership and recovery](0.1-settings.md) for limits and safeguards. |
 | D125 | Separate AI policy from Git sync and require dedicated publication scope. Preserve document identity and visuals during verified renames. | See [integration workflows](0.1-settings.md) for permissions, missing sources and disconnection. |
 | D126 | Use separate workspace retention policies for document trash, project trash and audit events, defaulting to 30, 90 and 180 days respectively. | Keep backup, restore and upgrades server-side. Automatic update checks default off. |
+| D127 | Freeze the [smaller 0.1 beta](0.1-beta-engineering-checklist.md). Start with Compose and migrations. Admit new features only if a team cannot install, use or trust DocEnv without them. | Overrides the delivery timing of D122–D126. Preserve the full Settings design for later. Keep private invited projects, View/Edit and five Settings pages in 0.1. Prioritize contextual diagrams in 0.2. |
 
 ## Revision architecture
 
