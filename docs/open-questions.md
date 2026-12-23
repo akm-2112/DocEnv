@@ -10,7 +10,6 @@ See the [API documentation walkthrough](workflow-api-handoff.md) for a complete 
 
 Revisit these concepts after V1 using feedback from the early trials. These are discussion topics, not settled designs.
 
-- [ ] Project canvas — How should readers find a starting point and explore related documents as a project grows? Revisit card layout, navigation and connections.
 - [ ] Document editor — How should reading and editing feel with the outline and visuals open? Revisit panel sizing, focus, formatting tools and transitions.
 - [ ] Diagrams — How should readers discover which passage or section a diagram explains? Revisit standalone diagrams, linking, scroll following, focus and preview sizing for Mermaid and Excalidraw.
 
@@ -57,8 +56,7 @@ A useful next discussion would follow one concrete example, such as an architect
 
 ## Workspace and canvas organization
 
-- New projects start on a blank canvas with a Create document button. Clicking it opens an untitled empty document and automatically adds its card to the canvas. Where does the card appear?
-- Canvas and editor navigation controls are confirmed in D059–D060. D061 defines how to create and remove connections.
+- [Canvas design](project-canvas.md) D128–D130 settles the drawing tools, manual placement, frames, explorer and release split. Decide touch interactions, keyboard conflicts and implementation order next. Resolve overlapping frames, mixed deletion and Git-owned document handling before shipping.
 - AI-created cards are placed automatically in an available canvas area and can be rearranged afterward. What placement behavior handles crowded canvases? AI agents do not need layout instructions.
 - Document cards use a small content preview. How is preview content selected and rendered? Should cards show child-document indicators or support resizing?
 - How should non-engineering departments use and name project/product areas while retaining customizable organization and global documentation? Do not assume a department hierarchy or change the agreed structure without discussion.
@@ -111,4 +109,4 @@ A useful next discussion would follow one concrete example, such as an architect
 - Version 1 scope and its two-person trial are agreed. D059–D063 cover navigation, connections, editor layout, live cursors, and shared canvas updates. Detailed visual styling and simultaneous moves of the same card remain open.
 - D064–D067 cover first-admin setup, invite-only onboarding, copyable links, expiry, revocation, and email-and-password sign-in.
 - What installation, upgrade, backup, and restore experience should it support?
-- D068–D069 cover the frontend and backend stack. Validate the canvas library, collaboration server, sign-in library, and deployment tooling.
+- D068–D069 cover the frontend and backend stack. D128 confirms React and SVG. Validate the collaboration server, sign-in library, and deployment tooling.

@@ -1,5 +1,7 @@
 # DocEnv UI and UX decisions
 
+For the 0.1 beta, [the project canvas design](project-canvas.md) supersedes conflicting choices below on tools, placement, gestures, connections, styling and explorer navigation.
+
 Agreed design direction as of 2026-12-07. Use this as the reference for the UI polish pass. The [decision log](decisions.md) and [Version 1 plan](version-1-technical-proposal.md) cover product scope and release work.
 
 ## Appearance

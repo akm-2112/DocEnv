@@ -72,9 +72,7 @@ Projects can reference a global document without creating a copy. Multiple proje
 
 Entering a project opens a visual canvas rather than a traditional dashboard. Documents appear as objects that users can arrange and connect. The user's reference is an ERD-style view, such as tables and connecting lines in dbdiagram, with documents taking the place of tables.
 
-A new project starts with a blank canvas and a Create document button. No starter documents or connections are added automatically. Initial placement and other canvas controls remain to be discussed.
-
-Clicking Create document opens an empty document immediately, with an editable “Untitled” name so the user can start writing. A corresponding document card appears on the project canvas automatically. Exact card placement and appearance remain open.
+Start with a blank canvas. The [project canvas design](project-canvas.md) adds a floating toolbar, manual document placement with a preview, rounded drawing tools and frames. Placing a card opens its untitled document. Readers can browse by frame or use the same flat explorer in both canvas and editor.
 
 When AI creates a document, its card is automatically placed in an available area of the project canvas. People can rearrange it afterward; the agent does not need to supply layout instructions. The exact placement algorithm remains open.
 
@@ -82,15 +80,13 @@ Document cards show a small preview of their content rather than a large documen
 
 Opening a document card animates a zoom into the editor, leaving part of the surrounding project canvas visible. Zooming out exits the document and returns to the project canvas. A separate full-screen button expands the editor to fill the screen.
 
-On the project canvas, drag the background to pan, scroll or pinch to zoom, and double-click a card to open it. In the editor, scrolling over the page moves through the document. Use the Zoom out control or a zoom-out pinch over the visible canvas to return to the previous canvas position and zoom level. Exit full screen returns to the editor with the surrounding canvas visible.
+Double-click a card to open it. Drag blank space to select, use Hand to pan and pinch to zoom. Preserve the personal viewport when closing the editor.
 
 Documents can contain child documents. They can also connect to other documents. Containment and connections are distinct relationships: a child belongs within its parent, while a line can connect documents across the canvas.
 
 Child documents remain visible as separate cards on the project canvas rather than being hidden until the parent is expanded. Exact placement, parent-child visual treatment, and navigation details are deferred to the UI/UX discussion.
 
-Simple connection lines are sufficient as a starting concept. Optional relationship labels, such as “related to,” “depends on,” or “explains,” are an accepted direction; their exact behavior is undecided.
-
-In Version 1, selecting a card reveals a connection handle. Drag from the handle onto another card to connect them. Select a line and choose Remove connection to remove the line while keeping both documents.
+One connector system supports labeled lines and arrows. Existing lines keep their labels and remain undirected. Removing a connection preserves both objects.
 
 A suggested layout is to place an ordinary Project Overview or Table of Contents document near the center and connect it to the main documents. The overview can explain the project and give readers a starting point. Teams can build this layout with the standard canvas controls.
 

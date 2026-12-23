@@ -133,6 +133,9 @@ On 2026-11-22, D038–D042 record the local-first documentation workflow, and D0
 | D125 | Separate AI policy from Git sync and require dedicated publication scope. Preserve document identity and visuals during verified renames. | See [integration workflows](0.1-settings.md) for permissions, missing sources and disconnection. |
 | D126 | Use separate workspace retention policies for document trash, project trash and audit events, defaulting to 30, 90 and 180 days respectively. | Keep backup, restore and upgrades server-side. Automatic update checks default off. |
 | D127 | Freeze the [smaller 0.1 beta](0.1-beta-engineering-checklist.md). Start with Compose and migrations. Admit new features only if a team cannot install, use or trust DocEnv without them. | Overrides the delivery timing of D122–D126. Preserve the full Settings design for later. Keep private invited projects, View/Edit and five Settings pages in 0.1. Prioritize contextual diagrams in 0.2. |
+| D128 | Amend D127 for the [project canvas](project-canvas.md). Extend React and SVG with rounded shapes, text, frames, unified arrows and basic snapping. Keep the blue brand and static backgrounds. | Manual placement for the document tool. Select drags a marquee, Hand pans. Supersedes conflicting parts of D059–D061. |
+| D129 | Use frames as explorer groups with an optional flat list in both canvas and editor. | Preserve document identity and access when moving or removing frames. No separate folders. |
+| D130 | Ship committed HTTP/SSE changes, atomic operations, conflict protection and personal session undo/redo in 0.1. | Move live canvas presence, previews, temporary locks, following, minimap and advanced alignment to 0.2. Document collaboration remains on Yjs. |
 
 ## Revision architecture
 
