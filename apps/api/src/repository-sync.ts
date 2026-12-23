@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { Pool } from 'pg'
 import { z } from 'zod'
-import { findDocumentPosition } from './document-placement.js'
+import { createCanvasCard } from './canvas-objects.js'
 import { aiAccess, lockWriteAccess, personalAccess } from './personal-tokens.js'
 import { needsMermaidRefresh } from './repository-diagrams.js'
 import { repositoryMarkdown } from './repository-markdown.js'
@@ -61,11 +61,7 @@ export function registerRepositorySync(app: FastifyInstance, database: Pool, ori
         const body = repositoryMarkdown(path, markdown, source?.content, source?.collaboration_state)
         if (!body) return { status: 422 }
         if (!source) {
-          const cards = await client.query('SELECT canvas_x AS x, canvas_y AS y FROM documents WHERE project_id = $1 ORDER BY created_at, id', [projectId])
-          const position = findDocumentPosition(cards.rows, { x: 0, y: 0, width: 1200, height: 800 })
-          if (!position) return { status: 409 }
-          await client.query('INSERT INTO documents (id, project_id, canvas_x, canvas_y) VALUES ($1,$2,$3,$4)',
-            [documentId, projectId, position.x, position.y])
+          if (!await createCanvasCard(client, projectId, documentId)) return { status: 409 }
           await client.query(`INSERT INTO repository_sources
             (project_id, repository_id, path, document_id, published_hash, git_hash, state)
             VALUES ($1,$2,$3,$4,$5,$6,'synced')`, [...key, documentId, digest, gitHash])

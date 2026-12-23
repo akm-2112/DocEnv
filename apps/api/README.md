@@ -13,6 +13,8 @@ npm run migrate --prefix apps/api
 npm start --prefix apps/api
 ```
 
+Stop old writers and take a verified backup before applying migration 021. It moves coordinates from documents to canvas objects, materializes legacy fallback positions and preserves undirected lines. Deploy the API and web client together and refresh open tabs. Earlier clients lack the required versions. Rolling back requires restoring the pre-upgrade database with the corresponding code.
+
 Run migrations again before starting updated code. The runner refuses databases previously migrated manually. Keep those on their existing manual workflow and skip the runner. Never clear a database to bypass this check.
 
 Use `/health` for process status and `/ready` for database readiness. First setup uses the private link printed in API logs. Enter the workspace and admin details with a 12–128 character password. Restarting before setup replaces the token.
@@ -27,8 +29,8 @@ Open the [web app](../web/README.md) and sign in with the admin account. Keep th
 - `POST /projects/:projectId/documents` creates an Untitled document and returns its card with HTTP 201. An optional `viewport` object with integer `x`, `y`, `width`, and `height` in canvas units places and saves the card near that view’s center. `PATCH /projects/:projectId/documents/:documentId` accepts a `title` of 1–120 characters after trimming and returns the updated card. Both require Edit access.
 - The title endpoint accepts an optional `previousTitle` for autosave. If another title was saved first, it returns HTTP 409 with the current title so the editor can keep the draft and let the user choose which title to save.
 - `GET /projects/:projectId/documents/:documentId/content` returns Tiptap JSON and its saved `version` to View and Edit users. `PUT` on the same route requires Edit access and accepts `content` and the last known `version`. It returns the saved `version` or HTTP 409 if a different edit was saved first.
-- Project details include saved card coordinates and connections. Editors use `PUT /projects/:projectId/documents/:documentId/position` with integer `x` and `y` coordinates. `PUT` and `DELETE /projects/:projectId/connections/:firstId/:secondId` add and remove an undirected connection between two documents in the project.
-- Connections include a nullable `label`. Editors use `PATCH /projects/:projectId/connections/:firstId/:secondId` with `{"label":"depends on"}` to rename an existing connection. Labels accept up to 120 characters on one line. An empty string or `null` clears the label.
+- Project details include object centers, UUID versions and connections. Editors use `PUT /projects/:projectId/documents/:documentId/position` with integer `x` and `y` coordinates and the `version` captured at drag start. For an atomic move, send an array of 1–1000 distinct `{id, x, y, version}` objects to `PUT /projects/:projectId/canvas/positions`. `PUT` and `DELETE /projects/:projectId/connections/:firstId/:secondId` add and remove an undirected connection between two documents in the project.
+- Connections include an ID, version, direction and nullable `label`. Append `?version=<original-uuid>` to both PATCH and DELETE. A stale move, rename or deletion returns 409. Refresh the project before trying again. Editors use `PATCH /projects/:projectId/connections/:firstId/:secondId` with `{"label":"depends on"}` to rename an existing connection. Labels accept up to 120 characters on one line. An empty string or `null` clears the label.
 - Each authorized document card includes a plain-text preview of up to 140 characters from the saved body. PostgreSQL generates the preview for existing documents and keeps it current as edits are saved. Live collaboration notifies the canvas when the saved preview changes.
 - `GET /projects/:projectId/events` streams canvas change notifications to authorized View and Edit sessions. On connection or notification the browser fetches the current canvas through the project details route. Notifications are scoped to one API process. Run one API process for live canvas sync.
 - `GET /projects/:projectId/documents/:documentId/collaboration` returns a base64 Yjs snapshot to View and Edit sessions. Opening an existing document initializes its snapshot from saved content. `POST` on the same route accepts a base64 Yjs `update` from an Editor and commits the merged snapshot and readable content together. The `/collaboration/events` stream notifies viewers and editors to refresh their snapshot. The legacy content endpoint remains readable. Once collaboration initializes, full-content replacements return HTTP 409 to protect shared edits. Run one API process for live editing notifications.
@@ -74,7 +76,7 @@ The API checks current account access on each request. A reported `write` requir
 
 ## AI section updates
 
-Apply migrations through 020 before starting the API. Existing write-scoped tokens can now modify eligible sections. Review tokens and AI permissions before enabling this version on a shared instance.
+Apply migrations through 021 before starting the API. Existing write-scoped tokens can now modify eligible sections. Review tokens and AI permissions before enabling this version on a shared instance.
 
 Use a personal bearer token with `PUT /projects/:projectId/documents/:documentId/sections/:sectionId`. Send the exact string version from GET on that section and the complete replacement body as ProseMirror blocks.
 

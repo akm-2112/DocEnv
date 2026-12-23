@@ -11,14 +11,15 @@ import { aiAccess, personalAccess, registerPersonalTokens } from './personal-tok
 import { registerAuth, type AuthConfig } from './auth.js'
 import { registerRevisionRetention } from './revision-retention.js'
 import { registerRevisionScheduler } from './revision-scheduler.js'
-import { editDocument } from './revision-storage.js'
+import { editDocument, transaction } from './revision-storage.js'
 import { registerDocumentRevisions } from './document-revisions.js'
 import { needsSectionIds, readSections } from './document-sections.js'
 import { syncDocument } from './document-collaboration.js'
 import { visualLinkHealth } from './visual-link-health.js'
 import { searchDocuments } from './document-search.js'
 import { documentSchema, serializeDocumentContent } from './document-content.js'
-import { canvasCoordinateLimit, findDocumentPosition } from './document-placement.js'
+import { canvasCoordinateLimit } from './document-placement.js'
+import { canvasMoves, canvasPosition, createCanvasCard, moveCanvasObjects, type CanvasObject } from './canvas-objects.js'
 import { createDocumentPresence, presenceBody, presenceClientId } from './document-presence.js'
 import { registerProjectImages } from './project-images.js'
 import { registerProjectInvites } from './project-invites.js'
@@ -33,16 +34,14 @@ const contentVersionSchema = z.number().int().min(0).max(2_147_483_647)
 const generationSchema = z.string().regex(/^[1-9]\d{0,18}$/).default('1')
 const documentUpdateSchema = z.base64().min(4)
 type DocumentCard = { id: string; title: string }
-type CanvasDocumentCard = DocumentCard & { x: number | null; y: number | null; preview: string | null }
+type CanvasDocumentCard = DocumentCard & CanvasObject & { preview: string | null }
 type DocumentParams = { projectId: string; documentId: string }
-type CanvasConnection = { firstId: string; secondId: string; label: string | null }
+type CanvasConnection = { id: string; version: string; direction: 'none' | 'forward' | 'reverse' | 'both'; firstId: string; secondId: string; label: string | null }
 type ProjectPreview = {
   cards: Pick<CanvasDocumentCard, 'id' | 'x' | 'y'>[]
   connections: Pick<CanvasConnection, 'firstId' | 'secondId'>[]
 }
 const connectionLabel = z.object({ label: z.string().trim().max(120).regex(/^[^\u0000\r\n]*$/).nullable() })
-const canvasCoordinate = z.number().int().min(-canvasCoordinateLimit).max(canvasCoordinateLimit)
-const canvasPosition = z.object({ x: canvasCoordinate, y: canvasCoordinate })
 const viewportDimension = z.number().int().min(1).max(canvasCoordinateLimit * 4)
 const documentCreation = z.object({
   viewport: canvasPosition.extend({ width: viewportDimension, height: viewportDimension }).optional(),
@@ -161,9 +160,10 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       const result = await database.query<{ id: string; name: string; canManageInvites: boolean; canEdit: boolean; preview: ProjectPreview }>(
         `SELECT p.id, p.name, (m.role = 'admin') AS "canManageInvites", COALESCE(g.role = 'edit', false) AS "canEdit",
            json_build_object(
-             'cards', COALESCE((SELECT json_agg(json_build_object('id', d.id, 'x', d.canvas_x, 'y', d.canvas_y)
+             'cards', COALESCE((SELECT json_agg(json_build_object('id', d.id, 'x', o.x, 'y', o.y)
                                                ORDER BY d.created_at, d.id)
-                                FROM documents d WHERE d.project_id = p.id), '[]'::json),
+                                FROM documents d JOIN canvas_objects o ON o.project_id = d.project_id AND o.document_id = d.id
+                                WHERE d.project_id = p.id), '[]'::json),
              'connections', COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id)
                                                      ORDER BY first_id, second_id)
                                       FROM canvas_connections WHERE project_id = p.id), '[]'::json)
@@ -201,12 +201,15 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       }
       const result = await database.query<{ id: string; name: string; role: 'view' | 'edit'; documents: CanvasDocumentCard[]; connections: CanvasConnection[] }>(
         `SELECT p.id, p.name, COALESCE(g.role, 'view') AS role,
-           COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'preview', d.content_preview, 'x', d.canvas_x, 'y', d.canvas_y,
+           COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'preview', d.content_preview, 'x', o.x, 'y', o.y,
+                       'kind', o.kind, 'version', o.version, 'width', o.width, 'height', o.height, 'style', o.style, 'zIndex', o.z_index,
                        'repository', (SELECT json_build_object('path', s.path, 'state', s.state,
                          'pending', s.git_hash IS DISTINCT FROM s.published_hash) FROM repository_sources s WHERE s.document_id = d.id))
                                     ORDER BY d.created_at, d.id)
-                     FROM documents d WHERE d.project_id = p.id), '[]'::json) AS documents,
-           COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id, 'label', label)
+                     FROM documents d JOIN canvas_objects o ON o.project_id = d.project_id AND o.document_id = d.id
+                     WHERE d.project_id = p.id), '[]'::json) AS documents,
+           COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id, 'label', label,
+                       'id', id, 'version', version, 'direction', direction)
                                     ORDER BY first_id, second_id)
                      FROM canvas_connections WHERE project_id = p.id), '[]'::json) AS connections
          ${projectAccess} AND p.id = $2`,
@@ -288,33 +291,33 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     return reply.code(404).send({ message: 'Project or document not found' })
   }
 
-  app.put<{ Params: DocumentParams }>('/projects/:projectId/documents/:documentId/position', async (request, reply) => {
-    try {
+  // Keep the single-card URL and share validation and atomicity with batch moves.
+  for (const path of ['/projects/:projectId/documents/:documentId/position', '/projects/:projectId/canvas/positions']) {
+    app.put<{ Params: { projectId: string; documentId?: string } }>(path, async (request, reply) => {
       if (request.headers.origin && request.headers.origin !== authConfig.origin) {
         return reply.code(403).send({ message: 'Origin is not allowed' })
       }
       const session = await requireSession(request, reply)
       if (!session) return reply
       const { projectId, documentId } = request.params
-      if (!projectIdSchema.safeParse(projectId).success || !projectIdSchema.safeParse(documentId).success) {
-        return reply.code(404).send({ message: 'Project or document not found' })
-      }
-      const position = canvasPosition.safeParse(request.body)
-      if (!position.success) return reply.code(400).send({ message: 'Invalid canvas position' })
-
-      const result = await database.query(
-        `UPDATE documents SET canvas_x = $4, canvas_y = $5 WHERE project_id = $2 AND id = $3
-         AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2 AND g.role = 'edit')`,
-        [session.user.id, projectId, documentId, position.data.x, position.data.y],
-      )
-      if (!result.rowCount) return await documentWriteUnavailable(session.user.id, projectId, reply)
+      if (!projectIdSchema.safeParse(projectId).success) return reply.code(404).send()
+      const moves = canvasMoves.safeParse(documentId ? [{ ...(request.body as object), id: documentId }] : request.body)
+      if (!moves.success) return reply.code(400).send({ message: 'Expected distinct objects with positions and versions' })
+      const status = await transaction(database, async client => {
+        const grant = await client.query(
+          `SELECT 1 FROM project_access_grants g JOIN workspace_memberships m USING (workspace_id, user_id)
+           WHERE g.user_id = $1 AND g.project_id = $2 AND g.role = 'edit' FOR SHARE`,
+          [session.user.id, projectId])
+        if (!grant.rowCount) return 403
+        return moveCanvasObjects(client, projectId, moves.data)
+      })
+      if (status === 403) return documentWriteUnavailable(session.user.id, projectId, reply)
+      if (status === 404) return reply.code(404).send({ message: 'Canvas object not found' })
+      if (status === 409) return reply.code(409).send({ message: 'Canvas object changed. Refresh and retry.' })
       canvasEvents.publish(projectId)
       return reply.code(204).send()
-    } catch (error) {
-      request.log.error(error, 'Could not move document card')
-      return reply.code(500).send({ message: 'Could not move document card' })
-    }
-  })
+    })
+  }
 
   app.route<{ Params: { projectId: string; firstId: string; secondId: string }; Body: unknown }>({
     method: ['PUT', 'DELETE', 'PATCH'],
@@ -334,9 +337,14 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           return reply.code(400).send({ message: 'Choose two different documents' })
         }
 
+        const version = z.object({ version: z.uuid() }).safeParse(request.query)
+        if (request.method !== 'PUT' && !version.success) {
+          return reply.code(400).send({ message: 'Connection version required' })
+        }
         const keyMatch = `(connection.project_id, connection.first_id, connection.second_id) =
-                          (eligible.project_id, eligible.first_id, eligible.second_id)`
+                          (eligible.project_id, eligible.first_id, eligible.second_id) AND connection.version = $5`
         const parameters = [session.user.id, projectId, firstId, secondId]
+        if (request.method !== 'PUT' && version.success) parameters.push(version.data.version)
         let change: string
         if (request.method === 'PATCH') {
           const body = connectionLabel.safeParse(request.body)
@@ -344,7 +352,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
             return reply.code(400).send({ message: 'Enter a single-line label of up to 120 characters' })
           }
           parameters.push(body.data.label || '')
-          change = `UPDATE canvas_connections AS connection SET label = NULLIF($5::text, '')
+          change = `UPDATE canvas_connections AS connection SET label = NULLIF($6::text, ''), version = gen_random_uuid()
                     FROM eligible WHERE ${keyMatch}`
         } else if (request.method === 'PUT') {
           change = `INSERT INTO canvas_connections (project_id, first_id, second_id)
@@ -363,8 +371,9 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           parameters,
         )
         if (!result.rows[0].allowed) return await documentWriteUnavailable(session.user.id, projectId, reply)
-        if (request.method === 'PATCH' && !result.rows[0].changed) {
-          return reply.code(404).send({ message: 'Connection not found' })
+        if (!result.rows[0].changed) {
+          if (request.method === 'PUT') return reply.code(204).send()
+          return reply.code(409).send({ message: 'Connection changed. Refresh and retry.' })
         }
         canvasEvents.publish(projectId)
         return reply.code(204).send()
@@ -398,26 +407,11 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           [session.user.id, projectId],
         )
         if (access.rowCount) {
-          let position
-          if (creation.data.viewport) {
-            const cards = await client.query<Pick<CanvasDocumentCard, 'x' | 'y'>>(
-              `SELECT canvas_x AS x, canvas_y AS y FROM documents
-               WHERE project_id = $1 ORDER BY created_at, id`,
-              [projectId],
-            )
-            position = findDocumentPosition(cards.rows, creation.data.viewport)
-            if (!position) {
-              await client.query('ROLLBACK')
-              return reply.code(409).send({ message: 'No room for a new card on this canvas' })
-            }
+          card = await createCanvasCard(client, projectId, randomUUID(), creation.data.viewport)
+          if (!card) {
+            await client.query('ROLLBACK')
+            return reply.code(409).send({ message: 'No room for a new card on this canvas' })
           }
-          const result = await client.query<CanvasDocumentCard>(
-            `INSERT INTO documents (id, project_id, canvas_x, canvas_y)
-             SELECT $3, p.id, $4, $5 ${projectAccess} AND p.id = $2 AND g.role = 'edit'
-             RETURNING id, title, canvas_x AS x, canvas_y AS y, content_preview AS preview`,
-            [session.user.id, projectId, randomUUID(), position?.x ?? null, position?.y ?? null],
-          )
-          card = result.rows[0]
         }
         await client.query('COMMIT')
       } catch (error) {

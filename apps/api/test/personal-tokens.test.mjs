@@ -53,7 +53,8 @@ test('personal token scopes, current grants, policies and revocation', { skip: !
   const neighbor = await send(editor, 'POST', root + '/documents', {}, 201)
   const edge = root + '/connections/' + doc.id + '/' + neighbor.id
   await send(editor, 'PUT', edge, {}, 204)
-  await send(editor, 'PATCH', edge, { label: 'Explains' }, 204)
+  const [connection] = (await send(editor, 'GET', root)).connections
+  await send(editor, 'PATCH', edge + '?version=' + connection.version, { label: 'Explains' }, 204)
   assert.deepEqual((await get(read, path + '/related')).documents, [
     { id: neighbor.id, title: neighbor.title, label: 'Explains' },
   ])
