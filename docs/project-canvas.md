@@ -1,6 +1,6 @@
 # DocEnv project canvas and document explorer
 
-**Approved design, pending implementation.** [D128–D130](decisions.md) amend the [0.1 beta scope](0.1-beta-engineering-checklist.md). [Feature status](../FEATURE_STATUS.md) describes what works today. This design takes precedence over earlier canvas choices about creation, dragging, connections and navigation.
+**Approved design. Phase 1 implemented locally.** [D128–D130](decisions.md) amend the [0.1 beta scope](0.1-beta-engineering-checklist.md). [Feature status](../FEATURE_STATUS.md) describes what works today. This design takes precedence over earlier canvas choices about creation, dragging, connections and navigation.
 
 A team can draw a boundary around its backend guides, label an external service and show which API calls it. A reader can follow the arrows or open the same guides by name in the explorer. The frame organizes the documents in both views. Detailed diagrams linked to passages still belong in the document's Mermaid and Excalidraw panel.
 
@@ -115,7 +115,11 @@ Use the lowercase geometric wordmark and blue underline. Follow the [website pal
 
 Keep [React and SVG](../apps/web/src/canvas-viewport.tsx) with a shared world transform, local camera and screen-space controls. Extend [project synchronization](../apps/web/src/project-canvas.tsx). The [existing schema](../apps/api/migrations/008_add_canvas_layout.sql) stores coordinates on documents and connects ordered pairs of document IDs. Preserve IDs, positions, labels, deep links and existing editor behavior through migration.
 
-The proposed object model has a stable ID, project, type, position, dimensions, style, order, optional frame, version and a reference for document cards. Maintain stable document identity and independent content. Connectors need two ordered endpoint records, attachment or coordinates, routing, heads and optional text. Exact schema and migration strategy remain open.
+[Migration 021](../apps/api/migrations/021_canvas_objects.sql) materializes legacy centers before dropping the old coordinate columns. A card uses its document ID as its object ID. Web and Git creation write both rows together. Connections retain canonical document pairs and gain an ID, a version and a direction defaulting to none. The current API exposes document cards and their lines. Shape creation, frame membership and free endpoints arrive in later phases.
+
+[Canvas writes](../apps/api/src/canvas-objects.ts) compare opaque UUID versions under ordered row locks. A batch accepts up to 1,000 distinct objects. A failed check leaves every member unchanged. Clients capture the original version at drag or label-edit start. A conflict returns HTTP 409 and triggers a refresh. See the [API upgrade notes](../apps/api/README.md) before starting older installations.
+
+The target object model has a stable ID, project, type, position, dimensions, style, order, optional frame, version and a reference for document cards. Maintain stable document identity and independent content. Connectors need two ordered endpoint records, attachment or coordinates, routing, heads and optional text. Decide the remaining frame and free endpoint schema in their respective phases.
 
 ~~~mermaid
 sequenceDiagram
