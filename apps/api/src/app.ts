@@ -315,6 +315,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       if (status === 404) return reply.code(404).send({ message: 'Canvas object not found' })
       if (status === 409) return reply.code(409).send({ message: 'Canvas object changed. Refresh and retry.' })
       canvasEvents.publish(projectId)
+      if (request.headers.prefer === 'return=representation') return { versions: status }
       return reply.code(204).send()
     })
   }
@@ -355,27 +356,31 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           change = `UPDATE canvas_connections AS connection SET label = NULLIF($6::text, ''), version = gen_random_uuid()
                     FROM eligible WHERE ${keyMatch}`
         } else if (request.method === 'PUT') {
-          change = `INSERT INTO canvas_connections (project_id, first_id, second_id)
-                    SELECT project_id, first_id, second_id FROM eligible ON CONFLICT DO NOTHING`
+          const body = connectionLabel.partial().safeParse(request.body ?? {})
+          if (!body.success) return reply.code(400).send({ message: 'Invalid connection label' })
+          parameters.push(body.data.label || '')
+          change = `INSERT INTO canvas_connections (project_id, first_id, second_id, label)
+                    SELECT project_id, first_id, second_id, NULLIF($5::text, '') FROM eligible ON CONFLICT DO NOTHING`
         } else {
           change = `DELETE FROM canvas_connections AS connection USING eligible WHERE ${keyMatch}`
         }
-        const result = await database.query<{ allowed: boolean; changed: boolean }>(
+        const result = await database.query<{ allowed: boolean; version: string | null }>(
           `WITH eligible AS (
              SELECT p.id AS project_id, LEAST($3::uuid, $4::uuid) AS first_id, GREATEST($3::uuid, $4::uuid) AS second_id
              ${projectAccess} AND p.id = $2 AND g.role = 'edit'
              AND (SELECT count(*) FROM documents WHERE project_id = p.id AND id IN ($3, $4)) = 2
-           ), changed AS (${change} RETURNING 1)
+           ), changed AS (${change} RETURNING version)
            SELECT EXISTS (SELECT 1 FROM eligible) AS allowed,
-                  EXISTS (SELECT 1 FROM changed) AS changed`,
+                  (SELECT version FROM changed) AS version`,
           parameters,
         )
         if (!result.rows[0].allowed) return await documentWriteUnavailable(session.user.id, projectId, reply)
-        if (!result.rows[0].changed) {
-          if (request.method === 'PUT') return reply.code(204).send()
+        if (!result.rows[0].version) {
+          if (request.method === 'PUT' && request.headers.prefer !== 'return=representation') return reply.code(204).send()
           return reply.code(409).send({ message: 'Connection changed. Refresh and retry.' })
         }
         canvasEvents.publish(projectId)
+        if (request.headers.prefer === 'return=representation') return { version: result.rows[0].version }
         return reply.code(204).send()
       } catch (error) {
         request.log.error(error, 'Could not update canvas connection')

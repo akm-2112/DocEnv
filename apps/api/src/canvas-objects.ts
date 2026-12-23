@@ -5,7 +5,12 @@ import { canvasCoordinateLimit, findDocumentPosition, type CreationViewport } fr
 const coordinate = z.number().int().min(-canvasCoordinateLimit).max(canvasCoordinateLimit)
 export const canvasPosition = z.object({ x: coordinate, y: coordinate })
 export const objectMove = canvasPosition.extend({ id: z.uuid().toLowerCase(), version: z.uuid() })
-export const canvasMoves = z.array(objectMove).min(1).max(1000)
+// Omit both dimensions to move only. A null pair restores content-sized cards.
+const change = objectMove.extend({
+  width: z.number().int().min(160).max(4096).nullable().optional(),
+  height: z.number().int().min(78).max(4096).nullable().optional(),
+}).refine(({ width, height }) => typeof width === typeof height)
+export const canvasMoves = z.array(change).min(1).max(1000)
   .refine(moves => new Set(moves.map(move => move.id)).size === moves.length)
 
 export type CanvasObject = z.infer<typeof objectMove> & {
@@ -46,9 +51,14 @@ export async function moveCanvasObjects(client: PoolClient, projectId: string, m
   if (locked.rowCount !== moves.length) return 404
   const versions = new Map(locked.rows.map(row => [row.id, row.version]))
   if (moves.some(move => versions.get(move.id) !== move.version)) return 409
-  await client.query(
-    `UPDATE canvas_objects o SET x = change.x, y = change.y, version = gen_random_uuid()
-     FROM jsonb_to_recordset($2::jsonb) AS change(id uuid, x int, y int)
-     WHERE o.project_id = $1 AND o.id = change.id`, [projectId, JSON.stringify(moves)])
-  return 204
+  const result = await client.query<{ id: string; version: string }>(
+    `UPDATE canvas_objects o SET x = change.x, y = change.y,
+       width = CASE WHEN change.resize THEN change.width ELSE o.width END,
+       height = CASE WHEN change.resize THEN change.height ELSE o.height END,
+       version = gen_random_uuid()
+     FROM jsonb_to_recordset($2::jsonb) AS change(id uuid, x int, y int, width int, height int, resize bool)
+     WHERE o.project_id = $1 AND o.id = change.id
+     RETURNING o.id, o.version`,
+    [projectId, JSON.stringify(moves.map(move => ({ ...move, resize: move.width !== undefined })))])
+  return result.rows
 }

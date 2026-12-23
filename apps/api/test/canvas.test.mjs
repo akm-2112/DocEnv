@@ -96,3 +96,41 @@ test('stale label and deletion cannot overwrite or remove a recreated edge', opt
   await send(editor, 'DELETE', current, undefined, 409)
   assert.notEqual((await read()).id, first.id)
 })
+
+test('resize and undo use exact write versions and preserve automatic sizing', options, async t => {
+  const f = await fixture(t)
+  const create = () => f.send(f.editor, 'POST', f.root + '/documents', {}, 201)
+  const a = await create(), b = await create()
+  const url = f.root + '/canvas/positions'
+  const request = (url, payload, method = 'PUT') => f.app.inject({
+    url, method, payload, headers: { cookie: f.editor, prefer: 'return=representation' },
+  })
+  const resize = { ...a, width: 300, height: 130 }
+  await f.send(f.viewer, 'PUT', url, [resize], 403)
+  for (const width of [undefined, null, 159, 4097, 300.5]) {
+    await f.send(f.editor, 'PUT', url, [{ ...resize, width }], 400)
+  }
+  const result = await request(url, [resize, { ...b, height: 160, width: 310 }])
+  assert.equal(result.statusCode, 200)
+  const versions = new Map(result.json().versions.map(v => [v.id, v.version]))
+  await f.restart()
+  const read = async () => (await f.send(f.viewer, 'GET', f.root)).documents
+  const [saved, other] = await read()
+  assert.equal(saved.version, versions.get(a.id))
+  assert.equal(other.version, versions.get(b.id))
+  assert.deepEqual([saved.width, saved.height, other.width], [300, 130, 310])
+  await f.send(f.editor, 'PUT', url, [a, { ...b, version: other.version }], 409)
+  assert.deepEqual((await read())[1], other)
+  await f.send(f.editor, 'PUT', url, [{ ...a, version: saved.version }], 204)
+  assert.equal((await read())[0].width, null)
+
+  const edge = f.root + '/connections/' + a.id + '/' + b.id
+  const created = await request(edge, { label: 'restored' })
+  assert.equal((await request(edge, {})).statusCode, 409)
+  const [line] = (await f.send(f.viewer, 'GET', f.root)).connections
+  assert.equal(line.label, 'restored')
+  assert.equal(line.version, created.json().version)
+  const renamed = await request(edge + '?version=' + line.version, { label: 'new' }, 'PATCH')
+  assert.notEqual(renamed.json().version, line.version)
+  assert.equal((await request(edge + '?version=' + renamed.json().version, undefined, 'DELETE')).statusCode, 200)
+})

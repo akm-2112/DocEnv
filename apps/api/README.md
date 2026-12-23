@@ -132,3 +132,9 @@ Workspace admins can use `/workspace/revision-retention` with their existing ses
 - GET returns the current policy.
 - POST previews the impact of a proposed policy such as `{"days":90,"keepLatest":50}` without changing anything. The result includes decimal strings for `count` and `snapshotBytes`. This estimates eligible snapshot payloads, not disk space reclaimed.
 - PUT saves the same policy format for future cleanup batches. It does not trigger deletion. Days must be an integer from 1 to 36500 and keepLatest from 1 to 1000000. Preview before shortening either protection. Deletion is permanent.
+
+### Canvas gestures
+
+The batch positions route also accepts paired integer `width` (160–4096) and `height` (78–4096) in canvas units. Omit both to preserve size, or send both as null to restore automatic document sizing. The entire batch succeeds or fails together.
+
+Send `Prefer: return=representation` to receive HTTP 200 and the committed `versions` array of ID/version pairs for layout changes, or `version` for a connection mutation (the removed version on deletion). Connection PUT accepts an optional label for restoration. With this preference an existing connection returns 409 so the caller cannot claim someone else's connection for undo. The original 204 behavior remains available without this header.
