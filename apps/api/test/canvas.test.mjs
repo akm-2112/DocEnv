@@ -356,3 +356,29 @@ test('the layer migration keeps frames behind drawings and drawings behind docum
   const plain = ({ zIndex, ...rest }) => rest
   assert.deepEqual(after.documents.map(plain), before.documents.map(plain))
 })
+
+test('objects move together with free arrow ends or not at all', options, async t => {
+  const { root, send, editor, viewer } = await fixture(t)
+  const url = root + '/canvas/drawings'
+  const doc = await send(editor, 'POST', root + '/documents', {}, 201)
+  const id = randomUUID()
+  const connection = { first: { x: 0, y: 0 }, second: { x: 90, y: 0 }, direction: 'forward', route: 'straight', label: null,
+    style: { color: 'neutral', stroke: 'solid', weight: 2 } }
+  await send(editor, 'PUT', url, { drawings: [], connections: [{ id, version: null, connection }] }, 204)
+  const read = () => send(viewer, 'GET', root)
+  const [line] = (await read()).connections
+  const moved = { ...connection, first: { x: 40, y: 0 }, second: { x: 130, y: 0 } }
+  const move = { id: doc.id, version: doc.version, x: doc.x + 40, y: doc.y }
+  const write = (row, moves, status) => send(editor, 'PUT', url, { drawings: [], connections: row ? [row] : [], moves }, status)
+  await write({ id, version: line.version, connection: moved }, [{ ...move, version: randomUUID() }], 409)
+  await write({ id, version: randomUUID(), connection: moved }, [move], 409)
+  await write(null, [move], 400)
+  await write({ id: randomUUID(), version: null, connection: moved }, [move], 400)
+  await write({ id, version: line.version, connection: null }, [move], 400)
+  await send(viewer, 'PUT', url, { drawings: [], connections: [{ id, version: line.version, connection: moved }], moves: [move] }, 403)
+  let state = await read()
+  assert.deepEqual([state.documents[0].x, state.connections[0].first.x], [doc.x, 0])
+  await write({ id, version: line.version, connection: moved }, [move], 204)
+  state = await read()
+  assert.deepEqual([state.documents[0].x, state.connections[0].first.x, state.connections[0].second.x], [doc.x + 40, 40, 130])
+})

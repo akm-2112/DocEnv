@@ -35,12 +35,13 @@ const drawingChange = z.strictObject({
 export const drawingChanges = z.union([
   z.array(drawingChange).max(1000).transform(drawings => ({ drawings, connections: [], moves: [] })),
   z.strictObject({ drawings: z.array(drawingChange).max(1000), connections: z.array(connectionChange).max(1000),
-    // Members that join a new frame or leave a removed one.
+    // Members that join a new frame or leave a removed one, or objects that
+    // move together with the free ends of arrows.
     moves: canvasMoves.or(z.tuple([])).default([]) }),
 ]).refine(({ drawings, connections, moves }) => {
   const rows = [...drawings.map(row => ({ ...row, value: row.drawing })), ...connections.map(row => ({ ...row, value: row.connection }))]
   const ids = [...rows.map(row => row.id), ...moves.map(move => move.id)]
-  return rows.length > 0 && (drawings.length > 0 || !moves.length) && new Set(ids).size === ids.length &&
+  return rows.length > 0 && (drawings.length > 0 || !moves.length || !!(connections[0].version && connections[0].connection)) && new Set(ids).size === ids.length &&
     rows.every(row => (row.version || row.value) && !!row.version === !!rows[0].version && !!row.value === !!rows[0].value)
 })
 
@@ -63,7 +64,10 @@ export async function changeDrawings(client: PoolClient, projectId: string, { dr
     if (old && (old.kind === 'document' || (row.drawing && row.drawing.kind !== old.kind))) return 404
   }
   if (!await checkConnections(client, projectId, connections)) return 409
-  if (!rows.length) return changeConnections(client, projectId, connections)
+  if (!rows.length) {
+    const moved = await moveCanvasObjects(client, projectId, moves)
+    return Array.isArray(moved) ? [...moved, ...await changeConnections(client, projectId, connections)] : moved
+  }
   if (!rows[0].drawing) {
     // Report members and arrows this client has not seen instead of changing them silently.
     const members = await client.query(
