@@ -45,7 +45,9 @@ type ProjectPreview = {
 const viewportDimension = z.number().int().min(1).max(canvasCoordinateLimit * 4)
 const documentCreation = z.object({
   viewport: canvasPosition.extend({ width: viewportDimension, height: viewportDimension }).optional(),
-})
+  // Place the card exactly here instead of finding room in the viewport.
+  position: canvasPosition.strict().optional(),
+}).refine(({ viewport, position }) => !viewport || !position)
 const projectAccess = `FROM projects p
   JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = $1
   LEFT JOIN project_access_grants g ON g.project_id = p.id AND g.workspace_id = m.workspace_id AND g.user_id = m.user_id
@@ -347,7 +349,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       if (!projectIdSchema.safeParse(projectId).success) return reply.code(404).send({ message: 'Project not found' })
 
       const creation = documentCreation.safeParse(request.body ?? {})
-      if (!creation.success) return reply.code(400).send({ message: 'Invalid canvas viewport' })
+      if (!creation.success) return reply.code(400).send({ message: 'Invalid document placement' })
 
       const client = await database.connect()
       let card: CanvasDocumentCard | undefined
@@ -359,7 +361,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           [session.user.id, projectId],
         )
         if (access.rowCount) {
-          card = await createCanvasCard(client, projectId, randomUUID(), creation.data.viewport)
+          card = await createCanvasCard(client, projectId, randomUUID(), creation.data)
           if (!card) {
             await client.query('ROLLBACK')
             return reply.code(409).send({ message: 'No room for a new card on this canvas' })

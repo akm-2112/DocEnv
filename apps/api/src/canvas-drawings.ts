@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg'
 import { z } from 'zod'
 import { changeConnections, checkConnections, connectionChange } from './canvas-connections.js'
-import { canvasMoves, canvasPosition, maxFrameSize, moveCanvasObjects } from './canvas-objects.js'
+import { canvasMoves, canvasPosition, layer, maxFrameSize, moveCanvasObjects } from './canvas-objects.js'
 
 const style = z.strictObject({
   color: z.enum(['neutral', 'red', 'orange', 'amber', 'green', 'blue', 'purple', 'pink']),
@@ -18,7 +18,7 @@ const drawing = canvasPosition.extend({
   height: z.int().min(32).max(maxFrameSize),
   label: z.string().max(4000).regex(/^[^\u0000]*$/),
   style,
-  zIndex: z.int().min(0).max(2147483646),
+  zIndex: layer,
   frameId: z.uuid().toLowerCase().nullable().default(null),
 }).strict().refine(d => d.kind !== 'text' || d.label.trim().length > 0)
   .refine(d => d.kind === 'frame'

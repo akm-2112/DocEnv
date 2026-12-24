@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { Client } from 'pg'
 import { loadMigrations, migrate } from '../dist/migrations.js'
@@ -306,4 +307,52 @@ test('document update time follows title and text, not canvas moves', options, a
   await db.query("UPDATE documents SET title = 'Renamed'")
   assert.ok(Date.parse(await time()) >= Date.parse(before))
   assert.notEqual(await time(), before)
+})
+
+test('layers reorder without moving objects, and documents are placed exactly where asked', options, async t => {
+  const { root, send, editor, viewer } = await fixture(t)
+  const batch = root + '/canvas/positions'
+  const a = await send(editor, 'POST', root + '/documents', { position: { x: -311, y: 77 } }, 201)
+  assert.deepEqual([a.x, a.y, a.frameId], [-311, 77, null])
+  // Exact placement may overlap. Someone chose that spot.
+  const b = await send(editor, 'POST', root + '/documents', { position: { x: -311, y: 77 } }, 201)
+  assert.ok(b.zIndex - a.zIndex >= 1024)
+  const viewport = { x: 0, y: 0, width: 900, height: 700 }
+  for (const body of [{ position: { x: 1.5, y: 0 } }, { position: { x: 0 } }, { position: { x: 0, y: 0 }, viewport }, { position: { x: 1000001, y: 0 } }]) {
+    await send(editor, 'POST', root + '/documents', body, 400)
+  }
+  await send(viewer, 'POST', root + '/documents', { position: { x: 0, y: 0 } }, 403)
+
+  const move = ({ id, version, x, y }, patch) => ({ id, version, x, y, ...patch })
+  await send(viewer, 'PUT', batch, [move(b, { zIndex: -5 })], 403)
+  await send(editor, 'PUT', batch, [move(b, { zIndex: 1.5 })], 400)
+  await send(editor, 'PUT', batch, [move(b, { zIndex: a.zIndex - 1024 })], 204)
+  const read = async () => (await send(viewer, 'GET', root)).documents
+  let after = (await read()).find(d => d.id === b.id)
+  assert.deepEqual([after.zIndex, after.x, after.y], [a.zIndex - 1024, b.x, b.y])
+  // A stale order change loses to newer work, and a plain move keeps the layer.
+  await send(editor, 'PUT', batch, [move(b, { zIndex: 9 })], 409)
+  await send(editor, 'PUT', batch, [move(after, { x: 5 })], 204)
+  after = (await read()).find(d => d.id === b.id)
+  assert.deepEqual([after.zIndex, after.x], [a.zIndex - 1024, 5])
+})
+
+test('the layer migration keeps frames behind drawings and drawings behind documents', options, async t => {
+  const { root, send, editor, viewer, db } = await fixture(t)
+  const style = { color: 'blue', fill: 'soft', stroke: 'solid', weight: 2, size: 18, bold: false, align: 'left' }
+  const doc = await send(editor, 'POST', root + '/documents', {}, 201)
+  const other = await send(editor, 'POST', root + '/documents', {}, 201)
+  const [frame, low, high] = [randomUUID(), randomUUID(), randomUUID()]
+  await send(editor, 'PUT', root + '/canvas/drawings', [[frame, 'frame', 9], [high, 'rectangle', 7], [low, 'ellipse', 3]].map(([id, kind, zIndex]) =>
+    ({ id, version: null, drawing: { kind, label: 'x', x: 0, y: 0, width: 400, height: 300, zIndex, style } })), 204)
+  await db.query('UPDATE canvas_objects SET z_index = 0 WHERE id = $1', [doc.id])
+  await db.query('UPDATE canvas_objects SET z_index = 1 WHERE id = $1', [other.id])
+  const before = await send(viewer, 'GET', root)
+  await db.query(await readFile(new URL('../migrations/025_canvas_layers.sql', import.meta.url), 'utf8'))
+  const after = await send(viewer, 'GET', root)
+  const all = [...after.documents, ...after.drawings].sort((x, y) => x.zIndex - y.zIndex)
+  assert.deepEqual(all.map(o => o.id), [frame, low, high, doc.id, other.id])
+  assert.deepEqual(all.map(o => o.zIndex), [1024, 2048, 3072, 4096, 5120])
+  const plain = ({ zIndex, ...rest }) => rest
+  assert.deepEqual(after.documents.map(plain), before.documents.map(plain))
 })
