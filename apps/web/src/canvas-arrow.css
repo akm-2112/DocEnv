@@ -1,4 +1,5 @@
-.project-canvas .canvas-connection[data-color="neutral"] { --ink: var(--connection); }
+.project-canvas .canvas-connection[data-color="neutral"],
+.project-canvas .arrow-format [data-color="neutral"] { --ink: var(--connection); }
 .canvas-connections path { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .canvas-connection-line { stroke: var(--ink); }
 .canvas-connections .canvas-connection-hit {

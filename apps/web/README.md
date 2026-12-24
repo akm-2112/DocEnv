@@ -29,9 +29,13 @@ Choose **Rectangle** (R), **Ellipse** (O) or **Text** (T), then click for the de
 
 If a teammate changes the same text, removes the shape or the connection fails while you type, your text stays open. Choose **Save mine**, **Try again** or **Discard mine**.
 
+Choose **Arrow** (A) and drag between two objects, or drag the blue handle of a selected card or shape. An end attaches to the object under it and follows that object. Drop it on empty canvas to leave it free, or hold Alt/Option to stop it attaching. Select an arrow and drag either end to reconnect or detach it. The toolbar changes color, direction, straight or elbow route, stroke and label. Double-click an arrow to edit its label.
+
+Two objects share one connection, so change its direction instead of adding a second. Lines from earlier versions stay undirected. Deleting a shape removes its arrows, and one undo restores them together. An arrow with a free end can be dragged on its own, but does not join a group selection yet. Apply migration 023 first.
+
 In full screen, **On this page** lists the current document’s headings and highlights the section you’re reading. Select a heading to jump to it. On narrow screens, **Contents** opens the same outline in a bottom sheet.
 
-Editors can drag cards to place them. Select a card and drag its connection handle onto another card to link them. Select a line and choose **Remove connection** to unlink the cards. Teammates viewing the project see saved document cards, titles, positions, and connections update automatically. Card positions sync when you drop them. Pan and zoom control only your own view.
+Editors can drag cards to place them. Select a line and choose **Remove connection** to unlink two objects without removing them. Teammates viewing the project see saved document cards, titles, positions, and connections update automatically. Card positions sync when you drop them. Pan and zoom control only your own view.
 
 Cards show a short plain-text excerpt from the document body. The excerpt updates automatically after the body saves.
 

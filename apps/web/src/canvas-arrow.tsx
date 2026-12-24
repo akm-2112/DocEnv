@@ -40,7 +40,7 @@ export function ArrowFormat({ line, anchor, busy, apply, editLabel, remove }: {
     setMenu(null)
     apply(patch)
   }
-  return <div ref={bar} className="drawing-format" role="group" aria-label="Connection formatting">
+  return <div ref={bar} className="drawing-format arrow-format" role="group" aria-label="Connection formatting">
     <fieldset disabled={busy}>
       <button type="button" {...toggle('Color')}><i data-color={style.color} /></button>
       <CanvasAction icon={`arrow-${line.direction}`} label="Direction" {...toggle('Direction')} />
