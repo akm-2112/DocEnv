@@ -153,8 +153,16 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       }
     }
 
-    function refresh() {
-      return loadProject()
+    // A newer refresh cancels this one. Wait for it, so a finished save never
+    // continues with the canvas from before that save.
+    let latest: Promise<void> = Promise.resolve()
+    async function refresh() {
+      latest = loadProject()
+      let seen
+      do {
+        seen = latest
+        await seen
+      } while (seen !== latest)
     }
 
     refreshCanvas.current = refresh
