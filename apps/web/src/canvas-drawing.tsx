@@ -1,0 +1,154 @@
+import './canvas-drawing.css'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { CanvasAction } from './canvas-action'
+import { colors, type Drawing, type DrawingStyle } from './canvas-drawings'
+import type { Box } from './canvas-transform'
+
+export function DrawingFace({ drawing }: { drawing: Drawing }) {
+  const { style, kind, width, height } = drawing
+  const pad = style.weight / 2
+  const dash = style.stroke === 'dashed' ? '9 7' : style.stroke === 'dotted' ? '0.1 6' : undefined
+  return (
+    <div className="drawing-face" data-color={style.color} data-kind={kind} data-fill={style.fill}
+      style={{ fontSize: style.size, fontWeight: style.bold ? 700 : 400, textAlign: style.align }}>
+      {kind !== 'text' && <svg width={width} height={height} aria-hidden="true"
+        strokeWidth={style.weight} strokeLinecap="round" strokeDasharray={dash}>
+        {kind === 'rectangle'
+          ? <rect x={pad} y={pad} width={width - 2 * pad} height={height - 2 * pad} rx={16} />
+          : <ellipse cx={width / 2} cy={height / 2} rx={width / 2 - pad} ry={height / 2 - pad} />}
+      </svg>}
+      <span>{drawing.label}</span>
+    </div>
+  )
+}
+
+export function positionOf(box: Box): CSSProperties {
+  return { left: box.x, top: box.y, width: box.width, height: box.height }
+}
+
+export function DrawingEditor({ drawing, save }: {
+  drawing: Drawing
+  save: (next: Drawing | null) => void
+}) {
+  const input = useRef<HTMLTextAreaElement>(null)
+  const [height, setHeight] = useState(drawing.height)
+  const done = useRef(false)
+  const text = drawing.kind === 'text'
+  const { style } = drawing
+  useLayoutEffect(() => {
+    input.current?.focus({ preventScroll: true })
+    input.current?.select()
+  }, [])
+  function finish() {
+    if (done.current) return
+    done.current = true
+    const label = input.current!.value.trim()
+    if ((text && !label) || (label === drawing.label && height === drawing.height)) return save(null)
+    save({ ...drawing, label, height, y: drawing.y + Math.round((height - drawing.height) / 2) })
+  }
+  return <textarea ref={input} className="drawing-editor" aria-label={text ? 'Canvas text' : 'Shape label'}
+    placeholder={text ? 'Type here' : 'Add a label'} maxLength={4000} defaultValue={drawing.label}
+    style={{ ...positionOf(drawing), height, top: drawing.y + (height - drawing.height) / 2,
+      fontSize: style.size, fontWeight: style.bold ? 700 : 400, textAlign: style.align }}
+    onInput={event => {
+      const node = event.currentTarget
+      if (node.scrollHeight > node.clientHeight) setHeight(Math.min(4096, node.scrollHeight + 4))
+    }}
+    onBlur={finish}
+    onKeyDown={event => {
+      if (event.nativeEvent.isComposing) return
+      if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
+        event.preventDefault()
+        finish()
+      }
+    }} />
+}
+
+type Menu = 'Color' | 'Fill' | 'Stroke' | 'Font size' | 'Alignment'
+export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove }: {
+  drawings: Drawing[]
+  anchor: Box
+  busy: boolean
+  apply: (patch: Partial<DrawingStyle>) => void
+  edit: () => void
+  remove: () => void
+}) {
+  const bar = useRef<HTMLDivElement>(null)
+  const [menu, setMenu] = useState<Menu | null>(null)
+  const shape = drawings.some(item => item.kind !== 'text')
+  const style = drawings[0].style
+  useLayoutEffect(() => {
+    const node = bar.current!
+    const host = node.parentElement!
+    function place() {
+      const left = (host.clientWidth - node.offsetWidth) / 2 + anchor.x
+      const top = host.clientHeight / 2 + anchor.y - anchor.height / 2 - node.offsetHeight - 20
+      node.style.left = Math.max(8, Math.min(left, host.clientWidth - node.offsetWidth - 8)) + 'px'
+      node.style.top = Math.max(8, Math.min(top, host.clientHeight - node.offsetHeight - 90)) + 'px'
+      node.dataset.above = String(top > 98)
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    observer.observe(host)
+    return () => observer.disconnect()
+  }, [anchor.x, anchor.y, anchor.height, shape])
+  useEffect(() => {
+    function close(event: Event) {
+      if (!bar.current?.contains(event.target as Node)) setMenu(null)
+    }
+    function escape(event: KeyboardEvent) {
+      if (menu && event.key === 'Escape') { event.preventDefault(); setMenu(null) }
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [menu])
+  function toggle(name: Menu) {
+    return { 'aria-label': name, title: name, 'aria-expanded': menu === name,
+      onClick: () => setMenu(menu === name ? null : name) }
+  }
+  function update(patch: Partial<DrawingStyle>) {
+    setMenu(null)
+    apply(patch)
+  }
+  return <div ref={bar} className="drawing-format" role="group" aria-label="Drawing formatting">
+    <fieldset disabled={busy}>
+      <button type="button" {...toggle('Color')}><i data-color={style.color} /></button>
+      {shape && <>
+        <button type="button" {...toggle('Fill')}><i data-color={style.color} data-fill={style.fill} /></button>
+        <button type="button" {...toggle('Stroke')}>
+          <svg width="20" height="16" aria-hidden="true"><path d="M2 8h16" stroke="currentColor"
+            strokeLinecap="round" strokeWidth={style.weight} strokeDasharray={style.stroke === 'solid' ? undefined : style.stroke === 'dashed' ? '5 4' : '0.1 5'} /></svg>
+        </button>
+      </>}
+      <button type="button" {...toggle('Font size')}>{style.size}</button>
+      <CanvasAction icon="bold" label="Bold" aria-pressed={style.bold} onClick={() => update({ bold: !style.bold })} />
+      <CanvasAction icon={style.align} label="Alignment" {...toggle('Alignment')} />
+      {drawings.length === 1 && <CanvasAction icon="edit" label="Edit text" onClick={edit} />}
+      <CanvasAction icon="trash" label="Delete drawing" onClick={remove} />
+    </fieldset>
+    {menu && <fieldset className="drawing-options" disabled={busy} aria-label={menu + ' options'}>
+      {menu === 'Color' && colors.map(color =>
+        <button type="button" key={color} title={color} aria-label={color} aria-pressed={style.color === color}
+          onClick={() => update({ color })}><i data-color={color} /></button>)}
+      {menu === 'Fill' && (['transparent','soft','solid'] as const).map(fill =>
+        <button type="button" key={fill} title={fill} aria-label={fill} aria-pressed={style.fill === fill}
+          onClick={() => update({ fill })}><i data-color={style.color} data-fill={fill} /></button>)}
+      {menu === 'Stroke' && <>
+        {(['solid','dashed','dotted'] as const).map(stroke =>
+          <button type="button" key={stroke} title={stroke} aria-label={stroke} aria-pressed={style.stroke === stroke}
+            onClick={() => update({ stroke })}><span style={{ width: 22, borderTop: '2px ' + stroke }} /></button>)}
+        {([1,2,4] as const).map(weight =>
+          <button type="button" key={weight} title={weight + ' px'} aria-label={weight + ' px'} aria-pressed={style.weight === weight}
+            onClick={() => update({ weight })}><span style={{ width: 20, borderTop: weight + 'px solid' }} /></button>)}
+      </>}
+      {menu === 'Font size' && ([14,18,24,36] as const).map(size =>
+        <button type="button" key={size} aria-pressed={style.size === size} onClick={() => update({ size })}>{size}</button>)}
+      {menu === 'Alignment' && (['left','center','right'] as const).map(align =>
+        <CanvasAction key={align} icon={align} label={align} aria-pressed={style.align === align} onClick={() => update({ align })} />)}
+    </fieldset>}
+  </div>
+}

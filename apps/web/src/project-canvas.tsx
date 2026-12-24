@@ -1,3 +1,4 @@
+import { drawingPayload, type Drawing } from './canvas-drawings'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CanvasAction } from './canvas-action'
 import { ProjectVisualLinks, ReviewLink } from './project-visual-links'
@@ -7,7 +8,7 @@ import { connectionKey, type CanvasCard, type Connection, type ConnectionEndpoin
 import { CanvasHistory, lineChange, type Change, type HistoryDirection, type Receipt } from './canvas-history'
 import { CanvasViewport, type CanvasViewportHandle } from './canvas-viewport'
 
-type Project = { name: string; role: 'view' | 'edit'; documents: CanvasCard[]; connections: Connection[] }
+type Project = { name: string; role: 'view' | 'edit'; documents: CanvasCard[]; drawings: Drawing[]; connections: Connection[] }
 type CanvasState =
   | { status: 'loading' | 'unavailable' | 'error' }
   | ({ status: 'ready' } & Project)
@@ -210,7 +211,10 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       let url = projectUrl
       let method = 'PUT'
       let body: string | undefined
-      if (change.kind === 'layout') {
+      if (change.kind === 'drawing') {
+        url += '/canvas/drawings'
+        body = JSON.stringify(drawingPayload(change.before, change.after))
+      } else if (change.kind === 'layout') {
         url += '/canvas/positions'
         body = JSON.stringify(change.after.map((item, i) => ({ ...item, version: change.before[i].version })))
       } else {
@@ -324,7 +328,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
             }} />}
           {missingDocument && <p className="canvas-error" role="alert">This document is unavailable in this project.</p>}
           {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
-          <CanvasViewport ref={viewport} userId={userId} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} connections={canvas.connections} canEdit={canvas.role === 'edit'}
+          <CanvasViewport ref={viewport} userId={userId} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} drawings={canvas.drawings} connections={canvas.connections} canEdit={canvas.role === 'edit'}
             busy={layoutBusy} onLayout={saveLayout} onHistory={replay}
             canUndo={!!history.undo.length} canRedo={!!history.redo.length} onConnectionChange={changeConnection} onConnectionLabel={labelConnection}
             openId={openDocumentId} revealId={revealId} onOpen={(id) => {

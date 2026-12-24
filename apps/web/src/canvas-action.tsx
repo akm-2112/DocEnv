@@ -5,6 +5,13 @@ export const diagramLinkIcon = 'M8 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM22 18a3 3 0 1 
 const panel = 'M5 4h14q3 0 3 3v10q0 3-3 3H5q-3 0-3-3V7q0-3 3-3Z'
 
 const icons = {
+  rectangle: 'M6 4h12q4 0 4 4v8q0 4-4 4H6q-4 0-4-4V8q0-4 4-4Z',
+  ellipse: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z',
+  text: 'M4 7V4h16v3M12 4v16m-4 0h8',
+  bold: 'M7 4h6a4 4 0 0 1 0 8H7zm0 8h7a4 4 0 0 1 0 8H7z',
+  left: 'M4 5h16M4 10h10M4 15h16M4 20h10',
+  center: 'M4 5h16M7 10h10M4 15h16M7 20h10',
+  right: 'M4 5h16M10 10h10M4 15h16M10 20h10',
   pointer: 'M4 3l16 9-7 1-4 7z',
   hand: 'M7 12V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v8-5a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-13 4l-4-6q0-3 3-1l2 2z',
   multi: 'M4 7V4h3m4 0h2m4 0h3v3M4 11v2m0 4v3h3M11 11h9v9h-9z',

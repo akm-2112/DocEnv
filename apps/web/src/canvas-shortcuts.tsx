@@ -5,17 +5,20 @@ const navigation = [
   ['Select / Hand', 'V / H'],
   ['Pan temporarily', 'Space + drag'],
   ['Toggle selection', 'Shift + click'],
-  ['Select all cards', 'Ctrl + A'],
+  ['Select all objects', 'Ctrl + A'],
   ['Open focused card', 'Enter'],
   ['Cancel or deselect', 'Esc'],
   ['Zoom in / out', '+ / −'],
   ['Reset / fit all / fit selection', '0 / 1 / 2'],
 ]
 const editing = [
+  ['Rectangle / ellipse / text', 'R / O / T'],
+  ['Square or circle', 'Shift + draw'],
+  ['Keep a drawing tool active', 'Double-click tool'],
   ['Move / resize', 'Arrows / Alt + arrows'],
   ['Increase step to 10', 'Shift + arrows'],
   ['Constrain movement or proportions', 'Shift + drag'],
-  ['Remove selected connection', 'Delete'],
+  ['Remove drawing or connection', 'Delete'],
   ['Undo / redo', 'Ctrl + Z / Ctrl + Shift + Z'],
 ]
 

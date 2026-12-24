@@ -1,7 +1,7 @@
 import type { Point, CardSize } from './canvas-layout'
 import type { Layout } from './canvas-history'
 
-export type Item = { layout: Layout; size: CardSize }
+export type Item = { layout: Layout; size: CardSize; drawing?: boolean }
 export type Box = Point & CardSize
 export const corners = ['nw', 'ne', 'sw', 'se'] as const
 export type Corner = typeof corners[number]
@@ -42,9 +42,9 @@ export function resize(items: Item[], corner: Corner, dx: number, dy: number, pr
   let sx = 1 + (left ? -dx : dx) / box.width
   let sy = 1 + (top ? -dy : dy) / box.height
   let minX = 0, minY = 0, maxX = Infinity, maxY = Infinity
-  for (const { size } of items) {
-    minX = Math.max(minX, 160 / size.width)
-    minY = Math.max(minY, 78 / size.height)
+  for (const { size, drawing } of items) {
+    minX = Math.max(minX, (drawing ? 32 : 160) / size.width)
+    minY = Math.max(minY, (drawing ? 32 : 78) / size.height)
     maxX = Math.min(maxX, 4096 / size.width)
     maxY = Math.min(maxY, 4096 / size.height)
   }
