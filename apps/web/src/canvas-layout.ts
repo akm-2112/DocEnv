@@ -10,8 +10,9 @@ export type CanvasObject = Point & {
   height: number | null
   style: Record<string, unknown>
   zIndex: number
+  frameId: string | null
 }
-export type CanvasCard = DocumentCard & CanvasObject & { kind: 'document'; preview?: string | null }
+export type CanvasCard = DocumentCard & CanvasObject & { kind: 'document'; preview?: string | null; createdAt: string; updatedAt: string }
 export type ConnectionEndpoints = { firstId: string; secondId: string }
 export function connectionKey(connection: ConnectionEndpoints) {
   return `${connection.firstId}/${connection.secondId}`

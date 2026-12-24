@@ -6,6 +6,7 @@ import type { Box } from './canvas-transform'
 
 export function DrawingFace({ drawing }: { drawing: Drawing }) {
   const { style, kind, width, height } = drawing
+  if (kind === 'frame') return <div className="canvas-frame-face" data-color={style.color} />
   const pad = style.weight / 2
   const dash = style.stroke === 'dashed' ? '9 7' : style.stroke === 'dotted' ? '0.1 6' : undefined
   return (
@@ -43,7 +44,8 @@ export function DrawingEditor({ drawing, save, close }: {
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<keyof typeof problems | null>(null)
   const pending = useRef(false)
-  const text = drawing.kind === 'text'
+  const frame = drawing.kind === 'frame'
+  const text = drawing.kind === 'text' || frame
   const { style } = drawing
   useLayoutEffect(() => {
     input.current?.focus({ preventScroll: true })
@@ -51,7 +53,7 @@ export function DrawingEditor({ drawing, save, close }: {
   }, [])
   async function finish(keyboard: boolean) {
     if (pending.current) return
-    const label = input.current!.value.trim()
+    const label = frame ? input.current!.value.replace(/\s+/g, ' ').trim() : input.current!.value.trim()
     if ((text && !label) || (!problem && label === drawing.label && height === drawing.height)) return close()
     pending.current = true
     setSaving(true)
@@ -62,25 +64,25 @@ export function DrawingEditor({ drawing, save, close }: {
     setProblem(result)
   }
   return <>
-    <textarea ref={input} className="drawing-editor" aria-label={text ? 'Canvas text' : 'Shape label'}
-      placeholder={text ? 'Type here' : 'Add a label'} maxLength={4000} defaultValue={drawing.label} readOnly={saving}
-      style={{ ...positionOf(drawing), height, top: drawing.y + (height - drawing.height) / 2,
+    <textarea ref={input} className="drawing-editor" data-frame={frame || undefined} aria-label={frame ? 'Frame name' : text ? 'Canvas text' : 'Shape label'}
+      placeholder={frame ? 'Name this frame' : text ? 'Type here' : 'Add a label'} maxLength={frame ? 120 : 4000} rows={frame ? 1 : undefined} defaultValue={drawing.label} readOnly={saving}
+      style={frame ? { left: drawing.x - drawing.width / 2, top: drawing.y - drawing.height / 2 - 44, width: 240, height: 38, fontSize: 16, fontWeight: 600 } : { ...positionOf(drawing), height, top: drawing.y + (height - drawing.height) / 2,
         fontSize: style.size, fontWeight: style.bold ? 700 : 400, textAlign: style.align }}
       onInput={event => {
         const node = event.currentTarget
-        if (node.scrollHeight > node.clientHeight) setHeight(Math.min(4096, node.scrollHeight + 4))
+        if (!frame && node.scrollHeight > node.clientHeight) setHeight(Math.min(4096, node.scrollHeight + 4))
       }}
       // After a problem, wait for an explicit choice instead of saving on blur.
       onBlur={() => { if (!problem) void finish(false) }}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing) return
-        if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
+        if (event.key === 'Escape' || (event.key === 'Enter' && (frame || event.metaKey || event.ctrlKey))) {
           event.preventDefault()
           if (!problem || event.key === 'Enter') void finish(true)
         }
       }} />
     {problem && <div className="drawing-problem" role="alert" onPointerDown={event => event.stopPropagation()}
-      style={{ left: drawing.x, top: drawing.y + height - drawing.height / 2 + 8 }}>
+      style={{ left: drawing.x, top: drawing.y - drawing.height / 2 + (frame ? 4 : height + 8) }}>
       <span>{problems[problem]}</span>
       <button type="button" disabled={saving} onClick={() => void finish(true)}>
         {problem === 'failed' ? 'Try again' : 'Save mine'}</button>
@@ -161,7 +163,8 @@ export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove }: {
   remove: () => void
 }) {
   const { bar, menu, setMenu, toggle } = useFormatBar(anchor)
-  const shape = drawings.some(item => item.kind !== 'text')
+  const frames = drawings.some(item => item.kind === 'frame')
+  const shape = !frames && drawings.some(item => item.kind !== 'text')
   const style = drawings[0].style
   function update(patch: Partial<DrawingStyle>) {
     setMenu(null)
@@ -176,11 +179,13 @@ export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove }: {
           <StrokeIcon {...style} />
         </button>
       </>}
+      {!frames && <>
       <button type="button" {...toggle('Font size')}>{style.size}</button>
       <CanvasAction icon="bold" label="Bold" aria-pressed={style.bold} onClick={() => update({ bold: !style.bold })} />
       <CanvasAction icon={style.align} label="Alignment" {...toggle('Alignment')} />
-      {drawings.length === 1 && <CanvasAction icon="edit" label="Edit text" onClick={edit} />}
-      <CanvasAction icon="trash" label="Delete drawing" onClick={remove} />
+      </>}
+      {drawings.length === 1 && <CanvasAction icon="edit" label={frames ? 'Rename frame' : 'Edit text'} onClick={edit} />}
+      <CanvasAction icon="trash" label={frames && drawings.length === 1 ? 'Remove frame, keep contents' : 'Delete drawing'} onClick={remove} />
     </fieldset>
     {menu && <fieldset className="drawing-options" disabled={busy} aria-label={menu + ' options'}>
       {menu === 'Color' && <ColorOptions value={style.color} pick={color => update({ color })} />}

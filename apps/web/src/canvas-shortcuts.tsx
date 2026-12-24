@@ -6,6 +6,7 @@ const navigation = [
   ['Pan temporarily', 'Space + drag'],
   ['Toggle selection', 'Shift + click'],
   ['Select all objects', 'Ctrl + A'],
+  ['Show or hide documents', 'Ctrl + B'],
   ['Open focused card', 'Enter'],
   ['Cancel or deselect', 'Esc'],
   ['Zoom in / out', '+ / −'],
@@ -13,6 +14,7 @@ const navigation = [
 ]
 const editing = [
   ['Rectangle / ellipse / text / arrow', 'R / O / T / A'],
+  ['Frame, or frame the selection', 'F'],
   ['Square or circle', 'Shift + draw'],
   ['Keep a drawing tool active', 'Double-click tool'],
   ['Move / resize', 'Arrows / Alt + arrows'],

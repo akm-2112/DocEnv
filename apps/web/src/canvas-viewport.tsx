@@ -1,14 +1,16 @@
 import { DrawingFace, DrawingEditor, DrawingFormat, positionOf, type LabelResult } from './canvas-drawing'
-import { defaultStyle, drawingTools, labelChange, textStyle, type Drawing, type DrawingKind, type DrawingStyle } from './canvas-drawings'
+import { defaultStyle, drawingTools, frameStyle, labelChange, textStyle, type Drawing, type DrawingKind, type DrawingStyle } from './canvas-drawings'
+import './canvas-frame.css'
+import { contentsOf, frameAround, frameAt } from './canvas-frames'
 import { ArrowFormat, ArrowLine, type ArrowPatch } from './canvas-arrow'
 import { arrowPoints, defaultArrow, isAttached, isCovered, linePath, middleOf, sameEnds, type Connection, type End, type Place } from './canvas-arrows'
 import { useCanvasInteractions } from './use-canvas-interactions'
 import { CanvasShortcuts } from './canvas-shortcuts'
 import { CanvasAction } from './canvas-action'
-import { layoutOf, lineChange, type Change, type HistoryDirection } from './canvas-history'
+import { layoutOf, lineChange, type Layout, type Change, type HistoryDirection } from './canvas-history'
 import { boundsOf, corners, type Box, type Item } from './canvas-transform'
 import { repositoryLabel } from './canvas-document'
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react'
 import { CanvasConnectionLabel } from './canvas-connection-label'
 import { defaultCardSize, type CanvasCard, type CardSize, type Point } from './canvas-layout'
 import { fitCards, initialView, maxScale, minScale, readCanvasView, saveCanvasView, zoomCanvasView } from './canvas-view'
@@ -21,9 +23,10 @@ function canvasCoordinate(value: number) {
 
 export type CanvasViewportHandle = {
   getCreationViewport: () => (Point & CardSize) | undefined
+  locate: (id: string) => void
 }
 
-export function CanvasViewport({ ref, userId, viewKey, documents, drawings, connections, canEdit, busy, onLayout, onHistory, canUndo, canRedo, onNotice,
+export function CanvasViewport({ ref, userId, viewKey, documents, drawings, connections, canEdit, busy, onLayout, onHistory, canUndo, canRedo, onNotice, hintedId, onHover,
   openId, revealId, onOpen, onClose, closing, onClosed, emptyAction, children }: {
   ref: Ref<CanvasViewportHandle>
   userId: string
@@ -38,6 +41,8 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
   canUndo: boolean
   canRedo: boolean
   onNotice: (message: string) => void
+  hintedId: string | null
+  onHover: (id: string | null) => void
   openId: string | null
   revealId: string | null
   onOpen: (id: string) => void
@@ -65,19 +70,43 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
   const presentedDocument = useRef<string | null>(null)
   const [editors, setEditors] = useState<Drawing[]>([])
   const editing = editors.length > 0
-  const [styles, setStyles] = useState({ shape: defaultStyle, text: textStyle })
-  const styleOf = (kind: DrawingKind) => kind === 'text' ? styles.text : styles.shape
+  const [styles, setStyles] = useState({ shape: defaultStyle, text: textStyle, frame: frameStyle })
+  const styleGroup = (kind: DrawingKind) => kind === 'text' || kind === 'frame' ? kind : 'shape'
+  const [flash, setFlash] = useState<{ id: string } | null>(null)
+  useEffect(() => {
+    if (!flash) return
+    const timer = setTimeout(() => setFlash(null), 1600)
+    return () => clearTimeout(timer)
+  }, [flash])
   function newDrawing(kind: DrawingKind, box: Box, id: string): Drawing {
     const zIndex = drawings.reduce((top, item) => Math.max(item.zIndex, top), -1) + 1
-    return { ...box, kind, id, version: '', label: '', style: styleOf(kind), zIndex }
+    return { ...box, kind, id, version: '', label: '', style: styles[styleGroup(kind)], zIndex,
+      frameId: kind === 'frame' ? null : frameAt(box, items) }
   }
   async function createDrawing(kind: DrawingKind, box: Box) {
+    if (kind === 'frame') return createFrame(box, contentsOf(items, box))
     const drawing = newDrawing(kind, box, crypto.randomUUID())
     if (kind === 'text') {
       openEditor(drawing)
       return
     }
     if (await onLayout({ kind: 'drawing', before: [], after: [drawing] })) return drawing.id
+  }
+  async function createFrame(box: Box, contents: Layout[]) {
+    const count = drawings.filter(item => item.kind === 'frame').length
+    const frame = { ...newDrawing('frame', box, crypto.randomUUID()), label: `Frame ${count + 1}` }
+    const moves = { before: contents, after: contents.map(item => ({ ...item, frameId: frame.id })) }
+    if (!await onLayout({ kind: 'drawing', before: [], after: [frame], moves })) return
+    openEditor(frame)
+    return frame.id
+  }
+  function wrapSelection() {
+    const contents = items.filter(item => !item.frame && interactions.selected.has(item.layout.id))
+    if (!contents.length) return false
+    const box = frameAround(boundsOf(contents))
+    if (Math.max(box.width, box.height) > 20000) onNotice('These items are too far apart for one frame. Move them closer first.')
+    else void createFrame(box, contents.map(item => item.layout)).then(id => { if (id) interactions.selectCard(id, false) })
+    return true
   }
   // Keep each editor open until its text is saved or discarded.
   function openEditor(drawing: Drawing) {
@@ -87,7 +116,9 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     setEditors(current => current.filter(item => item.id !== id))
   }
   async function saveLabel(opened: Drawing, label: string, height: number, replace: boolean, keyboard: boolean): Promise<LabelResult> {
-    const change = labelChange(opened, drawings.find(item => item.id === opened.id), label, height, replace)
+    // The frame around new text may be gone by the time it is saved.
+    const framed = drawings.some(item => item.id === opened.frameId) ? opened : { ...opened, frameId: null }
+    const change = labelChange(framed, drawings.find(item => item.id === opened.id), label, opened.kind === 'frame' ? 0 : height, replace)
     if (typeof change === 'string') return change
     if (!await onLayout({ kind: 'drawing', before: change.before, after: [change.after] })) return 'failed'
     if (keyboard && !interactions.locked) interactions.selectCard(opened.id, false)
@@ -99,7 +130,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     if (!await onLayout({ kind: 'drawing', before, after })) return
     setStyles(current => {
       const result = { ...current }
-      for (const item of after) result[item.kind === 'text' ? 'text' : 'shape'] = item.style
+      for (const item of after) result[styleGroup(item.kind)] = item.style
       return result
     })
   }
@@ -127,25 +158,27 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     size: card.width && card.height ? { width: card.width, height: card.height } : cardSizes.get(card.id) ?? defaultCardSize,
   }))
   for (const drawing of drawings) {
-    items.push({ layout: layoutOf(drawing), size: drawing, drawing: true })
+    items.push({ layout: layoutOf(drawing), size: drawing, drawing: true, frame: drawing.kind === 'frame' })
   }
   const ellipses = new Set(drawings.filter(item => item.kind === 'ellipse').map(item => item.id))
   const interactions = useCanvasInteractions({
-    drawings, createDrawing, editDrawing: openEditor,
+    drawings, createDrawing, editDrawing: openEditor, wrapSelection,
     items, view, setView, open: !!openId, closing, editable: canEdit && !busy && !openId,
     onLayout, onHistory, onOpen, fit: fitToView, saveLine, lines: connections,
-    // Cards are painted above drawings.
-    objects: [...items.slice(documents.length), ...items.slice(0, documents.length)].map(({ layout, size }) => ({
+    // Frames are painted below shapes, and cards above both.
+    objects: [...items.filter(item => item.frame), ...items.slice(documents.length).filter(item => !item.frame), ...items.slice(0, documents.length)].map(({ layout, size }) => ({
       id: layout.id, point: layout, size, ellipse: ellipses.has(layout.id) })),
     onClose: () => { if (!panel.current?.querySelector('[data-full-screen]')) onClose() },
   })
   const { hand, chooseTool, selected, selectCard, selectedLine, selectLine, setSelectedLine, connectFrom,
     setConnectFrom, lineDraft, panning, marquee, preview, zoom, additive, setAdditive } = interactions
   const { drawingTool, draftBox, locked, selectedDrawings } = interactions
+  const shapes = drawings.filter(item => item.kind !== 'frame'), frames = drawings.filter(item => item.kind === 'frame')
+  const joining = new Set(preview.flatMap(item => item.frameId && item.frameId !== items.find(i => i.layout.id === item.id)?.layout.frameId ? item.frameId : []))
   const live = new Map(preview.map(item => [item.id, item]))
   const displayed = items.map(item => {
     const layout = live.get(item.layout.id) ?? item.layout
-    return { layout, size: layout.width && layout.height ? { width: layout.width, height: layout.height } : item.size }
+    return { layout, frame: item.frame, size: layout.width && layout.height ? { width: layout.width, height: layout.height } : item.size }
   })
   const placed = new Map(displayed.map(({ layout, size }, index) => [layout.id, {
     title: documents[index]?.title ?? (drawings[index - documents.length].label || drawings[index - documents.length].kind),
@@ -167,7 +200,19 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
         height: Math.max(1, Math.min(canvasCoordinateLimit * 4, Math.round(element.clientHeight / view.scale))),
       }
     },
-  }), [view])
+    locate(id) {
+      const target = placed.get(id)
+      const element = viewport.current
+      if (!target || !element) return
+      const frame = drawings.some(item => item.id === id)
+      if (frame) fitToView([id])
+      else {
+        const scale = Math.max(view.scale, 0.8)
+        setView({ scale, x: -target.point.x * scale, y: -target.point.y * scale })
+      }
+      setFlash({ id })
+    },
+  }))
 
   function place(end: End): (Place & { title: string }) | undefined {
     return isAttached(end) ? placed.get(end.id) : { point: end, title: 'an open end' }
@@ -181,7 +226,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     const routed = route(moving)
     if (!routed) return []
     const open = !isAttached(moving.first) || !isAttached(moving.second)
-    return [{ ...routed, connection: moving, front: open || isCovered(routed.points, drawings) }]
+    return [{ ...routed, connection: moving, front: open || isCovered(routed.points, shapes) }]
   })
   const activeLine = lines.find(line => line.connection.id === selectedLine)
   const newLine = lineDraft && !lineDraft.line ? route({ ...lineDraft, route: arrow.route }) : null
@@ -191,6 +236,35 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     setConnectFrom(null)
     if (busy || !from || from === id) return
     void saveLine(undefined, { id: from }, { id }).then(saved => { if (saved) selectLine(saved) })
+  }
+
+  function withLayout(drawing: Drawing): Drawing {
+    const layout = live.get(drawing.id)
+    return layout ? { ...drawing, x: layout.x, y: layout.y,
+      width: layout.width ?? drawing.width, height: layout.height ?? drawing.height } : drawing
+  }
+  function clickDrawing(drawing: Drawing, event: MouseEvent) {
+    if (drawingTool) return
+    if (connectFrom) return connect(drawing.id)
+    const touch = event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === 'touch'
+    const twice = touch && lastTap.current?.id === drawing.id && event.timeStamp - lastTap.current.time < 400
+    lastTap.current = touch ? { id: drawing.id, time: event.timeStamp } : null
+    if (canEdit && !busy && !additive && !event.shiftKey && (twice || event.detail === 0)) openEditor(drawing)
+    selectCard(drawing.id, additive || event.shiftKey)
+  }
+  function editOnDoubleClick(drawing: Drawing, event: MouseEvent) {
+    if (canEdit && !busy && !drawingTool && !event.shiftKey && !additive) openEditor(drawing)
+  }
+  function drawingEvents(drawing: Drawing) {
+    return {
+      onKeyDown(event: KeyboardEvent) {
+        if (event.key !== ' ' || connectFrom) return
+        event.preventDefault()
+        if (!event.repeat && (!selected.has(drawing.id) || event.shiftKey || additive)) selectCard(drawing.id, event.shiftKey || additive)
+      },
+      onClick: (event: MouseEvent) => clickDrawing(drawing, event),
+      onDoubleClick: (event: MouseEvent) => editOnDoubleClick(drawing, event),
+    }
   }
 
   // Connections sit behind objects, except where a shape's fill would hide them.
@@ -327,7 +401,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
       void animation.finished.then(onClosed, () => {})
       return () => animation.cancel()
     }
-    if (previous !== openId) animateDocument(target, 'open', visibleCard)
+    if (previous !== openId) animateDocument(target, 'open', previous ? undefined : visibleCard)
   }, [openId, revealId, closing, onClosed, view])
 
   const zoomPercent = view.scale < 0.01 ? '<1%' : `${Math.round(view.scale * 100)}%`
@@ -340,30 +414,22 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
           <div className="canvas-empty">{emptyAction ?? 'No documents yet.'}</div>
         )}
         <div className="canvas-plane" inert={!!openId}
-          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
+          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`, '--inverse': 1 / view.scale } as CSSProperties}>
+          {frames.map(frame => {
+            const shown = withLayout(frame)
+            return <div key={frame.id} className="canvas-frame" data-color={frame.style.color} data-drop={joining.has(frame.id)} style={positionOf(shown)}>
+              {[0, 1, 2, 3].map(edge => <span key={edge} className="canvas-frame-edge" data-object-id={frame.id}
+                onClick={event => clickDrawing(frame, event)} onDoubleClick={event => editOnDoubleClick(frame, event)} />)}
+              <button type="button" className="canvas-frame-title" data-object-id={frame.id} title={frame.label} aria-pressed={selected.has(frame.id)}
+                aria-label={`Frame: ${frame.label}`} {...drawingEvents(frame)}>{frame.label}</button>
+            </div>
+          })}
           {renderLines(false)}
-          {drawings.map(drawing => {
-            const layout = live.get(drawing.id)
-            const shown = layout ? { ...drawing, x: layout.x, y: layout.y,
-              width: layout.width ?? drawing.width, height: layout.height ?? drawing.height } : drawing
+          {shapes.map(drawing => {
+            const shown = withLayout(drawing)
             return <button key={drawing.id} type="button" className="canvas-drawing" data-object-id={drawing.id}
               data-kind={drawing.kind} style={positionOf(shown)} aria-pressed={selected.has(drawing.id)}
-              aria-label={drawing.label || drawing.kind} onKeyDown={event => {
-                if (event.key !== ' ' || connectFrom) return
-                event.preventDefault()
-                if (!event.repeat && (!selected.has(drawing.id) || event.shiftKey || additive)) selectCard(drawing.id, event.shiftKey || additive)
-              }} onClick={event => {
-                if (drawingTool) return
-                if (connectFrom) return connect(drawing.id)
-                const touch = event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === 'touch'
-                const twice = touch && lastTap.current?.id === drawing.id && event.timeStamp - lastTap.current.time < 400
-                lastTap.current = touch ? { id: drawing.id, time: event.timeStamp } : null
-                if (canEdit && !busy && !additive && !event.shiftKey && (twice || event.detail === 0)) openEditor(drawing)
-                selectCard(drawing.id, additive || event.shiftKey)
-              }}
-              onDoubleClick={event => {
-                if (canEdit && !busy && !drawingTool && !event.shiftKey && !additive) openEditor(drawing)
-              }}>
+              aria-label={drawing.label || drawing.kind} {...drawingEvents(drawing)}>
               <DrawingFace drawing={shown} />
             </button>
           })}
@@ -374,6 +440,10 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
               aria-label={`Connect ${selectedDrawings[0].label || selectedDrawings[0].kind}`} aria-pressed={connectFrom === selectedDrawings[0].id}
               onClick={event => { if (event.detail === 0) setConnectFrom(current => current === selectedDrawings[0].id ? null : selectedDrawings[0].id) }} />
           )}
+          {[flash?.id, hintedId].map((id, i) => {
+            const target = id && placed.get(id)
+            return target && <div key={i ? 'hint' : 'flash'} className="canvas-locate" data-flash={!i} style={positionOf({ ...target.point, ...target.size })} />
+          })}
           {lineDraft && [lineDraft.first, lineDraft.second].map(end => {
             const target = isAttached(end) && placed.get(end.id)
             return target && <div key={end.id} className="canvas-connect-target" data-ellipse={target.ellipse}
@@ -393,6 +463,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
                   else cards.current.delete(card.id)
                 }} className="canvas-card" style={{ height: placed.get(card.id)?.point.height ?? undefined }} data-selected={selected.has(card.id) || openId === card.id}
                   data-object-id={card.id} data-document-id={card.id} data-movable={canEdit} aria-pressed={selected.has(card.id)} aria-expanded={openId === card.id}
+                  onPointerEnter={() => onHover(card.id)} onPointerLeave={() => onHover(null)}
                   aria-label={card.title} aria-description={card.preview || undefined} title={card.repository ? card.repository.path : 'Double-click to open'}
                   onKeyDown={(event) => {
                     if (event.key !== ' ' || connectFrom) return
@@ -492,6 +563,8 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
             onClick={() => chooseTool(false, kind)} onDoubleClick={() => chooseTool(false, kind, true)} />)}
           <CanvasAction icon="arrow" label="Arrow (A)" aria-pressed={drawingTool === 'arrow'} data-locked={drawingTool === 'arrow' && locked || undefined}
             onClick={() => chooseTool(false, 'arrow')} onDoubleClick={() => chooseTool(false, 'arrow', true)} />
+          <CanvasAction icon="frame" label={selection.some(item => !item.frame) ? 'Frame selection (F)' : 'Frame (F)'} aria-pressed={drawingTool === 'frame'} data-locked={drawingTool === 'frame' && locked || undefined}
+            disabled={busy} onClick={() => { if (!wrapSelection()) chooseTool(false, 'frame') }} onDoubleClick={() => { if (drawingTool === 'frame') chooseTool(false, 'frame', true) }} />
           <span className="tool-divider" />
           <CanvasAction icon="undo" label="Undo canvas action" disabled={busy || !canUndo} onClick={() => onHistory('undo')} />
           <CanvasAction icon="redo" label="Redo canvas action" disabled={busy || !canRedo} onClick={() => onHistory('redo')} />

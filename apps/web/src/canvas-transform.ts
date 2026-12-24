@@ -1,7 +1,7 @@
 import type { Point, CardSize } from './canvas-layout'
 import type { Layout } from './canvas-history'
 
-export type Item = { layout: Layout; size: CardSize; drawing?: boolean }
+export type Item = { layout: Layout; size: CardSize; drawing?: boolean; frame?: boolean }
 export type Box = Point & CardSize
 export const corners = ['nw', 'ne', 'sw', 'se'] as const
 export type Corner = typeof corners[number]
@@ -42,11 +42,12 @@ export function resize(items: Item[], corner: Corner, dx: number, dy: number, pr
   let sx = 1 + (left ? -dx : dx) / box.width
   let sy = 1 + (top ? -dy : dy) / box.height
   let minX = 0, minY = 0, maxX = Infinity, maxY = Infinity
-  for (const { size, drawing } of items) {
+  for (const { size, drawing, frame } of items) {
+    const largest = frame ? 20000 : 4096
     minX = Math.max(minX, (drawing ? 32 : 160) / size.width)
     minY = Math.max(minY, (drawing ? 32 : 78) / size.height)
-    maxX = Math.min(maxX, 4096 / size.width)
-    maxY = Math.min(maxY, 4096 / size.height)
+    maxX = Math.min(maxX, largest / size.width)
+    maxY = Math.min(maxY, largest / size.height)
   }
   if (proportional) {
     sx = sy = clamp(Math.abs(sx - 1) > Math.abs(sy - 1) ? sx : sy, Math.max(minX, minY), Math.min(maxX, maxY))
@@ -69,7 +70,9 @@ export function resize(items: Item[], corner: Corner, dx: number, dy: number, pr
 export function intersecting(items: Item[], start: Point, end: Point) {
   const left = Math.min(start.x, end.x), right = Math.max(start.x, end.x)
   const top = Math.min(start.y, end.y), bottom = Math.max(start.y, end.y)
-  return items.filter(({ layout: { x, y }, size: { width, height } }) =>
-    x + width / 2 >= left && x - width / 2 <= right && y + height / 2 >= top && y - height / 2 <= bottom)
+  // A frame must be enclosed, so a box drawn inside it selects only its contents.
+  return items.filter(({ frame, layout: { x, y }, size: { width, height } }) => frame
+    ? x - width / 2 >= left && x + width / 2 <= right && y - height / 2 >= top && y + height / 2 <= bottom
+    : x + width / 2 >= left && x - width / 2 <= right && y + height / 2 >= top && y - height / 2 <= bottom)
     .map(item => item.layout.id)
 }

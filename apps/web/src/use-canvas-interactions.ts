@@ -1,4 +1,5 @@
 import { attachedLines, contains, endAt, freeEnd, isAttached, shiftLine, type Connection, type End, type Target } from './canvas-arrows'
+import { dropInFrames, releaseOutside, withMembers } from './canvas-frames'
 import { drawingBox, type DrawingKind, type Drawing } from './canvas-drawings'
 import { useEffect, useRef, useState, type Dispatch, type PointerEvent, type SetStateAction } from 'react'
 import { layoutOf, lineChange, type Change, type HistoryDirection, type Layout } from './canvas-history'
@@ -13,7 +14,7 @@ type Gesture = {
   moved: boolean
 } & (
   | { kind: 'draw'; tool: DrawingKind }
-  | { kind: 'drag'; items: Item[]; corner?: Corner }
+  | { kind: 'drag'; items: Item[]; ids: string[]; corner?: Corner }
   | { kind: 'pan'; origin: CanvasView }
   | { kind: 'marquee'; previous: string[]; additive: boolean }
   | { kind: 'line'; grab: 'new' | 'first' | 'second' | 'both'; line?: Connection; from?: string }
@@ -30,7 +31,8 @@ function distance(a: Point, b: Point) {
 }
 
 export function useCanvasInteractions({ items, view, setView, open, closing, editable, onLayout, onHistory,
-  onClose, saveLine, objects, lines, fit, onOpen, drawings, createDrawing, editDrawing }: {
+  onClose, saveLine, objects, lines, fit, onOpen, drawings, createDrawing, editDrawing, wrapSelection }: {
+  wrapSelection: () => boolean
   drawings: Drawing[]
   createDrawing: (tool: DrawingKind, box: ReturnType<typeof drawingBox>) => Promise<string | undefined>
   editDrawing: (drawing: Drawing) => void
@@ -76,7 +78,11 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
   function removeDrawings() {
     if (!editable || !selectedDrawings.length || selectedDrawings.length !== chosen.length) return
     const attached = attachedLines(lines, new Set(selectedDrawings.map(item => item.id)))
-    void onLayout({ kind: 'drawing', before: selectedDrawings, after: [], lines: { before: attached, after: [] } }).then(ok => {
+    // Frames release their contents. Only the boundary goes away.
+    const removed = new Set(selectedDrawings.map(item => item.id))
+    const members = items.map(item => item.layout).filter(item => item.frameId && removed.has(item.frameId) && !removed.has(item.id))
+    void onLayout({ kind: 'drawing', before: selectedDrawings, after: [], lines: { before: attached, after: [] },
+      moves: { before: members, after: members.map(item => ({ ...item, frameId: null })) } }).then(ok => {
       if (ok) setSelection([])
     })
   }
@@ -189,9 +195,10 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
       pointer.current = { ...base, kind: 'line', grab: 'new', from: handle }
     } else if (!forcePan && !hand && !open && editable && !connectFrom && (card || corner)
       && (!touch || corner || selected.has(card!))) {
-      const moving = corner || selected.has(card!) ? chosen : items.filter(i => i.layout.id === card)
+      const ids = corner || selected.has(card!) ? selection : [card!]
+      const moving = corner ? chosen : withMembers(items, new Set(ids))
       if (!moving.length) return
-      pointer.current = { ...base, kind: 'drag', items: moving, corner }
+      pointer.current = { ...base, kind: 'drag', items: moving, ids, corner }
       if (!corner) return // Keep click and double-click on the card until the drag threshold.
     } else if (forcePan || hand || touch || open) {
       pointer.current = { ...base, kind: 'pan', origin: view }
@@ -205,7 +212,8 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
 
   function transform(g: Extract<Gesture, {kind: 'drag'}>, end: Point, shift: boolean) {
     const dx = (end.x - g.start.x) / view.scale, dy = (end.y - g.start.y) / view.scale
-    return g.corner ? resize(g.items, g.corner, dx, dy, shift) : translate(g.items, dx, dy, shift)
+    return g.corner ? releaseOutside(items, resize(g.items, g.corner, dx, dy, shift))
+      : dropInFrames(items, translate(g.items, dx, dy, shift))
   }
 
   // Alt or Option leaves an end where it is dropped.
@@ -239,7 +247,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
       suppressClick.current = true
       event.currentTarget.setPointerCapture(event.pointerId)
       if (g.kind === 'drag') {
-        setSelection(g.items.map(i => i.layout.id))
+        setSelection(g.ids)
         setSelectedLine(null)
       }
     }
@@ -263,9 +271,10 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
 
   function commit(original: Item[], after: Layout[]) {
     if (!editable || !original.length) return
-    const before = original.map(i => layoutOf(i.layout))
+    const known = new Map([...items, ...original].map(item => [item.layout.id, item.layout]))
+    const before = after.map(item => layoutOf(known.get(item.id)!))
     if (!before.some((s, i) => s.x !== after[i].x || s.y !== after[i].y ||
-      s.width !== after[i].width || s.height !== after[i].height)) return
+      s.width !== after[i].width || s.height !== after[i].height || s.frameId !== after[i].frameId)) return
     setPreview(after)
     void onLayout({ kind: 'layout', before, after }).finally(() => setPreview([]))
   }
@@ -358,6 +367,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
       else if (mod) return
       else if (key === '?') { space.current = false; setShortcuts(true) }
       else if (editable && (key === 'r' || key === 'o' || key === 't')) chooseTool(false, key === 'r' ? 'rectangle' : key === 'o' ? 'ellipse' : 'text')
+      else if (editable && key === 'f') { if (!wrapSelection()) chooseTool(false, 'frame') }
       else if (editable && key === 'a') chooseTool(false, 'arrow')
       else if (key === 'v' || key === 'h') chooseTool(key === 'h')
       else if (key === '1' || key === '2') fit(key === '2' ? selection : undefined)
@@ -377,7 +387,9 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
         const step = event.shiftKey ? 10 : 1
         const dx = key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0
         const dy = key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0
-        commit(chosen, event.altKey ? resize(chosen, 'se', dx, dy, false) : translate(chosen, dx, dy))
+        const moving = withMembers(items, selected)
+        if (event.altKey) commit(chosen, releaseOutside(items, resize(chosen, 'se', dx, dy, false)))
+        else commit(moving, dropInFrames(items, translate(moving, dx, dy)))
       } else return
       event.preventDefault()
     }

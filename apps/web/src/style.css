@@ -462,7 +462,8 @@ main.project-main { padding: 0; }
 }
 
 .canvas-document[data-full-screen] { position: fixed; z-index: 10; inset: 0; border: 0; border-radius: 0; }
-.project-canvas-page:has(.canvas-document[data-full-screen]) > :not(.project-canvas),
+.project-canvas-page:has(.canvas-document[data-full-screen]) > :not(.canvas-workspace),
+.canvas-workspace:has(.canvas-document[data-full-screen]) > :is(.explorer-panel, .explorer-toggle),
 .project-canvas:has(.canvas-document[data-full-screen]) > .canvas-tools { visibility: hidden; }
 .canvas-document-bar {
   position: relative;

@@ -1,9 +1,9 @@
 import { ActiveDraft, DraftCapture, Drafts } from './document-draft'
-import { useContext, useCallback, type CSSProperties, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useCallback, type CSSProperties, lazy, Suspense, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ReviewLink } from './project-visual-links'
 import { CanvasAction } from './canvas-action'
 import { animateDocument, phoneEditorQuery } from './document-motion'
-import { DocumentOutline, narrowOutlineQuery } from './document-outline'
+import { DocumentOutline, narrowOutlineQuery, type PaneTab } from './document-outline'
 import { DocumentPaneDivider, useDocumentPaneWidth } from './document-pane-divider'
 import { DocumentTitle } from './document-title'
 import type { Doc } from 'yjs'
@@ -22,7 +22,12 @@ export function repositoryLabel(source: Repository) {
   return source.pending ? 'Pending Git sync' : 'Git synced'
 }
 
+// Kept while switching between documents, so full screen and the side panel stay put.
+export type EditorView = { fullScreen: boolean; tab: PaneTab }
+
 type DocumentProps = {
+  view: RefObject<EditorView>
+  explorer: ReactNode
   userId: string
   card: DocumentCard
   documentsUrl: string
@@ -67,7 +72,7 @@ export function CanvasDocument(props: DocumentProps) {
   return <ActiveDraft.Provider value={capture}><OpenDocument {...props} /></ActiveDraft.Provider>
 }
 
-function OpenDocument({ card, documentsUrl, canEdit, canEditVisuals, onSaved, onClose, onSessionExpired, onUnsavedChange, onTitleUnsavedChange }: DocumentProps) {
+function OpenDocument({ view, explorer, card, documentsUrl, canEdit, canEditVisuals, onSaved, onClose, onSessionExpired, onUnsavedChange, onTitleUnsavedChange }: DocumentProps) {
   const capture = useContext(ActiveDraft)!
   const [linkMessage, setLinkMessage] = useState('')
   useEffect(() => {
@@ -100,7 +105,9 @@ function OpenDocument({ card, documentsUrl, canEdit, canEditVisuals, onSaved, on
   const historyTrigger = useRef<HTMLButtonElement>(null)
   const history = position !== null && live !== null
   const reviewing = Boolean(useContext(ReviewLink))
-  const [fullScreen, setFullScreen] = useState(reviewing)
+  const [fullScreen, setFullScreen] = useState(reviewing || view.current.fullScreen)
+  const [tab, setTab] = useState(view.current.tab)
+  useEffect(() => { view.current = { fullScreen, tab } }, [view, fullScreen, tab])
   const [onPhone, setOnPhone] = useState(() => window.matchMedia(phoneEditorQuery).matches)
   const [header, setHeader] = useState<HTMLDivElement | null>(null)
   const [diagramsOpen, setDiagramsOpen] = useState(reviewing || Boolean(capture.recovery?.drawing || capture.recovery?.mermaid))
@@ -183,6 +190,11 @@ function OpenDocument({ card, documentsUrl, canEdit, canEditVisuals, onSaved, on
     } else reopenRestored()
   }, [])
 
+  const historyReady = live !== null && !dirty && !titleDirty && notice !== 'draft'
+  function openHistory() {
+    setPosition(page.current?.scrollTop ?? 0)
+  }
+
   function closeHistory() {
     setPosition(null)
     requestAnimationFrame(() => historyTrigger.current?.focus({ preventScroll: true }))
@@ -239,8 +251,7 @@ function OpenDocument({ card, documentsUrl, canEdit, canEditVisuals, onSaved, on
           {repositoryLabel(card.repository)} · Text read only
         </small>}
         <div className="canvas-document-status" ref={setHeader} />
-        <CanvasAction ref={historyTrigger} icon="history" label="Revision history" disabled={!live || dirty || titleDirty || notice === 'draft'}
-          onClick={() => setPosition(page.current?.scrollTop ?? 0)} />
+        <CanvasAction ref={historyTrigger} icon="history" label="Revision history" disabled={!historyReady} onClick={openHistory} />
         <div className="document-share">
           <CanvasAction icon="copy" label="Copy document link" onClick={copyDocumentLink} />
           {linkMessage && <span role="status">{linkMessage}</span>}
@@ -265,7 +276,8 @@ function OpenDocument({ card, documentsUrl, canEdit, canEditVisuals, onSaved, on
             aria-expanded={outlineOpen} onClick={() => setOutlineOpen(open => !open)} />
         </div>}
         {expanded && <DocumentOutline page={page} sidebarOpen={outlineOpen} sheetOpen={sheetOpen}
-          onSheetClose={() => setSheetOpen(false)} />}
+          onSheetClose={() => setSheetOpen(false)} tab={tab} onTab={setTab} explorer={explorer}
+          onHistory={historyReady ? openHistory : undefined} />}
         {expanded && outlineOpen && <DocumentPaneDivider pane="outline" width={outlineWidth} onResize={setOutlineWidth} />}
         <div ref={page} className="canvas-document-page">
           <Suspense fallback={<p role="status">Loading editor…</p>}>

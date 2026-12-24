@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 const headingSelector = '.rich-document :is(h1, h2, h3, h4, h5, h6)'
 function readingInset(scroller: HTMLElement) {
@@ -23,7 +23,13 @@ function editorScale(scroller: HTMLElement) {
   return transform && transform !== 'none' ? new DOMMatrixReadOnly(transform).d : 1
 }
 
-export function DocumentOutline({ page, sidebarOpen, sheetOpen, onSheetClose }: {
+export type PaneTab = 'documents' | 'outline'
+
+export function DocumentOutline({ page, sidebarOpen, sheetOpen, onSheetClose, tab, onTab, explorer, onHistory }: {
+  tab: PaneTab
+  onTab: (tab: PaneTab) => void
+  explorer: ReactNode
+  onHistory?: () => void
   page: RefObject<HTMLDivElement | null>
   sidebarOpen: boolean
   sheetOpen: boolean
@@ -140,20 +146,29 @@ export function DocumentOutline({ page, sidebarOpen, sheetOpen, onSheetClose }: 
     </nav>
   }
 
+  const heading = tab === 'outline' ? 'On this page' : 'Documents'
+  const tabs = <div className="document-pane-tabs" role="group" aria-label="Side panel">
+    <button type="button" aria-pressed={tab === 'documents'} onClick={() => onTab('documents')}>Documents</button>
+    <button type="button" aria-pressed={tab === 'outline'} onClick={() => onTab('outline')}>Outline</button>
+    <button type="button" disabled={!onHistory} onClick={() => { onSheetClose(); onHistory?.() }}>History</button>
+  </div>
+
   return (
     <>
       <aside className="document-outline document-outline-sidebar" hidden={!sidebarOpen}>
-        <h2>On this page</h2>
-        {navigation(false)}
+        <h2>{heading}</h2>
+        {tabs}
+        {tab === 'outline' ? navigation(false) : explorer}
       </aside>
       <dialog ref={dialog} className="document-outline document-outline-sheet" aria-label="Contents"
         onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation() }}
         onCancel={(event) => { event.preventDefault(); onSheetClose() }}>
         <header>
-          <h2>On this page</h2>
+          <h2>{heading}</h2>
           <button type="button" autoFocus onClick={onSheetClose}>Close contents</button>
         </header>
-        {navigation(true)}
+        {tabs}
+        {tab === 'outline' ? navigation(true) : sheetOpen && explorer}
       </dialog>
     </>
   )

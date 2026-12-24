@@ -3,10 +3,11 @@ import { connectionPayload, type Connection } from './canvas-arrows'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CanvasAction } from './canvas-action'
 import { ProjectVisualLinks, ReviewLink } from './project-visual-links'
+import { DocumentExplorer, ExplorerPanel, useExplorer } from './document-explorer'
 import { DocumentSearch } from './document-search'
-import { CanvasDocument, type DocumentCard } from './canvas-document'
+import { CanvasDocument, type DocumentCard, type EditorView } from './canvas-document'
 import type { CanvasCard } from './canvas-layout'
-import { CanvasHistory, type Change, type HistoryDirection, type Receipt } from './canvas-history'
+import { CanvasHistory, layoutPayload, type Change, type HistoryDirection, type Receipt } from './canvas-history'
 import { CanvasViewport, type CanvasViewportHandle } from './canvas-viewport'
 
 type Project = { name: string; role: 'view' | 'edit'; documents: CanvasCard[]; drawings: Drawing[]; connections: Connection[] }
@@ -29,6 +30,11 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   const [missingDocument, setMissingDocument] = useState(false)
   const [revealId, setRevealId] = useState<string | null>(null)
   const viewport = useRef<CanvasViewportHandle>(null)
+  const editorView = useRef<EditorView>({ fullScreen: false, tab: 'outline' })
+  const locateNext = useRef<string | null>(null)
+  const explorer = useExplorer(`docenv.explorer:${userId}/${projectId}`)
+  const [hintedId, setHintedId] = useState<string | null>(null)
+  const [hoveredCard, setHoveredCard] = useState<string | null>(null)
   const [closingDocument, setClosingDocument] = useState(false)
   const [unsavedBody, setUnsavedBody] = useState(false)
   const [unsavedTitle, setUnsavedTitle] = useState(false)
@@ -52,6 +58,10 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     url.searchParams.delete('document')
     window.history.replaceState(window.history.state, '', url)
     setOpenDocumentId(null)
+    editorView.current = { fullScreen: false, tab: 'outline' }
+    const target = locateNext.current
+    locateNext.current = null
+    if (target) requestAnimationFrame(() => viewport.current?.locate(target))
     if (reviewLink) {
       setReviewLink(null)
       setReviewOpen(true)
@@ -214,10 +224,11 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       if (change.kind === 'drawing') {
         url += '/canvas/drawings'
         body = JSON.stringify({ drawings: drawingPayload(change.before, change.after),
-          connections: connectionPayload(change.lines?.before ?? [], change.lines?.after ?? []) })
+          connections: connectionPayload(change.lines?.before ?? [], change.lines?.after ?? []),
+          moves: layoutPayload(change.moves?.before ?? [], change.moves?.after ?? []) })
       } else {
         url += '/canvas/positions'
-        body = JSON.stringify(change.after.map((item, i) => ({ ...item, version: change.before[i].version })))
+        body = JSON.stringify(layoutPayload(change.before, change.after))
       }
       const response = await fetch(url, {
         method: 'PUT', body, headers: { Prefer: 'return=representation', 'Content-Type': 'application/json' },
@@ -254,6 +265,43 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     const action = history[direction].at(-1)
     if (action) void saveLayout(action, direction)
   }
+
+  function browseTo(id: string) {
+    setHintedId(null)
+    if (explorer.phone) explorer.setOpen(false)
+    if (creating || closingDocument || id === openDocumentId) return
+    if (unsaved && !window.confirm('Leave this document with unsaved changes?')) return
+    setUnsavedBody(false)
+    setUnsavedTitle(false)
+    setReviewLink(null)
+    setRevealId(id)
+    openCard(id)
+  }
+
+  // Return from the editor first, keeping its unsaved changes check.
+  function locate(id: string) {
+    setHintedId(null)
+    if (explorer.phone) explorer.setOpen(false)
+    if (!openDocumentId) return viewport.current?.locate(id)
+    if (closingDocument || (unsaved && !window.confirm('Leave this document with unsaved changes?'))) return
+    locateNext.current = id
+    setClosingDocument(true)
+  }
+
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'b' || event.isComposing) return
+      if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable], dialog') || document.querySelector('dialog[open], [data-full-screen]')) return
+      event.preventDefault()
+      explorer.setOpen(!explorer.open)
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  })
+
+  const documentList = canvas.status === 'ready' && <DocumentExplorer explorer={explorer} documents={canvas.documents}
+    frames={canvas.drawings.filter(item => item.kind === 'frame')} activeId={openDocumentId} hoveredId={hoveredCard}
+    onHover={setHintedId} onOpen={browseTo} onLocate={locate} />
 
   const createButton = canvas.status === 'ready' && canvas.role === 'edit' && (
     <button className="primary-action" type="button" disabled={creating || !!openDocument} onClick={createDocument}>
@@ -314,7 +362,9 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
             }} />}
           {missingDocument && <p className="canvas-error" role="alert">This document is unavailable in this project.</p>}
           {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
-          <CanvasViewport ref={viewport} userId={userId} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} drawings={canvas.drawings} connections={canvas.connections} canEdit={canvas.role === 'edit'}
+          <div className="canvas-workspace">
+          <ExplorerPanel explorer={explorer}>{documentList}</ExplorerPanel>
+          <CanvasViewport ref={viewport} hintedId={openDocumentId ? null : hintedId} onHover={setHoveredCard} userId={userId} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} drawings={canvas.drawings} connections={canvas.connections} canEdit={canvas.role === 'edit'}
             busy={layoutBusy} onLayout={saveLayout} onHistory={replay}
             canUndo={!!history.undo.length} canRedo={!!history.redo.length} onNotice={setLayoutError}
             openId={openDocumentId} revealId={revealId} onOpen={(id) => {
@@ -323,12 +373,13 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
             closing={closingDocument} onClosed={finishClosingDocument} emptyAction={createButton || undefined}>
             {openDocument && (
               <ReviewLink.Provider value={reviewLink}>
-                <CanvasDocument userId={userId} key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
+                <CanvasDocument view={editorView} explorer={documentList} userId={userId} key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
                   canEdit={canvas.role === 'edit' && !openDocument.repository} canEditVisuals={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}
                   onSessionExpired={onSessionExpired} onUnsavedChange={setUnsavedBody} onTitleUnsavedChange={setUnsavedTitle} />
               </ReviewLink.Provider>
             )}
           </CanvasViewport>
+          </div>
         </>
       )}
     </section>

@@ -2,15 +2,21 @@ import type { Drawing } from './canvas-drawings'
 import type { Connection } from './canvas-arrows'
 import type { CanvasCard } from './canvas-layout'
 
-export type Layout = Pick<CanvasCard, 'id' | 'version' | 'x' | 'y' | 'width' | 'height'>
+export type Layout = Pick<CanvasCard, 'id' | 'version' | 'x' | 'y' | 'width' | 'height' | 'frameId'>
 export type Change =
-  | { kind: 'drawing'; before: Drawing[]; after: Drawing[]; lines?: { before: Connection[]; after: Connection[] } }
+  | { kind: 'drawing'; before: Drawing[]; after: Drawing[]; lines?: { before: Connection[]; after: Connection[] }
+    moves?: { before: Layout[]; after: Layout[] } }
   | { kind: 'layout'; before: Layout[]; after: Layout[] }
 export type HistoryDirection = 'undo' | 'redo'
 export type Receipt = { versions: { id: string; version: string }[] }
 
-export function layoutOf({ id, version, x, y, width, height }: Layout): Layout {
-  return { id, version, x, y, width, height }
+// Pair every new position with the version it replaces.
+export function layoutPayload(before: Layout[], after: Layout[]) {
+  return after.map((item, i) => ({ ...item, version: before[i].version }))
+}
+
+export function layoutOf({ id, version, x, y, width, height, frameId }: Layout): Layout {
+  return { id, version, x, y, width, height, frameId }
 }
 
 // One step can remove or restore drawings together with their attached arrows.
@@ -39,13 +45,14 @@ export class CanvasHistory {
     const inverse: Change = change.kind === 'layout'
       ? { kind: 'layout', after: change.before, before: change.after.map(stamp) }
       : { kind: 'drawing', after: change.before, before: change.after.map(stamp),
-        ...(change.lines && { lines: { after: change.lines.before, before: change.lines.after.map(stamp) } }) }
+        ...(change.lines && { lines: { after: change.lines.before, before: change.lines.after.map(stamp) } }),
+        ...(change.moves && { moves: { after: change.moves.before, before: change.moves.after.map(stamp) } }) }
     if (direction) this[direction].pop()
     else this.redo.length = 0
     // An intervening action can involve only a subset of an earlier group.
     if (replacements.size) {
       for (const action of [...this.undo, ...this.redo]) {
-        const lines = action.kind === 'drawing' && action.lines ? [...action.lines.before, ...action.lines.after] : []
+        const lines = action.kind === 'drawing' ? [action.lines, action.moves].flatMap(part => part ? [...part.before, ...part.after] : []) : []
         for (const state of [...action.before, ...action.after, ...lines]) {
           state.version = replacements.get(state.version) ?? state.version
         }
