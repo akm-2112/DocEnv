@@ -137,3 +137,20 @@
 @media (hover: none) and (pointer: coarse) {
   .canvas-menu kbd { display: none; }
 }
+
+.canvas-offline {
+  position: absolute;
+  z-index: 6;
+  top: 0.75rem;
+  left: 50%;
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.canvas-error button { margin-left: 0.75rem; }

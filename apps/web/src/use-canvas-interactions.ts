@@ -39,7 +39,7 @@ function distance(a: Point, b: Point) {
   return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
 }
 
-export function useCanvasInteractions({ items, view, setView, open, closing, editable, onLayout, onHistory,
+export function useCanvasInteractions({ items, view, setView, open, closing, editable, canFinish, canDraw, onLayout, onHistory,
   onClose, saveLine, objects, lines, fit, reset100, onOpen, drawings, createDrawing, editDrawing, wrapSelection, snap, arrange, createDocument, clipboard, onLongPress }: {
   clipboard: Record<'copy' | 'cut' | 'paste' | 'duplicate', () => boolean>
   onLongPress: (target: Element, at: Point) => void
@@ -56,6 +56,10 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
   open: boolean
   closing: boolean
   editable: boolean
+  // A gesture that began before the connection dropped still reports its change.
+  canFinish: boolean
+  // Drawing can start while an earlier change is still saving.
+  canDraw: boolean
   onLayout: (action: Change) => Promise<boolean>
   onHistory: (direction: HistoryDirection) => void
   onClose: () => void
@@ -220,7 +224,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     const base = { pointerId, start, moved: false }
     const forcePan = space.current || event.button === 1
     if (!card && !handle && !corner && !open) event.currentTarget.focus({ preventScroll: true })
-    if (!forcePan && editable && drawingTool) {
+    if (!forcePan && drawingTool && (drawingTool === 'document' ? editable : canDraw)) {
       event.preventDefault()
       if (drawingTool === 'document') {
         pointer.current = { ...base, kind: 'place' }
@@ -317,7 +321,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
 
   function finishDrawing(tool: DrawingKind, box: Box) {
     if (!locked) chooseTool(false)
-    if (editable) void createDrawing(tool, box).then(id => {
+    if (canFinish) void createDrawing(tool, box).then(id => {
       if (id && !locked) selectCard(id, false)
     })
   }
@@ -388,7 +392,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
   }
 
   function commit(original: Item[], after: Layout[]) {
-    if (!editable || !original.length) return
+    if (!canFinish || !original.length) return
     const known = new Map([...items, ...original].map(item => [item.layout.id, item.layout]))
     const before = after.map(item => layoutOf(known.get(item.id)!))
     if (!before.some((s, i) => s.x !== after[i].x || s.y !== after[i].y ||
@@ -432,7 +436,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
       if (!g.moved) return // A click selects. The arrow tool waits for a drag.
       const { line, first, second } = dragLine(g, local(event), event.altKey)
       const source = objects.find(item => item.id === g.from)
-      if (!editable || (source && contains(source, world(local(event))))) return setLineDraft(null)
+      if (!canFinish || (source && contains(source, world(local(event))))) return setLineDraft(null)
       setLineDraft({ line, first, second })
       if (!line && !locked) leaveTool()
       void saveLine(line, first, second).then(id => {
@@ -487,7 +491,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
         if (target.closest('button,[role=button]')) return
       } else if (pointer.current || pinch.current || (event.altKey && (!key.startsWith('arrow') || mod))) return
       else if (mod && key === 'a') { setSelection(items.map(i => i.layout.id)); setSelectedLine(null) }
-      else if (mod && key === 'z') { if (editable) onHistory(event.shiftKey ? 'redo' : 'undo') }
+      else if (mod && key === 'z') { if (canDraw) onHistory(event.shiftKey ? 'redo' : 'undo') }
       else if (event.code === 'BracketRight' || event.code === 'BracketLeft') {
         if (event.shiftKey || !editable || !chosen.length) return
         const up = event.code === 'BracketRight'
@@ -498,7 +502,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
         if (!clipboard[key === 'c' ? 'copy' : key === 'x' ? 'cut' : key === 'v' ? 'paste' : 'duplicate']() && key !== 'd') return
       } else if (mod) return
       else if (key === '?') { space.current = false; setShortcuts(true) }
-      else if (editable && (key === 'r' || key === 'o' || key === 't')) chooseTool(false, key === 'r' ? 'rectangle' : key === 'o' ? 'ellipse' : 'text')
+      else if (canDraw && (key === 'r' || key === 'o' || key === 't')) chooseTool(false, key === 'r' ? 'rectangle' : key === 'o' ? 'ellipse' : 'text')
       else if (editable && key === 'd') chooseTool(false, 'document')
       else if (key === 'enter' && editable && drawingTool && drawingTool !== 'arrow' && !target.closest('button')) {
         const middle = world({ x: 0, y: 0 })
@@ -506,7 +510,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
         else finishDrawing(drawingTool, drawingBox(drawingTool, middle))
       }
       else if (editable && key === 'f') { if (!wrapSelection()) chooseTool(false, 'frame') }
-      else if (editable && key === 'a') chooseTool(false, 'arrow')
+      else if (canDraw && key === 'a') chooseTool(false, 'arrow')
       else if (key === 'v' || key === 'h') chooseTool(key === 'h')
       else if (key === '1' || key === '2') fit(key === '2' ? selection : undefined)
       else if (key === '0') reset100()

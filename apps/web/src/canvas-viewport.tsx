@@ -31,7 +31,7 @@ export type CanvasViewportHandle = {
   locate: (id: string) => void
 }
 
-export function CanvasViewport({ ref, userId, viewKey, documents, drawings, connections, canEdit, busy, onLayout, onHistory, canUndo, canRedo, onNotice, hintedId, onHover, onCreateDocument,
+export function CanvasViewport({ ref, userId, viewKey, documents, drawings, connections, canEdit, busy, offline, onLayout, onHistory, canUndo, canRedo, onNotice, hintedId, onHover, onCreateDocument,
   openId, revealId, onOpen, onClose, closing, onClosed, emptyAction, children }: {
   ref: Ref<CanvasViewportHandle>
   userId: string
@@ -41,7 +41,9 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
   connections: Connection[]
   canEdit: boolean
   busy: boolean
-  onLayout: (change: Change) => Promise<boolean>
+  offline: boolean
+  // Label editors keep their own text and retry.
+  onLayout: (change: Change, ownRetry?: boolean) => Promise<boolean>
   onHistory: (direction: HistoryDirection) => void
   canUndo: boolean
   canRedo: boolean
@@ -262,7 +264,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     const framed = drawings.some(item => item.id === opened.frameId) ? opened : { ...opened, frameId: null }
     const change = labelChange(framed, drawings.find(item => item.id === opened.id), label, opened.kind === 'frame' ? 0 : height, replace)
     if (typeof change === 'string') return change
-    if (!await onLayout({ kind: 'drawing', before: change.before, after: [change.after] })) return 'failed'
+    if (!await onLayout({ kind: 'drawing', before: change.before, after: [change.after] }, true)) return 'failed'
     if (keyboard && !interactions.locked) interactions.selectCard(opened.id, false)
     return 'saved'
   }
@@ -308,7 +310,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     drawings, createDrawing, editDrawing: openEditor, wrapSelection, snap, arrange: arrangeSelection, createDocument: onCreateDocument,
     reset100: () => glideTo(initialView), onLongPress: openMenu,
     clipboard: { copy: () => !!copySelection(), cut: cutSelection, paste: () => pasteCopy(), duplicate: duplicateSelection },
-    items, view, setView, open: !!openId, closing, editable: canEdit && !busy && !openId,
+    items, view, setView, open: !!openId, closing, editable: canEdit && !busy && !openId, canFinish: canEdit && !openId, canDraw: canEdit && !openId && !offline,
     onLayout, onHistory, onOpen, fit: fitToView, saveLine, lines: connections,
     // The last object is on top.
     objects: [...items.filter(item => item.frame), ...items.filter(item => !item.frame)
@@ -712,7 +714,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
               const latest = connections.find(item => item.id === id)
               if (!latest) return Promise.resolve(false)
               if (text === (latest.label ?? '')) return Promise.resolve(true)
-              return onLayout(lineChange([latest], [{ ...latest, label: text || null }]))
+              return onLayout(lineChange([latest], [{ ...latest, label: text || null }]), true)
             }} />
         })}
       </div>
@@ -752,11 +754,11 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
         {canEdit && <>
           <span className="tool-divider" />
           <CanvasAction icon="document" label="Document (D)" aria-pressed={drawingTool === 'document'} disabled={busy} onClick={() => chooseTool(false, 'document')} />
-          {drawingTools.map((kind, i) => <CanvasAction key={kind} icon={kind}
+          {drawingTools.map((kind, i) => <CanvasAction disabled={offline} key={kind} icon={kind}
             label={['Rectangle (R)', 'Ellipse (O)', 'Text (T)'][i]} aria-pressed={drawingTool === kind}
             data-locked={drawingTool === kind && locked || undefined}
             onClick={() => chooseTool(false, kind)} onDoubleClick={() => chooseTool(false, kind, true)} />)}
-          <CanvasAction icon="arrow" label="Arrow (A)" aria-pressed={drawingTool === 'arrow'} data-locked={drawingTool === 'arrow' && locked || undefined}
+          <CanvasAction disabled={offline} icon="arrow" label="Arrow (A)" aria-pressed={drawingTool === 'arrow'} data-locked={drawingTool === 'arrow' && locked || undefined}
             onClick={() => chooseTool(false, 'arrow')} onDoubleClick={() => chooseTool(false, 'arrow', true)} />
           <CanvasAction icon="frame" label={selection.some(item => !item.frame) ? 'Frame selection (F)' : 'Frame (F)'} aria-pressed={drawingTool === 'frame'} data-locked={drawingTool === 'frame' && locked || undefined}
             disabled={busy} onClick={() => { if (!wrapSelection()) chooseTool(false, 'frame') }} onDoubleClick={() => { if (drawingTool === 'frame') chooseTool(false, 'frame', true) }} />

@@ -81,6 +81,9 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   const [createError, setCreateError] = useState('')
   const [layoutBusy, setLayoutBusy] = useState(false)
   const [layoutError, setLayoutError] = useState('')
+  const [offline, setOffline] = useState(false)
+  // A change that did not reach the server. Its versions protect newer work on retry.
+  const [failed, setFailed] = useState<{ change: Change; direction?: HistoryDirection } | null>(null)
   const refreshCanvas = useRef<() => void | Promise<void>>(() => {})
   const projectUrl = `/api/projects/${encodeURIComponent(projectId)}`
   const documentsUrl = `${projectUrl}/documents`
@@ -90,6 +93,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     let request: AbortController | undefined
     let stream: EventSource | undefined
     let retryStream: number | undefined
+    let retryLoad: number | undefined
 
     function closeStream() {
       window.clearTimeout(retryStream)
@@ -117,8 +121,11 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
 
     async function loadProject(initial = false) {
       request?.abort()
+      window.clearTimeout(retryLoad)
       const current = new AbortController()
       request = current
+      let late = false
+      const deadline = window.setTimeout(() => { late = true; current.abort() }, 20_000)
       try {
         const response = await fetch(projectUrl, { signal: current.signal })
         if (current.signal.aborted) return
@@ -137,6 +144,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
         const project: Project = await response.json()
         if (current.signal.aborted) return
         setCanvas({ ...project, status: 'ready' })
+        setOffline(false)
         if (initial) {
           const requested = new URLSearchParams(window.location.search).get('document')
           if (requested !== null) {
@@ -150,7 +158,12 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
           connectStream()
         }
       } catch {
-        if (initial && !current.signal.aborted) setCanvas({ status: 'error' })
+        if (current.signal.aborted && !late) return
+        if (initial) return setCanvas({ status: 'error' })
+        setOffline(true)
+        retryLoad = window.setTimeout(() => void refresh(), 3_000)
+      } finally {
+        window.clearTimeout(deadline)
       }
     }
 
@@ -167,9 +180,16 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     }
 
     refreshCanvas.current = refresh
+    // The network can drop while a local server still answers, so ask the server.
+    const checkNetwork = () => { if (stream) void refresh() }
+    window.addEventListener('online', checkNetwork)
+    window.addEventListener('offline', checkNetwork)
     void loadProject(true)
     return () => {
       refreshCanvas.current = () => {}
+      window.removeEventListener('online', checkNetwork)
+      window.removeEventListener('offline', checkNetwork)
+      window.clearTimeout(retryLoad)
       closeStream()
       request?.abort()
     }
@@ -195,6 +215,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       }
       if (response.status === 403) {
         setCreateError('Edit access is required.')
+        refreshCanvas.current()
         return
       }
       if (!response.ok) throw new Error('Document creation failed')
@@ -221,13 +242,37 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   }, [])
 
   const [history] = useState(() => new CanvasHistory())
-  const saving = useRef(false)
+  const saving = useRef<Promise<unknown> | null>(null)
 
-  async function saveLayout(change: Change, direction?: HistoryDirection) {
-    if (saving.current || canvas.status !== 'ready' || canvas.role !== 'edit') return false
-    saving.current = true
+  type SaveOptions = { ownRetry?: boolean; again?: boolean }
+  // New arrows and drawings do not depend on earlier versions, so they wait for
+  // the save in progress. Anything else would act on outdated items.
+  async function saveLayout(change: Change, direction?: HistoryDirection, options: SaveOptions = {}) {
+    const lines = change.kind === 'drawing' ? change.lines : undefined
+    const adds = !direction && change.kind === 'drawing' && !change.before.length && !change.moves?.before.length && !lines?.before.length
+    while (adds && saving.current) await saving.current
+    if (saving.current) return false
+    const save = sendLayout(change, direction, options)
+    saving.current = save
+    try {
+      return await save
+    } finally {
+      saving.current = null
+      setLayoutBusy(false)
+    }
+  }
+
+  async function sendLayout(change: Change, direction?: HistoryDirection, { ownRetry = false, again = false }: SaveOptions = {}) {
+    if (canvas.status !== 'ready' || canvas.role !== 'edit') return false
+    const parts = change.kind === 'layout' ? [change.after]
+      : [change.before, change.after, change.lines?.before ?? [], change.lines?.after ?? [], change.moves?.after ?? []]
+    if (parts.some(part => part.length > 1000)) {
+      setLayoutError('Change up to 1,000 items at a time.')
+      return false
+    }
     setLayoutBusy(true)
     setLayoutError('')
+    setFailed(null)
     try {
       let url = projectUrl
       let body: string
@@ -242,6 +287,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       }
       const response = await fetch(url, {
         method: 'PUT', body, headers: { Prefer: 'return=representation', 'Content-Type': 'application/json' },
+        signal: AbortSignal.timeout(15_000),
       })
       if (response.status === 401) {
         onSessionExpired()
@@ -249,12 +295,14 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       }
       if (response.status === 403) {
         setLayoutError('Edit access is required to change the canvas.')
+        await refreshCanvas.current()
         return false
       }
       if (response.status === 409 || response.status === 404) {
         if (direction) history[direction].pop()
         setLayoutError(direction ? 'This item changed. The history step was skipped to protect newer work.'
-          : 'This item changed. Review the latest canvas before trying again.')
+          : again ? 'This item changed, or your change was already saved. Check the latest canvas.'
+            : 'This item changed. Review the latest canvas before trying again.')
         await refreshCanvas.current()
         return false
       }
@@ -263,15 +311,17 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       await refreshCanvas.current()
       return true
     } catch {
-      setLayoutError('Couldn’t save the canvas change. Try again.')
+      setLayoutError('Couldn’t save the canvas change.')
+      if (!ownRetry) setFailed({ change, direction })
+      // Show what was saved, and find out whether the server still answers.
+      void refreshCanvas.current()
       return false
-    } finally {
-      saving.current = false
-      setLayoutBusy(false)
     }
   }
 
-  function replay(direction: HistoryDirection) {
+  async function replay(direction: HistoryDirection) {
+    // Undo the change that is still saving, not the one before it.
+    while (saving.current) await saving.current
     const action = history[direction].at(-1)
     if (action) void saveLayout(action, direction)
   }
@@ -314,7 +364,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     onHover={setHintedId} onOpen={browseTo} onLocate={locate} />
 
   const createButton = canvas.status === 'ready' && canvas.role === 'edit' && (
-    <button className="primary-action" type="button" disabled={creating || !!openDocument} onClick={() => void createDocument()}>
+    <button className="primary-action" type="button" disabled={creating || offline || !!openDocument} onClick={() => void createDocument()}>
       {creating ? 'Creating…' : 'Create document'}
     </button>
   )
@@ -372,11 +422,16 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
               openCard(id)
             }} />}
           {missingDocument && <p className="canvas-error" role="alert">This document is unavailable in this project.</p>}
-          {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
+          {(createError || layoutError) && <p className="canvas-error" role="alert">
+            {createError || layoutError}
+            {failed && <button type="button" disabled={offline || layoutBusy}
+              onClick={() => void saveLayout(failed.change, failed.direction, { again: true })}>Try again</button>}
+          </p>}
           <div className="canvas-workspace">
+          {offline && !openDocument && <p className="canvas-offline" role="status">Connection lost. Reconnecting…</p>}
           <ExplorerPanel explorer={explorer}>{documentList}</ExplorerPanel>
           <CanvasViewport ref={viewport} hintedId={openDocumentId ? null : hintedId} onHover={setHoveredCard} onCreateDocument={at => void createDocument(at)} userId={userId} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} drawings={canvas.drawings} connections={canvas.connections} canEdit={canvas.role === 'edit'}
-            busy={layoutBusy} onLayout={saveLayout} onHistory={replay}
+            busy={layoutBusy || offline} offline={offline} onLayout={(change, ownRetry) => saveLayout(change, undefined, { ownRetry })} onHistory={replay}
             canUndo={!!history.undo.length} canRedo={!!history.redo.length} onNotice={setLayoutError}
             openId={openDocumentId} revealId={revealId} onOpen={(id) => {
               if (!creating) openCard(id)
