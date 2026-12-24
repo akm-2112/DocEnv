@@ -149,4 +149,8 @@ To change arrows, send `{drawings, connections}` to the same endpoint. Each conn
 
 Removing a drawing must list its attached connections in the same request. If the request misses one, such as an arrow a teammate just added, nothing changes and the response is 409.
 
+Apply migration 024 before starting an API with frames. It adds frame membership and document update times. Deploy the API and web client together. A frame is a drawing with `kind: "frame"`, a one-line name of 1–120 characters and sides up to 20,000 units. Documents and drawings report `frameId`, which is null outside a frame. Documents also report `createdAt` and `updatedAt`. Canvas moves do not change `updatedAt`.
+
+The positions route accepts an optional `frameId` to join a frame, or null to leave one. Omit it to keep the current frame. A target that is not a frame returns 409. To create or remove a frame together with its membership changes, add `moves` to `{drawings, connections}` with rows in the positions format. Removing a frame must list every member. If one is missing, nothing changes and the response is 409.
+
 A drawing contains kind, integer center x/y, width, height, zIndex, plain label and a validated named style. Rectangles, ellipses and text use 32–4096 units per side. Position batches can include cards and drawings together. Document cards retain their previous minimums and automatic sizing. Drawing changes never grant document access.

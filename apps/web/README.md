@@ -33,7 +33,11 @@ Choose **Arrow** (A) and drag between two objects, or drag the blue handle of a 
 
 Two objects share one connection, so change its direction instead of adding a second. Lines from earlier versions stay undirected. Deleting a shape removes its arrows, and one undo restores them together. An arrow with a free end can be dragged on its own, but does not join a group selection yet. Apply migration 023 first.
 
-In full screen, **On this page** lists the current document’s headings and highlights the section you’re reading. Select a heading to jump to it. On narrow screens, **Contents** opens the same outline in a bottom sheet.
+Choose **Frame** (F) and draw a boundary, or select items first and press F to frame them. Type its name and press Enter. Drag the title or border to move the frame with everything inside. Drop an item into a frame to add it and drag it out to remove it. An item belongs to the frame that contains its center. If frames overlap, the top one wins. Frames do not nest. Making a frame smaller releases items left outside, and making it larger adds nothing by itself. Removing a frame keeps its contents, and one undo restores the group. Free arrows do not move with a frame yet. Apply migration 024 first.
+
+Open the document list with the button at the left edge or Ctrl/Cmd + B. Browse by frame or as one flat list, sort by name or date, and filter by document or frame name. Select a document to open it, a frame name to show it, or the target icon to find a document on the canvas. Drag the list's edge to resize it. These choices are kept in this browser for each account and project. In the full-screen editor, the left panel has the same list beside **Outline** and **History**.
+
+In full screen, the **Outline** tab lists the current document’s headings and highlights the section you’re reading. Select a heading to jump to it. On narrow screens, **Contents** opens the same outline in a bottom sheet.
 
 Editors can drag cards to place them. Select a line and choose **Remove connection** to unlink two objects without removing them. Teammates viewing the project see saved document cards, titles, positions, and connections update automatically. Card positions sync when you drop them. Pan and zoom control only your own view.
 
