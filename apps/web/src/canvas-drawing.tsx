@@ -1,6 +1,7 @@
 import './canvas-drawing.css'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { CanvasAction } from './canvas-action'
+import type { ArrangeStep } from './canvas-stack'
 import { colors, type Drawing, type DrawingStyle } from './canvas-drawings'
 import type { Box } from './canvas-transform'
 
@@ -122,7 +123,9 @@ export function useFormatBar(anchor: Box) {
     const host = node.parentElement!
     function place() {
       const left = (host.clientWidth - node.offsetWidth) / 2 + anchor.x
-      const top = host.clientHeight / 2 + anchor.y - anchor.height / 2 - node.offsetHeight - 20
+      const above = host.clientHeight / 2 + anchor.y - anchor.height / 2 - node.offsetHeight - 20
+      // Stay off an object at the top edge, so it can still be double-clicked.
+      const top = above >= 8 ? above : host.clientHeight / 2 + anchor.y + anchor.height / 2 + 20
       node.style.left = Math.max(8, Math.min(left, host.clientWidth - node.offsetWidth - 8)) + 'px'
       node.style.top = Math.max(8, Math.min(top, host.clientHeight - node.offsetHeight - 90)) + 'px'
       node.dataset.above = String(top > 98)
@@ -154,7 +157,50 @@ export function useFormatBar(anchor: Box) {
   return { bar, menu, setMenu, toggle }
 }
 
-export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove }: {
+const arrangements = [
+  ['front', 'front', 'Bring to front (])'],
+  ['forward', 'forward', 'Bring forward'],
+  ['backward', 'backward', 'Send backward'],
+  ['back', 'to-back', 'Send to back ([)'],
+] as const
+
+function ArrangeOptions({ pick }: { pick: (step: ArrangeStep) => void }) {
+  return arrangements.map(([step, icon, label]) => <CanvasAction key={step} icon={icon} label={label} onClick={() => pick(step)} />)
+}
+
+// Actions for a selection that includes documents.
+export function SelectionActions({ document, anchor, busy, canEdit, connecting, arrange, connect, frame, open, copyLink }: {
+  document: { id: string; title: string } | null
+  anchor: Box
+  busy: boolean
+  canEdit: boolean
+  connecting: boolean
+  arrange: (step: ArrangeStep) => void
+  connect: () => void
+  frame: (() => void) | null
+  open: () => void
+  copyLink: () => Promise<boolean>
+}) {
+  const { bar, menu, toggle } = useFormatBar(anchor)
+  const [copied, setCopied] = useState(false)
+  return <div ref={bar} className="drawing-format" role="group" aria-label="Selection actions">
+    <fieldset disabled={busy}>
+      {document && <>
+        <CanvasAction icon="full-screen" label="Open document" onClick={open} />
+        <CanvasAction icon={copied ? 'check' : 'link'} label={copied ? 'Link copied' : 'Copy link'} onClick={() => void copyLink().then(setCopied)} />
+      </>}
+      {canEdit && <>
+        {document && <CanvasAction icon="arrow" label={connecting ? 'Choose the other item, or cancel' : 'Connect to another item'} aria-pressed={connecting} onClick={connect} />}
+        {frame && <CanvasAction icon="frame" label="Frame selection (F)" onClick={frame} />}
+        <CanvasAction icon="layers" label="Arrange" {...toggle('Arrange')} />
+      </>}
+    </fieldset>
+    {menu && <fieldset className="drawing-options" disabled={busy} aria-label="Arrange options"><ArrangeOptions pick={arrange} /></fieldset>}
+  </div>
+}
+
+export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove, arrange }: {
+  arrange: (step: ArrangeStep) => void
   drawings: Drawing[]
   anchor: Box
   busy: boolean
@@ -184,11 +230,13 @@ export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove }: {
       <CanvasAction icon="bold" label="Bold" aria-pressed={style.bold} onClick={() => update({ bold: !style.bold })} />
       <CanvasAction icon={style.align} label="Alignment" {...toggle('Alignment')} />
       </>}
+      <CanvasAction icon="layers" label="Arrange" {...toggle('Arrange')} />
       {drawings.length === 1 && <CanvasAction icon="edit" label={frames ? 'Rename frame' : 'Edit text'} onClick={edit} />}
       <CanvasAction icon="trash" label={frames && drawings.length === 1 ? 'Remove frame, keep contents' : 'Delete drawing'} onClick={remove} />
     </fieldset>
     {menu && <fieldset className="drawing-options" disabled={busy} aria-label={menu + ' options'}>
       {menu === 'Color' && <ColorOptions value={style.color} pick={color => update({ color })} />}
+      {menu === 'Arrange' && <ArrangeOptions pick={arrange} />}
       {menu === 'Fill' && (['transparent','soft','solid'] as const).map(fill =>
         <button type="button" key={fill} title={fill} aria-label={fill} aria-pressed={style.fill === fill}
           onClick={() => update({ fill })}><i data-color={style.color} data-fill={fill} /></button>)}

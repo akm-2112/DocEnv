@@ -2,8 +2,16 @@ import type { CardBounds, CardSize, Point } from './canvas-layout'
 
 export type CanvasView = Point & { scale: number }
 export const initialView: CanvasView = { x: 0, y: 0, scale: 1 }
-export const minScale = 0.35
-export const maxScale = 2.5
+export const minScale = 0.1
+export const maxScale = 4
+
+// Scale evenly and move the center in canvas units, so the target stays in sight.
+export function viewBetween(from: CanvasView, to: CanvasView, progress: number): CanvasView {
+  if (progress >= 1) return to
+  const scale = from.scale * (to.scale / from.scale) ** progress
+  const between = (a: number, b: number) => (a / from.scale + (b / to.scale - a / from.scale) * progress) * scale
+  return { scale, x: between(from.x, to.x), y: between(from.y, to.y) }
+}
 
 export function fitCards(cards: Iterable<CardBounds>, viewport: CardSize): CanvasView {
   let left = Infinity

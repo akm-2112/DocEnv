@@ -1,9 +1,10 @@
 import { drawingPayload, type Drawing } from './canvas-drawings'
 import { connectionPayload, type Connection } from './canvas-arrows'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { CanvasAction } from './canvas-action'
 import { ProjectVisualLinks, ReviewLink } from './project-visual-links'
 import { DocumentExplorer, ExplorerPanel, useExplorer } from './document-explorer'
+import { Logo } from './logo'
+import { ProjectMenu } from './project-menu'
 import { DocumentSearch } from './document-search'
 import { CanvasDocument, type DocumentCard, type EditorView } from './canvas-document'
 import type { CanvasCard } from './canvas-layout'
@@ -174,17 +175,18 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     }
   }, [projectUrl, attempt, onSessionExpired])
 
-  async function createDocument() {
+  async function createDocument(position?: { x: number; y: number }) {
     if (creating || openDocumentId) return
     setCreating(true)
     setCreateError('')
     try {
-      const placement = viewport.current?.getCreationViewport()
+      const view = viewport.current?.getCreationViewport()
+      const placement = position ? { position } : view && { viewport: view }
       const response = await fetch(documentsUrl, {
         method: 'POST',
         ...(placement && {
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ viewport: placement }),
+          body: JSON.stringify(placement),
         }),
       })
       if (response.status === 401) {
@@ -312,7 +314,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     onHover={setHintedId} onOpen={browseTo} onLocate={locate} />
 
   const createButton = canvas.status === 'ready' && canvas.role === 'edit' && (
-    <button className="primary-action" type="button" disabled={creating || !!openDocument} onClick={createDocument}>
+    <button className="primary-action" type="button" disabled={creating || !!openDocument} onClick={() => void createDocument()}>
       {creating ? 'Creating…' : 'Create document'}
     </button>
   )
@@ -321,12 +323,14 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     <section className="project-canvas-page" aria-label="Project">
       <header className="project-canvas-heading">
         <div className="project-identity">
-          <a href="/">← Workspace</a>
-          {canvas.status === 'ready' && <h1>{canvas.name}</h1>}
+          <a className="project-home" href="/" title="Back to workspace"><Logo /></a>
+          {canvas.status === 'ready' && <>
+            <h1 title={canvas.name}>{canvas.name}</h1>
+            <ProjectMenu projectId={projectId} canEdit={canvas.role === 'edit'}
+              onReview={openDocument || creating ? undefined : () => setReviewOpen(true)} onSessionExpired={onSessionExpired} />
+          </>}
         </div>
         <div className="project-actions">
-          {canvas.status === 'ready' && canvas.role === 'edit' && !openDocument && !creating &&
-            <CanvasAction icon="visual-health" label="Visual link health" onClick={() => setReviewOpen(true)} />}
           {canvas.status === 'ready' && !openDocument && !creating && !reviewOpen && (
             <DocumentSearch documents={canvas.documents} projectUrl={projectUrl} onSessionExpired={onSessionExpired} onOpen={id => {
               if (!canvas.documents.some(card => card.id === id)) {
@@ -337,8 +341,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
               openCard(id)
             }} />
           )}
-          {canvas.status === 'ready' && (canvas.role === 'view' ? <span>View access</span> :
-            canvas.documents.length > 0 && createButton)}
+          {canvas.status === 'ready' && canvas.role === 'view' && <span className="view-access">View access</span>}
           {accountControls}
         </div>
       </header>
@@ -372,7 +375,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
           {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
           <div className="canvas-workspace">
           <ExplorerPanel explorer={explorer}>{documentList}</ExplorerPanel>
-          <CanvasViewport ref={viewport} hintedId={openDocumentId ? null : hintedId} onHover={setHoveredCard} userId={userId} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} drawings={canvas.drawings} connections={canvas.connections} canEdit={canvas.role === 'edit'}
+          <CanvasViewport ref={viewport} hintedId={openDocumentId ? null : hintedId} onHover={setHoveredCard} onCreateDocument={at => void createDocument(at)} userId={userId} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} drawings={canvas.drawings} connections={canvas.connections} canEdit={canvas.role === 'edit'}
             busy={layoutBusy} onLayout={saveLayout} onHistory={replay}
             canUndo={!!history.undo.length} canRedo={!!history.redo.length} onNotice={setLayoutError}
             openId={openDocumentId} revealId={revealId} onOpen={(id) => {

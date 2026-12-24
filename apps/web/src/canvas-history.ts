@@ -2,7 +2,7 @@ import type { Drawing } from './canvas-drawings'
 import type { Connection } from './canvas-arrows'
 import type { CanvasCard } from './canvas-layout'
 
-export type Layout = Pick<CanvasCard, 'id' | 'version' | 'x' | 'y' | 'width' | 'height' | 'frameId'>
+export type Layout = Pick<CanvasCard, 'id' | 'version' | 'x' | 'y' | 'width' | 'height' | 'frameId'> & { zIndex?: number }
 export type Change =
   | { kind: 'drawing'; before: Drawing[]; after: Drawing[]; lines?: { before: Connection[]; after: Connection[] }
     moves?: { before: Layout[]; after: Layout[] } }
@@ -15,6 +15,7 @@ export function layoutPayload(before: Layout[], after: Layout[]) {
   return after.map((item, i) => ({ ...item, version: before[i].version }))
 }
 
+// Only order changes include zIndex. Leaving it out keeps the current layer.
 export function layoutOf({ id, version, x, y, width, height, frameId }: Layout): Layout {
   return { id, version, x, y, width, height, frameId }
 }

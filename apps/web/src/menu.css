@@ -1,0 +1,117 @@
+.menu { position: relative; display: inline-flex; min-width: 0; }
+.menu .menu-trigger { display: grid; place-items: center; }
+.menu-options {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 0.35rem);
+  inset-inline-end: 0;
+  box-sizing: border-box;
+  display: grid;
+  gap: 1px;
+  min-width: 12rem;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 1.5rem));
+  max-height: min(26rem, 70dvh);
+  overflow-y: auto;
+  padding: 0.3rem;
+  border: 1px solid var(--dock-border);
+  border-radius: 0.8rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 28px var(--dock-shadow);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.menu-options :is(button, a, label) {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.1rem;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.menu-options :is(button, a, label):hover { background: var(--hover); text-decoration: none; }
+.menu-options button:disabled { opacity: 0.5; cursor: default; }
+.menu-options a[aria-current] { background: var(--selected); font-weight: 650; }
+.menu-options kbd { margin-inline-start: auto; color: var(--muted); font: inherit; font-size: 0.8rem; }
+.menu-options input { margin: 0; accent-color: var(--accent); }
+.menu-options hr { width: 100%; margin: 0.25rem 0; border: 0; border-top: 1px solid var(--border-subtle); }
+.menu-options p { margin: 0; padding: 0.35rem 0.6rem; color: var(--muted); overflow-wrap: anywhere; }
+.menu-options p strong { display: block; color: var(--text); }
+@media (pointer: coarse) { .menu-options :is(button, a, label) { min-height: 44px; } }
+
+.project-home { flex: none; border-radius: 0.3rem; color: var(--text) !important; }
+.project-home .logo { width: 5.2rem; }
+.project-menu .menu-trigger {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.project-menu .menu-trigger:hover { background: var(--hover); color: var(--accent); }
+.project-menu .menu-trigger svg { transform: rotate(90deg); }
+.project-menu .menu-options { inset-inline: 0 auto; }
+.account-menu .menu-trigger {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 700;
+}
+.view-access { padding: 0.15rem 0.55rem; border: 1px solid var(--border); border-radius: 999px; white-space: nowrap; }
+.project-canvas-heading { flex-wrap: nowrap; padding-block: 0.6rem; padding-inline: clamp(0.75rem, 2vw, 1.5rem); }
+.project-canvas-heading :is(.project-identity, .project-actions) { flex-wrap: nowrap; gap: 0.6rem; }
+.project-canvas-heading .project-actions { flex: none; }
+.project-canvas-heading .account { gap: 0.6rem; flex-wrap: nowrap; }
+.project-canvas-heading h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.15rem;
+}
+@media (max-width: 640px) {
+  .project-home .logo { width: 3.9rem; }
+  .project-canvas-heading { gap: 0.4rem; padding-block: 0.35rem; }
+  .project-canvas-heading h1 { font-size: 1rem; }
+  .project-canvas-heading :is(.project-identity, .project-actions, .account) { gap: 0.35rem; }
+  .view-access { display: none; }
+}
+@media (pointer: coarse) {
+  .project-canvas-heading :is(.menu-trigger, .appearance-trigger, .canvas-action-icon) { width: 44px; height: 44px; }
+}
+
+.canvas-tools .menu-trigger { min-width: 4.2rem; font-size: 0.875rem; }
+.canvas-tools .menu-options { top: auto; bottom: calc(100% + 0.7rem); inset-inline: auto -3.5rem; }
+.canvas-tools .menu-options button { padding: 0.35rem 0.6rem; }
+.canvas-guide { position: absolute; background: var(--canvas-active); pointer-events: none; }
+.canvas-guide[data-axis="x"] { width: 1px; }
+.canvas-guide[data-axis="y"] { height: 1px; }
+.canvas-stack, .canvas-overlay { position: absolute; width: 0; height: 0; }
+.canvas-stack { z-index: 1; }
+.canvas-overlay { z-index: 2; }
+.canvas-plane .canvas-card-ghost {
+  position: absolute;
+  width: 216px;
+  transform: translate(-50%, -50%);
+  opacity: 0.7;
+  border: 1px dashed var(--canvas-active);
+  pointer-events: none;
+}
+.canvas-mode-bar[data-collapsed] { padding: 2px; }
+@media (pointer: coarse) { .canvas-tools button { min-width: 44px; min-height: 44px; } }

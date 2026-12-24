@@ -1,19 +1,22 @@
-import { DrawingFace, DrawingEditor, DrawingFormat, positionOf, type LabelResult } from './canvas-drawing'
+import { DrawingFace, DrawingEditor, DrawingFormat, SelectionActions, positionOf, type LabelResult } from './canvas-drawing'
 import { defaultStyle, drawingTools, frameStyle, labelChange, textStyle, type Drawing, type DrawingKind, type DrawingStyle } from './canvas-drawings'
 import './canvas-frame.css'
 import { contentsOf, frameAround, frameAt } from './canvas-frames'
 import { ArrowFormat, ArrowLine, type ArrowPatch } from './canvas-arrow'
 import { arrowPoints, defaultArrow, isAttached, isCovered, linePath, middleOf, sameEnds, type Connection, type End, type Place } from './canvas-arrows'
 import { useCanvasInteractions } from './use-canvas-interactions'
+import { arrange, byLayer, newLayer, type ArrangeStep, type Layer } from './canvas-stack'
+import type { SnapSettings } from './canvas-snap'
+import { Menu } from './menu'
 import { CanvasShortcuts } from './canvas-shortcuts'
 import { CanvasAction } from './canvas-action'
 import { layoutOf, lineChange, type Layout, type Change, type HistoryDirection } from './canvas-history'
 import { boundsOf, corners, type Box, type Item } from './canvas-transform'
 import { repositoryLabel } from './canvas-document'
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode, type Ref, type SetStateAction } from 'react'
 import { CanvasConnectionLabel } from './canvas-connection-label'
 import { defaultCardSize, type CanvasCard, type CardSize, type Point } from './canvas-layout'
-import { fitCards, initialView, maxScale, minScale, readCanvasView, saveCanvasView, zoomCanvasView } from './canvas-view'
+import { fitCards, initialView, maxScale, minScale, readCanvasView, saveCanvasView, viewBetween, zoomCanvasView, type CanvasView } from './canvas-view'
 import { animateDocument, phoneEditorQuery } from './document-motion'
 
 const canvasCoordinateLimit = 1_000_000
@@ -26,7 +29,7 @@ export type CanvasViewportHandle = {
   locate: (id: string) => void
 }
 
-export function CanvasViewport({ ref, userId, viewKey, documents, drawings, connections, canEdit, busy, onLayout, onHistory, canUndo, canRedo, onNotice, hintedId, onHover,
+export function CanvasViewport({ ref, userId, viewKey, documents, drawings, connections, canEdit, busy, onLayout, onHistory, canUndo, canRedo, onNotice, hintedId, onHover, onCreateDocument,
   openId, revealId, onOpen, onClose, closing, onClosed, emptyAction, children }: {
   ref: Ref<CanvasViewportHandle>
   userId: string
@@ -43,6 +46,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
   onNotice: (message: string) => void
   hintedId: string | null
   onHover: (id: string | null) => void
+  onCreateDocument: (at: Point) => void
   openId: string | null
   revealId: string | null
   onOpen: (id: string) => void
@@ -56,8 +60,26 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
   const panel = useRef<HTMLDivElement>(null)
   const cards = useRef(new Map<string, HTMLButtonElement>())
   const [cardSizes, setCardSizes] = useState(new Map<string, CardSize>())
-  const [storedView, setView] = useState(() => readCanvasView(viewKey))
+  const [storedView, setStoredView] = useState(() => readCanvasView(viewKey))
   const view = storedView ?? initialView
+  const gliding = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(gliding.current), [])
+  // Any direct change, such as a wheel or a drag, takes over from an animation.
+  function setView(next: SetStateAction<CanvasView | null>) {
+    cancelAnimationFrame(gliding.current)
+    setStoredView(next)
+  }
+  function glideTo(target: CanvasView) {
+    if (!storedView || matchMedia('(prefers-reduced-motion: reduce)').matches) return setView(target)
+    cancelAnimationFrame(gliding.current)
+    const start = performance.now()
+    const step = (now: number) => {
+      const progress = Math.min(1, Math.max(0, now - start) / 240)
+      setStoredView(viewBetween(view, target, 1 - (1 - progress) ** 3))
+      if (progress < 1) gliding.current = requestAnimationFrame(step)
+    }
+    gliding.current = requestAnimationFrame(step)
+  }
   const backgroundKey = `docenv.canvas-background:${userId}`
   const [background, setBackground] = useState(() => {
     try {
@@ -66,6 +88,21 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     } catch { /* Storage may be disabled. */ }
     return 'grid'
   })
+  const snapKey = `docenv.canvas-snap:${userId}`
+  const [snap, setSnap] = useState<SnapSettings>(() => {
+    try {
+      const saved: Partial<SnapSettings> = JSON.parse(localStorage.getItem(snapKey) ?? '{}')
+      return { objects: saved.objects !== false, grid: saved.grid === true }
+    } catch {
+      return { objects: true, grid: false }
+    }
+  })
+  function changeSnap(patch: Partial<SnapSettings>) {
+    const next = { ...snap, ...patch }
+    setSnap(next)
+    try { localStorage.setItem(snapKey, JSON.stringify(next)) } catch { /* Keep the in-memory choice. */ }
+  }
+  const [collapsed, setCollapsed] = useState(false)
   const lastTap = useRef<{ id: string; time: number } | null>(null)
   const presentedDocument = useRef<string | null>(null)
   const [editors, setEditors] = useState<Drawing[]>([])
@@ -79,9 +116,34 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     return () => clearTimeout(timer)
   }, [flash])
   function newDrawing(kind: DrawingKind, box: Box, id: string): Drawing {
-    const zIndex = drawings.reduce((top, item) => Math.max(item.zIndex, top), -1) + 1
-    return { ...box, kind, id, version: '', label: '', style: styles[styleGroup(kind)], zIndex,
+    const style = styles[styleGroup(kind)]
+    const filled = kind !== 'text' && kind !== 'frame' && style.fill !== 'transparent'
+    const zIndex = newLayer(layersOf(kind === 'frame'), filled ? rectAround(box) : undefined)
+    return { ...box, kind, id, version: '', label: '', style, zIndex,
       frameId: kind === 'frame' ? null : frameAt(box, items) }
+  }
+  const rectAround = ({ x, y, width, height }: Box) => ({ left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 })
+  // Frames stay behind connections. Everything else shares one order above them.
+  function layersOf(frames: boolean): Layer[] {
+    return items.flatMap(({ layout, size, frame }) => !!frame !== frames ? []
+      : { id: layout.id, zIndex: layers.get(layout.id)!, rect: rectAround({ ...layout, ...size }) })
+  }
+  function arrangeSelection(step: ArrangeStep) {
+    const moved = [true, false].flatMap(frames => arrange(layersOf(frames), interactions.selected, step))
+    if (!moved.length) return
+    if (moved.length > 1000) return onNotice('This canvas has too many items to reorder at once.')
+    const layouts = new Map(items.map(item => [item.layout.id, item.layout]))
+    void onLayout({ kind: 'layout', before: moved.map(({ id }) => ({ ...layouts.get(id)!, zIndex: layers.get(id) })),
+      after: moved.map(({ id, zIndex }) => ({ ...layouts.get(id)!, zIndex })) })
+  }
+  async function copyLink(id: string) {
+    try {
+      await navigator.clipboard.writeText(`${location.origin}${location.pathname}?document=${encodeURIComponent(id)}`)
+      return true
+    } catch {
+      onNotice('Couldn’t copy the link. Open the document and copy its address instead.')
+      return false
+    }
   }
   async function createDrawing(kind: DrawingKind, box: Box) {
     if (kind === 'frame') return createFrame(box, contentsOf(items, box))
@@ -153,6 +215,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     if (await onLayout(lineChange([line], [next]))) setArrow(current => ({ ...current, route: next.route, style: next.style }))
   }
 
+  const layers = new Map([...documents, ...drawings].map(item => [item.id, item.zIndex]))
   const items: Item[] = documents.map(card => ({
     layout: layoutOf(card),
     size: card.width && card.height ? { width: card.width, height: card.height } : cardSizes.get(card.id) ?? defaultCardSize,
@@ -162,17 +225,20 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
   }
   const ellipses = new Set(drawings.filter(item => item.kind === 'ellipse').map(item => item.id))
   const interactions = useCanvasInteractions({
-    drawings, createDrawing, editDrawing: openEditor, wrapSelection,
+    drawings, createDrawing, editDrawing: openEditor, wrapSelection, snap, arrange: arrangeSelection, createDocument: onCreateDocument,
+    reset100: () => glideTo(initialView),
     items, view, setView, open: !!openId, closing, editable: canEdit && !busy && !openId,
     onLayout, onHistory, onOpen, fit: fitToView, saveLine, lines: connections,
-    // Frames are painted below shapes, and cards above both.
-    objects: [...items.filter(item => item.frame), ...items.slice(documents.length).filter(item => !item.frame), ...items.slice(0, documents.length)].map(({ layout, size }) => ({
+    // The last object is on top.
+    objects: [...items.filter(item => item.frame), ...items.filter(item => !item.frame)
+      .sort((a, b) => byLayer({ id: a.layout.id, zIndex: layers.get(a.layout.id)! }, { id: b.layout.id, zIndex: layers.get(b.layout.id)! }))].map(({ layout, size }) => ({
       id: layout.id, point: layout, size, ellipse: ellipses.has(layout.id) })),
     onClose: () => { if (!panel.current?.querySelector('[data-full-screen]')) onClose() },
   })
   const { hand, chooseTool, selected, selectCard, selectedLine, selectLine, setSelectedLine, connectFrom,
     setConnectFrom, lineDraft, panning, marquee, preview, zoom, additive, setAdditive } = interactions
-  const { drawingTool, draftBox, locked, selectedDrawings } = interactions
+  const { drawingTool, draftBox, locked, selectedDrawings, guides } = interactions
+  const rank = new Map([...documents, ...drawings.filter(item => item.kind !== 'frame')].sort(byLayer).map((item, i) => [item.id, i + 1]))
   const shapes = drawings.filter(item => item.kind !== 'frame'), frames = drawings.filter(item => item.kind === 'frame')
   const joining = new Set(preview.flatMap(item => item.frameId && item.frameId !== items.find(i => i.layout.id === item.id)?.layout.frameId ? item.frameId : []))
   const live = new Map(preview.map(item => [item.id, item]))
@@ -186,6 +252,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
   }]))
   const selection = displayed.filter(item => selected.has(item.layout.id))
   const box = selection.length ? boundsOf(selection) : null
+  const chosenDocument = selection.length === 1 ? documents.find(card => card.id === selection[0].layout.id) ?? null : null
   const screenX = (x: number) => `calc(50% + ${view.x + x * view.scale}px)`
   const screenY = (y: number) => `calc(50% + ${view.y + y * view.scale}px)`
 
@@ -208,7 +275,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
       if (frame) fitToView([id])
       else {
         const scale = Math.max(view.scale, 0.8)
-        setView({ scale, x: -target.point.x * scale, y: -target.point.y * scale })
+        glideTo({ scale, x: -target.point.x * scale, y: -target.point.y * scale })
       }
       setFlash({ id })
     },
@@ -323,7 +390,8 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
       const button = cards.current.get(id)
       return button ? { point: card.point, size: { width: button.offsetWidth, height: button.offsetHeight } } : card
     })
-    setView(fitCards([...bounds, ...ends], { width: element.clientWidth, height: element.clientHeight }))
+    if (!bounds.length && !ends.length) return
+    glideTo(fitCards([...bounds, ...ends], { width: element.clientWidth, height: element.clientHeight }))
   }
 
   useLayoutEffect(() => {
@@ -425,38 +493,18 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
             </div>
           })}
           {renderLines(false)}
+          <div className="canvas-stack">
           {shapes.map(drawing => {
             const shown = withLayout(drawing)
             return <button key={drawing.id} type="button" className="canvas-drawing" data-object-id={drawing.id}
-              data-kind={drawing.kind} style={positionOf(shown)} aria-pressed={selected.has(drawing.id)}
+              data-kind={drawing.kind} style={{ ...positionOf(shown), zIndex: rank.get(drawing.id) }} aria-pressed={selected.has(drawing.id)}
               aria-label={drawing.label || drawing.kind} {...drawingEvents(drawing)}>
               <DrawingFace drawing={shown} />
             </button>
           })}
-          {renderLines(true)}
-          {canEdit && !busy && !drawingTool && !hand && !openId && !editing && !lineDraft && selected.size === 1 && selectedDrawings.length === 1 && (
-            <button className="canvas-handle" type="button" data-connect-id={selectedDrawings[0].id}
-              style={{ left: selection[0].layout.x + selection[0].size.width / 2, top: selection[0].layout.y, right: 'auto', transform: 'translate(-50%, -50%)' }}
-              aria-label={`Connect ${selectedDrawings[0].label || selectedDrawings[0].kind}`} aria-pressed={connectFrom === selectedDrawings[0].id}
-              onClick={event => { if (event.detail === 0) setConnectFrom(current => current === selectedDrawings[0].id ? null : selectedDrawings[0].id) }} />
-          )}
-          {[flash?.id, hintedId].map((id, i) => {
-            const target = id && placed.get(id)
-            return target && <div key={i ? 'hint' : 'flash'} className="canvas-locate" data-flash={!i} style={positionOf({ ...target.point, ...target.size })} />
-          })}
-          {lineDraft && [lineDraft.first, lineDraft.second].map(end => {
-            const target = isAttached(end) && placed.get(end.id)
-            return target && <div key={end.id} className="canvas-connect-target" data-ellipse={target.ellipse}
-              style={positionOf({ ...target.point, ...target.size })} />
-          })}
-          {drawingTool && drawingTool !== 'arrow' && draftBox && <div className="drawing-draft" style={positionOf(draftBox)}>
-            <DrawingFace drawing={newDrawing(drawingTool, draftBox, '')} />
-          </div>}
-          {editors.map(drawing => <DrawingEditor key={drawing.id} drawing={drawing} close={() => closeEditor(drawing.id)}
-            save={(...edit) => saveLabel(drawing, ...edit)} />)}
           <ul className="document-cards" role="list" aria-label="Document cards">
             {documents.map((card) => (
-              <li key={card.id} style={{ left: placed.get(card.id)?.point.x, top: placed.get(card.id)?.point.y,
+              <li key={card.id} style={{ zIndex: rank.get(card.id), left: placed.get(card.id)?.point.x, top: placed.get(card.id)?.point.y,
                 width: placed.get(card.id)?.point.width ?? undefined }}>
                 <button type="button" ref={(element) => {
                   if (element) cards.current.set(card.id, element)
@@ -491,15 +539,40 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
                     {card.preview && <span className="canvas-card-preview">{card.preview}</span>}
                   </span>
                 </button>
-                {canEdit && !drawingTool && selected.size === 1 && selected.has(card.id) && !openId && !hand && (
-                  <button className="canvas-handle" type="button" data-connect-id={card.id} disabled={busy}
-                    aria-label={`Connect ${card.title}`} aria-pressed={connectFrom === card.id}
-                    onClick={(event) => { if (event.detail === 0) setConnectFrom((current) => current === card.id ? null : card.id) }} />
-                )}
               </li>
             ))}
           </ul>
+          </div>
+          <div className="canvas-overlay">
+          {renderLines(true)}
+          {canEdit && !busy && !drawingTool && !hand && !openId && !editing && !lineDraft && selection.length === 1 && (
+            <button className="canvas-handle" type="button" data-connect-id={selection[0].layout.id}
+              style={{ left: selection[0].layout.x + selection[0].size.width / 2, top: selection[0].layout.y, right: 'auto', transform: 'translate(-50%, -50%)' }}
+              aria-label={`Connect ${placed.get(selection[0].layout.id)!.title}`} aria-pressed={connectFrom === selection[0].layout.id}
+              onClick={event => { if (event.detail === 0) setConnectFrom(connectFrom ? null : selection[0].layout.id) }} />
+          )}
+          {[flash?.id, hintedId].map((id, i) => {
+            const target = id && placed.get(id)
+            return target && <div key={i ? 'hint' : 'flash'} className="canvas-locate" data-flash={!i} style={positionOf({ ...target.point, ...target.size })} />
+          })}
+          {lineDraft && [lineDraft.first, lineDraft.second].map(end => {
+            const target = isAttached(end) && placed.get(end.id)
+            return target && <div key={end.id} className="canvas-connect-target" data-ellipse={target.ellipse}
+              style={positionOf({ ...target.point, ...target.size })} />
+          })}
+          {drawingTool === 'document' && draftBox && <div className="canvas-card canvas-card-ghost" style={{ left: draftBox.x, top: draftBox.y }}>
+            <span className="canvas-card-icon" aria-hidden="true" /><span className="canvas-card-title">Untitled</span>
+          </div>}
+          {drawingTool && drawingTool !== 'arrow' && drawingTool !== 'document' && draftBox && <div className="drawing-draft" style={positionOf(draftBox)}>
+            <DrawingFace drawing={newDrawing(drawingTool, draftBox, '')} />
+          </div>}
+          {editors.map(drawing => <DrawingEditor key={drawing.id} drawing={drawing} close={() => closeEditor(drawing.id)}
+            save={(...edit) => saveLabel(drawing, ...edit)} />)}
+          </div>
         </div>
+        {guides.map(({ axis, at, from, to }) => <div key={axis + at} className="canvas-guide" data-axis={axis} style={axis === 'x'
+          ? { left: screenX(at), top: screenY(from), height: (to - from) * view.scale }
+          : { top: screenY(at), left: screenX(from), width: (to - from) * view.scale }} />)}
         {marquee && <div className="canvas-marquee" style={{
           left: `calc(50% + ${Math.min(marquee.start.x, marquee.end.x)}px)`,
           top: `calc(50% + ${Math.min(marquee.start.y, marquee.end.y)}px)`,
@@ -539,7 +612,16 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
         <DrawingFormat key={selectedDrawings.map(d => d.id).join('/')} drawings={selectedDrawings}
           anchor={{ x: view.x + (box.x + box.width / 2) * view.scale, y: view.y + (box.y + box.height / 2) * view.scale,
             width: box.width * view.scale, height: box.height * view.scale }}
-          busy={busy} apply={format} edit={() => openEditor(selectedDrawings[0])} remove={interactions.removeDrawings} />}
+          busy={busy} apply={format} edit={() => openEditor(selectedDrawings[0])} remove={interactions.removeDrawings} arrange={arrangeSelection} />}
+      {box && selection.length > selectedDrawings.length && (canEdit || selection.length === 1) &&
+        !editing && !drawingTool && !hand && !openId && !marquee && !preview.length && !panning && !lineDraft &&
+        <SelectionActions key={selection.map(item => item.layout.id).join('/')} document={chosenDocument}
+          anchor={{ x: view.x + (box.x + box.width / 2) * view.scale, y: view.y + (box.y + box.height / 2) * view.scale,
+            width: box.width * view.scale, height: box.height * view.scale }}
+          busy={busy} canEdit={canEdit} connecting={!!connectFrom} arrange={arrangeSelection}
+          connect={() => setConnectFrom(connectFrom ? null : chosenDocument!.id)}
+          frame={selection.some(item => !item.frame) && selection.length > 1 ? () => { wrapSelection() } : null}
+          open={() => onOpen(chosenDocument!.id)} copyLink={() => copyLink(chosenDocument!.id)} />}
       {activeLine && canEdit && !drawingTool && !hand && !openId && !labeling && !lineDraft && !panning && (() => {
         const xs = activeLine.points.map(point => point.x), ys = activeLine.points.map(point => point.y)
         const top = Math.min(...ys), bottom = Math.max(...ys)
@@ -550,13 +632,17 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
           apply={patch => void formatLine(activeLine.connection, patch)}
           editLabel={() => setLabeling(activeLine.connection.id)} remove={interactions.removeLine} />
       })()}
-      {!openId && <div className="canvas-mode-bar" role="group" aria-label="Canvas interaction tools">
+      {!openId && collapsed && <div className="canvas-mode-bar" data-collapsed="">
+        <CanvasAction icon={drawingTool ?? (hand ? 'hand' : 'pointer')} label="Show tools" aria-expanded={false} onClick={() => setCollapsed(false)} />
+      </div>}
+      {!openId && !collapsed && <div className="canvas-mode-bar" role="group" aria-label="Canvas interaction tools">
         <CanvasAction icon="pointer" label="Select (V)" aria-pressed={!hand && !additive && !drawingTool} onClick={() => chooseTool(false)} />
         <CanvasAction icon="hand" label="Hand (H)" aria-pressed={hand} onClick={() => chooseTool(true)} />
         <CanvasAction icon="multi" label="Toggle multiple selection" aria-pressed={additive}
           onClick={() => { chooseTool(false); setAdditive(!additive) }} />
         {canEdit && <>
           <span className="tool-divider" />
+          <CanvasAction icon="document" label="Document (D)" aria-pressed={drawingTool === 'document'} disabled={busy} onClick={() => chooseTool(false, 'document')} />
           {drawingTools.map((kind, i) => <CanvasAction key={kind} icon={kind}
             label={['Rectangle (R)', 'Ellipse (O)', 'Text (T)'][i]} aria-pressed={drawingTool === kind}
             data-locked={drawingTool === kind && locked || undefined}
@@ -569,23 +655,28 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
           <CanvasAction icon="undo" label="Undo canvas action" disabled={busy || !canUndo} onClick={() => onHistory('undo')} />
           <CanvasAction icon="redo" label="Redo canvas action" disabled={busy || !canRedo} onClick={() => onHistory('redo')} />
         </>}
+        <span className="tool-divider" />
+        <CanvasAction icon="collapse" label="Hide tools" aria-expanded={true} onClick={() => setCollapsed(true)} />
       </div>}
       <div className="canvas-tools" role="group" aria-label="Canvas controls" inert={closing}>
-        <select aria-label="Canvas background" title="Canvas background" value={background}
-          onChange={(event) => {
-            const value = event.currentTarget.value
-            setBackground(value)
-            try { localStorage.setItem(backgroundKey, value) } catch { /* Keep the in-memory choice. */ }
-          }}>
-          <option value="grid">Grid</option>
-          <option value="dots">Dots</option>
-          <option value="none">None</option>
-        </select>
         <button type="button" aria-label="Zoom canvas out" title="Zoom out" disabled={view.scale <= minScale} onClick={() => zoom(0.8)}>−</button>
-        <button className="canvas-reset" type="button" aria-label={`Reset canvas view, ${zoomPercent}`}
-          title="Reset canvas view" onClick={() => setView(initialView)}>
-          {zoomPercent}
-        </button>
+        <Menu label={`View options, ${zoomPercent}`} trigger={zoomPercent}>{close => <>
+          <button type="button" disabled={!items.length && !connections.length} onClick={() => { close(); fitToView() }}>Fit to view<kbd>1</kbd></button>
+          <button type="button" disabled={!selection.length} onClick={() => { close(); fitToView(selection.map(item => item.layout.id)) }}>Fit selection<kbd>2</kbd></button>
+          <button type="button" onClick={() => { close(); glideTo(initialView) }}>Reset to 100%<kbd>0</kbd></button>
+          <hr />
+          {([['grid', 'Grid'], ['dots', 'Dots'], ['none', 'Plain']] as const).map(([value, name]) => <label key={value}>
+            <input type="radio" name="canvas-background" checked={background === value} onChange={() => {
+              setBackground(value)
+              try { localStorage.setItem(backgroundKey, value) } catch { /* Keep the in-memory choice. */ }
+            }} />{name} background
+          </label>)}
+          {canEdit && <>
+            <hr />
+            <label><input type="checkbox" checked={snap.objects} onChange={event => changeSnap({ objects: event.target.checked })} />Snap to items</label>
+            <label><input type="checkbox" checked={snap.grid} onChange={event => changeSnap({ grid: event.target.checked })} />Snap to grid</label>
+          </>}
+        </>}</Menu>
         <button type="button" aria-label="Zoom canvas in" title="Zoom in" disabled={view.scale >= maxScale} onClick={() => zoom(1.25)}>+</button>
         <button className="canvas-fit" type="button" aria-label="Fit to view" title="Fit to view"
           disabled={!items.length && !connections.length} onClick={() => fitToView()}>

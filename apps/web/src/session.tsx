@@ -3,6 +3,7 @@ import { Drafts, TabDrafts } from './document-draft'
 import { ProjectCanvas } from './project-canvas'
 import { AppearanceControl } from './appearance'
 import { Logo } from './logo'
+import { Menu } from './menu'
 import { Workspace } from './workspace'
 
 type User = { id: string; name: string }
@@ -203,8 +204,10 @@ export function SessionGate() {
       <AppearanceControl />
       {session.status === 'signed-in' && (
         <>
-          <span>{session.user.name}</span>
-          <button type="button" disabled={pending} onClick={signOut}>Sign out</button>
+          <Menu className="account-menu" label="Account" trigger={(Array.from(session.user.name.trim())[0] ?? '?').toUpperCase()}>{() => <>
+            <p>Signed in as<strong>{session.user.name}</strong></p>
+            <button type="button" disabled={pending} onClick={signOut}>{pending ? 'Signing out…' : 'Sign out'}</button>
+          </>}</Menu>
         </>
       )}
     </div>
