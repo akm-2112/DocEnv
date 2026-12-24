@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import type { Pool } from 'pg'
+import { purgeTrash, trashBatchSize } from './document-trash.js'
 import { pruneRevisionBatch, retentionBatchSize } from './revision-retention.js'
 import { captureRevision, stateFields, transaction, type DocumentState } from './revision-storage.js'
 
@@ -30,6 +31,11 @@ export function registerRevisionScheduler(app: FastifyInstance, database: Pool) 
     const removed = await pruneRevisionBatch(database)
     if (removed) app.log.info({ removed }, 'Pruned expired document revisions')
     return removed === retentionBatchSize
+  })
+  schedule(app, 'trash', 60 * 60_000, async () => {
+    const removed = await purgeTrash(database)
+    if (removed) app.log.info({ removed }, 'Permanently deleted expired documents')
+    return removed === trashBatchSize
   })
 }
 

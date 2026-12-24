@@ -133,6 +133,21 @@ Workspace admins can use `/workspace/revision-retention` with their existing ses
 - POST previews the impact of a proposed policy such as `{"days":90,"keepLatest":50}` without changing anything. The result includes decimal strings for `count` and `snapshotBytes`. This estimates eligible snapshot payloads, not disk space reclaimed.
 - PUT saves the same policy format for future cleanup batches. It does not trigger deletion. Days must be an integer from 1 to 36500 and keepLatest from 1 to 1000000. Preview before shortening either protection. Deletion is permanent.
 
+## Document trash
+
+Back up, apply migration 026 and deploy the API and web client together. The migration renames the table to `document_records` and adds a `documents` view that hides deleted documents, so search, links, history, AI access, Git sync and the canvas cannot return them. Later migrations must alter `document_records` and recreate the view for a new column.
+
+Editors use a browser session. Personal tokens cannot reach these routes. Every ID in a request must qualify or nothing changes.
+
+- `POST /projects/:projectId/trash` with `{"documents":["<id>"]}` deletes up to 1,000 documents. It returns 403 when Git still owns one of them and 409 when one is already gone.
+- `GET /projects/:projectId/trash` returns `documents` with `id`, `title`, `trashedAt`, `expiresAt` and `trashedBy`, and `canDelete`.
+- `POST /projects/:projectId/trash/restore` takes the same body as deletion.
+- `DELETE /projects/:projectId/trash/:documentId` permanently deletes one document and its revisions. It requires a workspace admin with Edit access.
+
+Restoring keeps the ID, link, content, visuals, history, position and size. The document joins the frame around it. A connection returns when its other end exists, or waits in Trash with its other document. A document whose Git file is missing reconnects unless Git has published that path again.
+
+An hourly job permanently deletes documents after 30 days. The period is fixed in 0.1. Uploaded images stay in project storage.
+
 ### Canvas gestures
 
 The batch positions route also accepts paired integer `width` (160–4096) and `height` (78–4096) in canvas units. Omit both to preserve size, or send both as null to restore automatic document sizing. The entire batch succeeds or fails together.

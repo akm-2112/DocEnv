@@ -16,6 +16,7 @@ import { registerDocumentRevisions } from './document-revisions.js'
 import { needsSectionIds, readSections } from './document-sections.js'
 import { syncDocument } from './document-collaboration.js'
 import { visualLinkHealth } from './visual-link-health.js'
+import { registerDocumentTrash } from './document-trash.js'
 import { searchDocuments } from './document-search.js'
 import { documentSchema, serializeDocumentContent } from './document-content.js'
 import { canvasCoordinateLimit } from './document-placement.js'
@@ -764,6 +765,11 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   registerRepositorySync(app, database, authConfig.origin, notifyDocumentChange)
   registerSectionUpdates(app, database, authConfig.origin, notifyDocumentChange)
   registerDocumentRevisions(app, database, authConfig.origin, projectAccess, requireSession, notifyDocumentChange)
+  registerDocumentTrash(app, database, authConfig.origin, requireSession, readProjectRole, (projectId, documents) => {
+    for (const id of documents) documentEvents.publish(id)
+    canvasEvents.publish(projectId, 'visuals')
+    canvasEvents.publish(projectId)
+  })
   registerProjectImages(app, database, authConfig.origin, requireSession, readProjectRole)
   registerProjectInvites(app, database, authConfig.origin, requireAdminWorkspace)
 
