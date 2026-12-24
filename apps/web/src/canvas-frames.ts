@@ -1,3 +1,4 @@
+import type { Connection, End } from './canvas-arrows'
 import type { Layout } from './canvas-history'
 import type { Point } from './canvas-layout'
 import type { Box, Item } from './canvas-transform'
@@ -19,6 +20,27 @@ export function frameAt(at: Point, items: Item[]) {
 // Moving a frame carries its members once, even if they are also selected.
 export function withMembers(items: Item[], ids: Set<string>) {
   return items.filter(({ layout }) => ids.has(layout.id) || (layout.frameId !== null && ids.has(layout.frameId)))
+}
+
+// A free arrow end inside a frame moves with it. Resizing leaves it in place.
+export function carryEnds(items: Item[], after: Layout[], lines: Connection[]) {
+  const next = new Map(after.map(item => [item.id, item]))
+  const moves = new Map(items.flatMap(({ frame, layout }) => {
+    const to = frame && next.get(layout.id)
+    return to && to.width === layout.width && to.height === layout.height && (to.x !== layout.x || to.y !== layout.y)
+      ? [[layout.id, { x: to.x - layout.x, y: to.y - layout.y }]] : []
+  }))
+  if (!moves.size) return []
+  const limit = (value: number) => Math.max(-1e6, Math.min(1e6, value))
+  const carry = (end: End): End => {
+    if ('id' in end) return end
+    const by = moves.get(frameAt(end, items) ?? '')
+    return by ? { x: limit(end.x + by.x), y: limit(end.y + by.y) } : end
+  }
+  return lines.flatMap(line => {
+    const first = carry(line.first), second = carry(line.second)
+    return first === line.first && second === line.second ? [] : [{ ...line, first, second }]
+  })
 }
 
 // Dropping an object changes its frame. Moving a frame over other objects does not.

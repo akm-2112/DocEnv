@@ -1,5 +1,5 @@
 import { attachedLines, contains, endAt, freeEnd, isAttached, shiftLine, type Connection, type End, type Target } from './canvas-arrows'
-import { dropInFrames, releaseOutside, withMembers } from './canvas-frames'
+import { carryEnds, dropInFrames, releaseOutside, withMembers } from './canvas-frames'
 import { drawingBox, type DrawingKind, type Drawing } from './canvas-drawings'
 import { useEffect, useRef, useState, type Dispatch, type PointerEvent, type SetStateAction } from 'react'
 import { layoutOf, lineChange, type Change, type HistoryDirection, type Layout } from './canvas-history'
@@ -40,7 +40,9 @@ function distance(a: Point, b: Point) {
 }
 
 export function useCanvasInteractions({ items, view, setView, open, closing, editable, onLayout, onHistory,
-  onClose, saveLine, objects, lines, fit, reset100, onOpen, drawings, createDrawing, editDrawing, wrapSelection, snap, arrange, createDocument }: {
+  onClose, saveLine, objects, lines, fit, reset100, onOpen, drawings, createDrawing, editDrawing, wrapSelection, snap, arrange, createDocument, clipboard, onLongPress }: {
+  clipboard: Record<'copy' | 'cut' | 'paste' | 'duplicate', () => boolean>
+  onLongPress: (target: Element, at: Point) => void
   snap: SnapSettings
   arrange: (step: ArrangeStep) => void
   createDocument: (at: Point) => void
@@ -70,6 +72,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
   const pinch = useRef<{ start: Point; gap: number; view: CanvasView } | null>(null)
   const space = useRef(false)
   const suppressClick = useRef(false)
+  const press = useRef<{ timer: number; start: Point } | null>(null)
   const [shortcuts, setShortcuts] = useState(false)
   const [drawingTool, setDrawingTool] = useState<Tool | null>(null)
   const [locked, setLocked] = useState(false)
@@ -89,13 +92,17 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
 
   const selectedDrawings = drawings.filter(item => selected.has(item.id))
 
-  function removeDrawings() {
-    if (!editable || !selectedDrawings.length || selectedDrawings.length !== chosen.length) return
-    const attached = attachedLines(lines, new Set(selectedDrawings.map(item => item.id)))
+  function removeSelected() {
+    if (selectedDrawings.length === chosen.length) removeDrawings(selectedDrawings)
+  }
+
+  function removeDrawings(targets: Drawing[]) {
+    if (!editable || !targets.length) return
+    const attached = attachedLines(lines, new Set(targets.map(item => item.id)))
     // Frames release their contents. Only the boundary goes away.
-    const removed = new Set(selectedDrawings.map(item => item.id))
+    const removed = new Set(targets.map(item => item.id))
     const members = items.map(item => item.layout).filter(item => item.frameId && removed.has(item.frameId) && !removed.has(item.id))
-    void onLayout({ kind: 'drawing', before: selectedDrawings, after: [], lines: { before: attached, after: [] },
+    void onLayout({ kind: 'drawing', before: targets, after: [], lines: { before: attached, after: [] },
       moves: { before: members, after: members.map(item => ({ ...item, frameId: null })) } }).then(ok => {
       if (ok) setSelection([])
     })
@@ -120,7 +127,13 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     setSelection(current => !toggle ? [id] : current.includes(id) ? current.filter(v => v !== id) : [...current, id])
   }
 
+  function endPress() {
+    window.clearTimeout(press.current?.timer)
+    press.current = null
+  }
+
   function cancel() {
+    endPress()
     const gesture = pointer.current
     pointer.current = null
     if (gesture?.kind === 'marquee') setSelection(gesture.previous)
@@ -152,7 +165,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     setLocked(false)
   }
 
-  function local(event: SurfaceEvent): Point {
+  function local(event: Pick<SurfaceEvent, 'currentTarget' | 'clientX' | 'clientY'>): Point {
     const rect = event.currentTarget.getBoundingClientRect()
     return { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2 }
   }
@@ -182,6 +195,14 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
       }
     }
     if (pointer.current) return
+    if (touch && !open && !drawingTool) {
+      endPress()
+      press.current = { start, timer: window.setTimeout(() => {
+        reset()
+        suppressClick.current = true
+        onLongPress(target, start)
+      }, 500) }
+    }
     const grab = target.closest<HTMLElement>('[data-line-end]')?.dataset.lineEnd as 'first' | 'second' | undefined
     const lineId = grab ? selectedLine : target.closest<SVGElement>('[data-line-id]')?.dataset.lineId
     if (!drawingTool && (grab || target.closest('[data-connection]'))) {
@@ -321,6 +342,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
   function move(event: SurfaceEvent) {
     const point = local(event)
     if (touches.current.has(event.pointerId)) touches.current.set(event.pointerId, point)
+    if (press.current && distance(press.current.start, point) > 6) endPress()
     const initial = pinch.current
     if (initial && touches.current.size >= 2) {
       const [a, b] = touches.current.values()
@@ -372,10 +394,15 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     if (!before.some((s, i) => s.x !== after[i].x || s.y !== after[i].y ||
       s.width !== after[i].width || s.height !== after[i].height || s.frameId !== after[i].frameId)) return
     setPreview(after)
-    void onLayout({ kind: 'layout', before, after }).finally(() => setPreview([]))
+    // Free arrow ends inside a moved frame go with it, in the same step.
+    const carried = carryEnds(items, after, lines)
+    const change: Change = carried.length ? { kind: 'drawing', before: [], after: [], moves: { before, after },
+      lines: { before: carried.map(line => lines.find(item => item.id === line.id)!), after: carried } } : { kind: 'layout', before, after }
+    void onLayout(change).finally(() => setPreview([]))
   }
 
   function finish(event: SurfaceEvent) {
+    endPress()
     touches.current.delete(event.pointerId)
     if (pinch.current) {
       if (!touches.current.size) {
@@ -465,6 +492,10 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
         if (event.shiftKey || !editable || !chosen.length) return
         const up = event.code === 'BracketRight'
         arrange(mod ? up ? 'forward' : 'backward' : up ? 'front' : 'back')
+      } else if (mod && !event.shiftKey && 'cxvd'.includes(key)) {
+        // Leave copying of selected page text to the browser.
+        if (!editable || (key === 'c' && window.getSelection()?.toString())) return
+        if (!clipboard[key === 'c' ? 'copy' : key === 'x' ? 'cut' : key === 'v' ? 'paste' : 'duplicate']() && key !== 'd') return
       } else if (mod) return
       else if (key === '?') { space.current = false; setShortcuts(true) }
       else if (editable && (key === 'r' || key === 'o' || key === 't')) chooseTool(false, key === 'r' ? 'rectangle' : key === 'o' ? 'ellipse' : 'text')
@@ -483,7 +514,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
       else if (key === 'enter' && chosen.length === 1 && selectedDrawings.length && editable && !target.closest('button')) editDrawing(selectedDrawings[0])
       else if (key === 'enter' && !selectedDrawings.length && chosen.length === 1 && !target.closest('button,[role=button]')) onOpen(chosen[0].layout.id)
       else if ((key === 'delete' || key === 'backspace') && selectedLine && editable) removeLine()
-      else if ((key === 'delete' || key === 'backspace') && selectedDrawings.length && editable) removeDrawings()
+      else if ((key === 'delete' || key === 'backspace') && selectedDrawings.length && editable) removeSelected()
       else if (key.startsWith('arrow') && editable && !event.altKey && lines.some(line => line.id === selectedLine &&
         !(isAttached(line.first) && isAttached(line.second)))) {
         const line = lines.find(item => item.id === selectedLine)!
@@ -508,7 +539,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     }
   })
 
-  return { drawingTool, draftBox, locked, selectedDrawings, removeDrawings, removeLine, shortcuts, setShortcuts, surface, hand, chooseTool, additive, setAdditive, selected, selectCard, selectedLine, selectLine,
+  return { drawingTool, draftBox, locked, selectedDrawings, removeSelected, removeDrawings, removeLine, setSelection, stop: reset, world, local, shortcuts, setShortcuts, surface, hand, chooseTool, additive, setAdditive, selected, selectCard, selectedLine, selectLine,
     setSelectedLine, connectFrom, setConnectFrom, lineDraft, panning, marquee, preview, guides, zoom,
     active: () => !!pointer.current || !!pinch.current,
     events: {

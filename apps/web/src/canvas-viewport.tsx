@@ -1,12 +1,14 @@
 import { DrawingFace, DrawingEditor, DrawingFormat, SelectionActions, positionOf, type LabelResult } from './canvas-drawing'
 import { defaultStyle, drawingTools, frameStyle, labelChange, textStyle, type Drawing, type DrawingKind, type DrawingStyle } from './canvas-drawings'
 import './canvas-frame.css'
-import { contentsOf, frameAround, frameAt } from './canvas-frames'
+import { carryEnds, contentsOf, frameAround, frameAt } from './canvas-frames'
 import { ArrowFormat, ArrowLine, type ArrowPatch } from './canvas-arrow'
 import { arrowPoints, defaultArrow, isAttached, isCovered, linePath, middleOf, sameEnds, type Connection, type End, type Place } from './canvas-arrows'
 import { useCanvasInteractions } from './use-canvas-interactions'
 import { arrange, byLayer, newLayer, type ArrangeStep, type Layer } from './canvas-stack'
 import type { SnapSettings } from './canvas-snap'
+import { copyBounds, copyOf, isEmpty, pasteOf, type Copied } from './canvas-copy'
+import { CanvasMenu } from './canvas-menu'
 import { Menu } from './menu'
 import { CanvasShortcuts } from './canvas-shortcuts'
 import { CanvasAction } from './canvas-action'
@@ -136,6 +138,84 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     void onLayout({ kind: 'layout', before: moved.map(({ id }) => ({ ...layouts.get(id)!, zIndex: layers.get(id) })),
       after: moved.map(({ id, zIndex }) => ({ ...layouts.get(id)!, zIndex })) })
   }
+  // The copy stays in this tab, so it also works after opening another project.
+  const copyKey = `docenv.canvas-copy:${userId}`
+  const pasted = useRef(0)
+  const [copied, setCopied] = useState<Copied | null>(() => {
+    try { return JSON.parse(sessionStorage.getItem(copyKey) ?? 'null') } catch { return null }
+  })
+  function selectedCopy() {
+    const copy = copyOf(drawings, connections, interactions.selected, interactions.selectedLine)
+    const skipped = documents.some(card => interactions.selected.has(card.id) || (card.frameId !== null && interactions.selected.has(card.frameId)))
+    if (skipped) onNotice('Only shapes, text, frames and their arrows are copied. Documents stay as they are.')
+    else if (isEmpty(copy) && interactions.selectedLine) onNotice('An attached arrow is copied together with the items it connects.')
+    return isEmpty(copy) ? null : { copy, skipped }
+  }
+  function copySelection() {
+    const result = selectedCopy()
+    if (!result) return null
+    pasted.current = 0
+    setCopied(result.copy)
+    try { sessionStorage.setItem(copyKey, JSON.stringify(result.copy)) } catch { /* Keep the in-memory copy. */ }
+    return result
+  }
+  function cutSelection() {
+    // A document cannot be cut, so do not remove half of a selection.
+    if (documents.some(card => interactions.selected.has(card.id))) {
+      onNotice('Documents can’t be cut. Deselect them first.')
+      return true
+    }
+    const result = copySelection()
+    if (!result) return false
+    if (result.copy.drawings.length) interactions.removeDrawings(result.copy.drawings)
+    else interactions.removeLine()
+    return true
+  }
+  async function insertCopy(copy: Copied, by: Point, notice?: string) {
+    if (copy.drawings.length > 1000 || copy.lines.length > 1000) return onNotice('Copy fewer than 1,000 items at once.')
+    const next = pasteOf(copy, by, { newId: () => crypto.randomUUID(), frameAt: at => frameAt(at, items),
+      layers: { frames: newLayer(layersOf(true)), objects: newLayer(layersOf(false)) } })
+    if (!await onLayout({ kind: 'drawing', before: [], after: next.drawings, lines: { before: [], after: next.lines } })) return
+    const own = new Set(next.drawings.map(item => item.id))
+    interactions.setSelectedLine(next.drawings.length ? null : next.lines[0].id)
+    interactions.setSelection(next.drawings.filter(item => !item.frameId || !own.has(item.frameId)).map(item => item.id))
+    if (notice) onNotice(notice)
+  }
+  function duplicateSelection() {
+    const result = selectedCopy()
+    if (result) void insertCopy(result.copy, { x: 24, y: 24 }, result.skipped ? 'Documents were not copied. Everything else was.' : undefined)
+    return !!result
+  }
+  function pasteCopy(at?: Point) {
+    if (!copied) return false
+    const { left, top, right, bottom } = copyBounds(copied), element = viewport.current!
+    const middle = at ?? { x: -view.x / view.scale, y: -view.y / view.scale }
+    const step = 24 * ++pasted.current
+    const near = !at && [[left, right, middle.x, element.clientWidth], [top, bottom, middle.y, element.clientHeight]].every(([from, to, center, size]) =>
+      from + step < center + size / 2 / view.scale && to + step > center - size / 2 / view.scale)
+    void insertCopy(copied, near ? { x: step, y: step } : { x: middle.x - (left + right) / 2, y: middle.y - (top + bottom) / 2 })
+    return true
+  }
+  // Right-click, the context menu key or a long press.
+  const [menu, setMenu] = useState<{ at: Point; world: Point } | null>(null)
+  function openMenu(target: Element, at: Point) {
+    interactions.stop()
+    interactions.setConnectFrom(null)
+    const id = target.closest<HTMLElement>('[data-object-id]')?.dataset.objectId
+    const line = target.closest<SVGElement>('[data-line-id]')?.dataset.lineId
+    if (id) { if (!interactions.selected.has(id)) interactions.selectCard(id, false) }
+    else if (line) interactions.selectLine(line)
+    else if (!target.closest('[data-resize], [data-connect-id]')) {
+      interactions.setSelection([])
+      interactions.setSelectedLine(null)
+    }
+    const element = viewport.current!
+    setMenu({ at: { x: at.x + element.clientWidth / 2, y: at.y + element.clientHeight / 2 }, world: interactions.world(at) })
+  }
+  function closeMenu() {
+    setMenu(null)
+    interactions.surface.current?.focus({ preventScroll: true })
+  }
   async function copyLink(id: string) {
     try {
       await navigator.clipboard.writeText(`${location.origin}${location.pathname}?document=${encodeURIComponent(id)}`)
@@ -226,7 +306,8 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
   const ellipses = new Set(drawings.filter(item => item.kind === 'ellipse').map(item => item.id))
   const interactions = useCanvasInteractions({
     drawings, createDrawing, editDrawing: openEditor, wrapSelection, snap, arrange: arrangeSelection, createDocument: onCreateDocument,
-    reset100: () => glideTo(initialView),
+    reset100: () => glideTo(initialView), onLongPress: openMenu,
+    clipboard: { copy: () => !!copySelection(), cut: cutSelection, paste: () => pasteCopy(), duplicate: duplicateSelection },
     items, view, setView, open: !!openId, closing, editable: canEdit && !busy && !openId,
     onLayout, onHistory, onOpen, fit: fitToView, saveLine, lines: connections,
     // The last object is on top.
@@ -288,8 +369,9 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     const from = place(line.first), to = place(line.second)
     return from && to ? { from, to, points: arrowPoints(from, to, line.route) } : null
   }
+  const carried = new Map(carryEnds(items, preview, connections).map(line => [line.id, line]))
   const lines = connections.flatMap(connection => {
-    const moving = lineDraft?.line?.id === connection.id ? { ...connection, first: lineDraft.first, second: lineDraft.second } : connection
+    const moving = lineDraft?.line?.id === connection.id ? { ...connection, first: lineDraft.first, second: lineDraft.second } : carried.get(connection.id) ?? connection
     const routed = route(moving)
     if (!routed) return []
     const open = !isAttached(moving.first) || !isAttached(moving.second)
@@ -473,11 +555,38 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
   }, [openId, revealId, closing, onClosed, view])
 
   const zoomPercent = view.scale < 0.01 ? '<1%' : `${Math.round(view.scale * 100)}%`
+  const command = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl + '
+  const viewOptions = (close: () => void) => <>
+      <button type="button" disabled={!items.length && !connections.length} onClick={() => { close(); fitToView() }}>Fit to view<kbd>1</kbd></button>
+      <button type="button" disabled={!selection.length} onClick={() => { close(); fitToView(selection.map(item => item.layout.id)) }}>Fit selection<kbd>2</kbd></button>
+      <button type="button" onClick={() => { close(); glideTo(initialView) }}>Reset to 100%<kbd>0</kbd></button>
+      <hr />
+      {([['grid', 'Grid'], ['dots', 'Dots'], ['none', 'Plain']] as const).map(([value, name]) => <label key={value}>
+        <input type="radio" name="canvas-background" checked={background === value} onChange={() => {
+          setBackground(value)
+          try { localStorage.setItem(backgroundKey, value) } catch { /* Keep the in-memory choice. */ }
+        }} />{name} background
+      </label>)}
+      {canEdit && <>
+        <hr />
+        <label><input type="checkbox" checked={snap.objects} onChange={event => changeSnap({ objects: event.target.checked })} />Snap to items</label>
+        <label><input type="checkbox" checked={snap.grid} onChange={event => changeSnap({ grid: event.target.checked })} />Snap to grid</label>
+      </>}
+  </>
 
   return (
     <section ref={viewport} className="project-canvas" aria-label="Project canvas">
       <div ref={interactions.surface} tabIndex={0} className="canvas-surface" data-background={background}
-        data-drawing={!!drawingTool} data-hand={hand} data-panning={panning} {...interactions.events}>
+        data-drawing={!!drawingTool} data-hand={hand} data-panning={panning} {...interactions.events} onContextMenu={event => {
+          if (openId || closing || editing || (event.target as Element).closest('textarea, input')) return
+          event.preventDefault()
+          if (drawingTool) chooseTool(false)
+          // The keyboard key reports no position, so use the focused item.
+          const target = event.target as Element, box = target.getBoundingClientRect()
+          const keyboard = event.clientX === 0 && event.clientY === 0
+          openMenu(target, interactions.local({ currentTarget: event.currentTarget,
+            clientX: keyboard ? box.left + box.width / 2 : event.clientX, clientY: keyboard ? box.top + box.height / 2 : event.clientY }))
+        }}>
         {!items.length && !connections.length && !drawingTool && !editing && (
           <div className="canvas-empty">{emptyAction ?? 'No documents yet.'}</div>
         )}
@@ -612,7 +721,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
         <DrawingFormat key={selectedDrawings.map(d => d.id).join('/')} drawings={selectedDrawings}
           anchor={{ x: view.x + (box.x + box.width / 2) * view.scale, y: view.y + (box.y + box.height / 2) * view.scale,
             width: box.width * view.scale, height: box.height * view.scale }}
-          busy={busy} apply={format} edit={() => openEditor(selectedDrawings[0])} remove={interactions.removeDrawings} arrange={arrangeSelection} />}
+          busy={busy} apply={format} edit={() => openEditor(selectedDrawings[0])} remove={interactions.removeSelected} arrange={arrangeSelection} />}
       {box && selection.length > selectedDrawings.length && (canEdit || selection.length === 1) &&
         !editing && !drawingTool && !hand && !openId && !marquee && !preview.length && !panning && !lineDraft &&
         <SelectionActions key={selection.map(item => item.layout.id).join('/')} document={chosenDocument}
@@ -660,23 +769,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
       </div>}
       <div className="canvas-tools" role="group" aria-label="Canvas controls" inert={closing}>
         <button type="button" aria-label="Zoom canvas out" title="Zoom out" disabled={view.scale <= minScale} onClick={() => zoom(0.8)}>−</button>
-        <Menu label={`View options, ${zoomPercent}`} trigger={zoomPercent}>{close => <>
-          <button type="button" disabled={!items.length && !connections.length} onClick={() => { close(); fitToView() }}>Fit to view<kbd>1</kbd></button>
-          <button type="button" disabled={!selection.length} onClick={() => { close(); fitToView(selection.map(item => item.layout.id)) }}>Fit selection<kbd>2</kbd></button>
-          <button type="button" onClick={() => { close(); glideTo(initialView) }}>Reset to 100%<kbd>0</kbd></button>
-          <hr />
-          {([['grid', 'Grid'], ['dots', 'Dots'], ['none', 'Plain']] as const).map(([value, name]) => <label key={value}>
-            <input type="radio" name="canvas-background" checked={background === value} onChange={() => {
-              setBackground(value)
-              try { localStorage.setItem(backgroundKey, value) } catch { /* Keep the in-memory choice. */ }
-            }} />{name} background
-          </label>)}
-          {canEdit && <>
-            <hr />
-            <label><input type="checkbox" checked={snap.objects} onChange={event => changeSnap({ objects: event.target.checked })} />Snap to items</label>
-            <label><input type="checkbox" checked={snap.grid} onChange={event => changeSnap({ grid: event.target.checked })} />Snap to grid</label>
-          </>}
-        </>}</Menu>
+        <Menu label={`View options, ${zoomPercent}`} trigger={zoomPercent}>{viewOptions}</Menu>
         <button type="button" aria-label="Zoom canvas in" title="Zoom in" disabled={view.scale >= maxScale} onClick={() => zoom(1.25)}>+</button>
         <button className="canvas-fit" type="button" aria-label="Fit to view" title="Fit to view"
           disabled={!items.length && !connections.length} onClick={() => fitToView()}>
@@ -686,6 +779,51 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
           </svg>
         </button>
       </div>
+      {menu && !openId && <CanvasMenu at={menu.at} label="Canvas actions" onClose={closeMenu}>{(() => {
+        const act = (action: () => void) => () => { closeMenu(); action() }
+        if (activeLine) return canEdit ? <>
+          <button type="button" disabled={busy} onClick={act(() => setLabeling(activeLine.connection.id))}>{activeLine.connection.label ? 'Edit label' : 'Add label'}</button>
+          <button type="button" disabled={busy} data-destructive="" onClick={act(interactions.removeLine)}>Remove connection</button>
+        </> : <p>Connection</p>
+        if (!selection.length) return <>
+          {canEdit && <>
+            <button type="button" disabled={busy} onClick={act(() => onCreateDocument({ x: canvasCoordinate(menu.world.x), y: canvasCoordinate(menu.world.y) }))}>New document here</button>
+            <button type="button" disabled={busy || !copied} onClick={act(() => pasteCopy(menu.world))}>Paste<kbd>{command}V</kbd></button>
+          </>}
+          <button type="button" disabled={!items.length} onClick={act(() => interactions.setSelection(items.map(item => item.layout.id)))}>Select all<kbd>{command}A</kbd></button>
+          <hr />
+          {viewOptions(closeMenu)}
+        </>
+        const onlyDrawings = selectedDrawings.length === selection.length
+        return <>
+          {chosenDocument && <>
+            <button type="button" onClick={act(() => onOpen(chosenDocument.id))}>Open document</button>
+            <button type="button" onClick={act(() => void copyLink(chosenDocument.id))}>Copy link</button>
+          </>}
+          {!canEdit && !chosenDocument && <button type="button" onClick={act(() => fitToView(selection.map(item => item.layout.id)))}>Fit selection</button>}
+          {canEdit && <>
+            {selection.length === 1 && onlyDrawings && <button type="button" disabled={busy} onClick={act(() => openEditor(selectedDrawings[0]))}>{selectedDrawings[0].kind === 'frame' ? 'Rename frame' : 'Edit text'}</button>}
+            {selection.length === 1 && <button type="button" disabled={busy} onClick={act(() => setConnectFrom(selection[0].layout.id))}>Connect to another item</button>}
+            {selectedDrawings.length > 0 && <>
+              <hr />
+              <button type="button" onClick={act(() => copySelection())}>Copy<kbd>{command}C</kbd></button>
+              {onlyDrawings && <button type="button" disabled={busy} onClick={act(cutSelection)}>Cut<kbd>{command}X</kbd></button>}
+              <button type="button" disabled={busy} onClick={act(duplicateSelection)}>Duplicate<kbd>{command}D</kbd></button>
+            </>}
+            <hr />
+            <button type="button" disabled={busy} onClick={act(() => arrangeSelection('front'))}>Bring to front<kbd>]</kbd></button>
+            <button type="button" disabled={busy} onClick={act(() => arrangeSelection('forward'))}>Bring forward<kbd>{command}]</kbd></button>
+            <button type="button" disabled={busy} onClick={act(() => arrangeSelection('backward'))}>Send backward<kbd>{command}[</kbd></button>
+            <button type="button" disabled={busy} onClick={act(() => arrangeSelection('back'))}>Send to back<kbd>[</kbd></button>
+            {selection.some(item => !item.frame) && <button type="button" disabled={busy} onClick={act(wrapSelection)}>Frame selection<kbd>F</kbd></button>}
+            {onlyDrawings && <>
+              <hr />
+              <button type="button" disabled={busy} data-destructive="" onClick={act(interactions.removeSelected)}>
+                {selectedDrawings.every(item => item.kind === 'frame') ? 'Remove frame, keep contents' : 'Delete'}</button>
+            </>}
+          </>}
+        </>
+      })()}</CanvasMenu>}
       {interactions.shortcuts && <CanvasShortcuts canEdit={canEdit} onClose={() => interactions.setShortcuts(false)} />}
       <div ref={panel} inert={closing}>{children}</div>
     </section>

@@ -120,3 +120,20 @@
 @media (pointer: coarse) { .canvas-tools button { min-width: 44px; min-height: 44px; } }
 /* A hidden tooltip still counts towards the page width. */
 .project-actions .canvas-action .document-tooltip { inset-inline: auto 0; }
+
+.canvas-menu { z-index: 7; inset: 0 auto auto 0; max-height: calc(100% - 1rem); }
+.canvas-menu [data-destructive]:hover { color: var(--invalid); }
+.canvas-surface { -webkit-touch-callout: none; }
+@media (max-width: 640px) {
+  .canvas-menu {
+    inset: auto 0 0 !important;
+    width: 100%;
+    max-width: none;
+    max-height: 70%;
+    padding: 0.6rem 0.6rem max(0.8rem, env(safe-area-inset-bottom));
+    border-radius: 1.2rem 1.2rem 0 0;
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .canvas-menu kbd { display: none; }
+}
