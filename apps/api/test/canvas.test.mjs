@@ -221,7 +221,7 @@ test('drawings persist, validate styles, protect cards and reject stale batches'
   await write(rows, 409)
   await f.restart()
   const saved = await read()
-  assert.deepEqual(saved.map(({ version, id, ...drawing }) => ({ id, drawing, version: null })), rows)
+  assert.deepEqual(saved.map(({ version, id, frameId, ...drawing }) => ({ id, drawing, version: null })), rows)
   const changes = saved.map(({ id, version }, i) => ({ id, version, drawing: { ...rows[i].drawing, style: { ...style, fill: 'solid' } } }))
   await write([changes[0]])
   await write(changes, 409)
@@ -235,4 +235,75 @@ test('drawings persist, validate styles, protect cards and reject stale batches'
   await write(remove, 409)
   assert.deepEqual(await read(), [])
   assert.equal((await send(viewer, 'GET', root)).documents[0].id, card.id)
+})
+
+test('frames keep members through moves, removal and undo without changing documents', options, async t => {
+  const f = await fixture(t)
+  const { root, send, editor, viewer, db } = f
+  const url = root + '/canvas/drawings', batch = root + '/canvas/positions'
+  const style = { color: 'blue', fill: 'soft', stroke: 'solid', weight: 2, size: 18, bold: false, align: 'left' }
+  const create = (body = {}) => send(editor, 'POST', root + '/documents', body, 201)
+  const a = await create(), b = await create()
+  const id = randomUUID()
+  const frame = { id, version: null, drawing: { kind: 'frame', label: 'Backend', x: 0, y: 0, width: 5000, height: 900, zIndex: 0, style } }
+  const write = (body, status = 204) => send(editor, 'PUT', url, { connections: [], ...body }, status)
+  const read = () => send(viewer, 'GET', root)
+  const move = ({ id, version, x, y }, patch) => ({ id, version, x, y, ...patch })
+  await send(viewer, 'PUT', url, { drawings: [frame], connections: [] }, 403)
+  for (const patch of [{ label: ' ' }, { label: 'a\nb' }, { label: 'x'.repeat(121) }, { width: 20001 }, { frameId: randomUUID() }]) {
+    await write({ drawings: [{ ...frame, drawing: { ...frame.drawing, ...patch } }] }, 400)
+  }
+  // A stale member leaves no half-made frame behind.
+  await write({ drawings: [frame], moves: [move(a, { version: randomUUID(), frameId: id })] }, 409)
+  assert.deepEqual((await read()).drawings, [])
+  await write({ drawings: [frame], moves: [move(a, { frameId: id })] })
+  let state = await read()
+  assert.deepEqual(state.documents.map(d => d.frameId), [id, null])
+  assert.equal(state.drawings[0].kind, 'frame')
+
+  const [box] = state.drawings, [first, second] = state.documents
+  await send(editor, 'PUT', batch, [move(box, { x: 40 }), move(first, { x: first.x + 40 })], 204)
+  assert.equal((await read()).documents[0].frameId, id)
+  await send(editor, 'PUT', batch, [move(second, { frameId: first.id })], 409)
+  await send(editor, 'PUT', batch, [move(second, { width: 4097, height: 100 })], 400)
+  state = await read()
+  await send(editor, 'PUT', batch, [move(state.drawings[0], { frameId: id })], 400)
+  await send(editor, 'PUT', batch, [move(second, { frameId: id })], 204)
+
+  // Removing the frame must account for every member, including a teammate's.
+  state = await read()
+  const removal = { id, version: state.drawings[0].version, drawing: null }
+  await write({ drawings: [removal], moves: [move(state.documents[0], { frameId: null })] }, 409)
+  await write({ drawings: [removal], moves: state.documents.map(d => move(d, { frameId: null })) })
+  state = await read()
+  assert.deepEqual(state.drawings, [])
+  assert.deepEqual(state.documents.map(d => [d.id, d.frameId]), [[a.id, null], [b.id, null]])
+  await write({ drawings: [frame], moves: state.documents.map(d => move(d, { frameId: id })) })
+  await f.restart()
+  assert.deepEqual((await read()).documents.map(d => d.frameId), [id, id])
+
+  const viewport = { x: 0, y: 0, width: 900, height: 700 }
+  assert.equal((await create({ viewport })).frameId, id)
+  const outside = await create()
+  assert.equal(outside.frameId, null)
+  assert.ok(Math.abs(outside.y) > 450 || Math.abs(outside.x) > 2500)
+  const shape = { id: randomUUID(), version: null, drawing: { ...frame.drawing, kind: 'rectangle', width: 90, height: 90, frameId: a.id } }
+  await write({ drawings: [shape] }, 409)
+  await write({ drawings: [{ ...shape, drawing: { ...shape.drawing, frameId: id } }] })
+  await db.query('DELETE FROM canvas_objects WHERE id = $1', [id])
+  assert.ok((await read()).documents.every(d => d.frameId === null))
+  await assert.rejects(db.query("UPDATE canvas_objects SET kind = 'frame', frame_id = id WHERE id = $1", [shape.id]), { code: '23514' })
+})
+
+test('document update time follows title and text, not canvas moves', options, async t => {
+  const { root, send, editor, db } = await fixture(t)
+  const doc = await send(editor, 'POST', root + '/documents', {}, 201)
+  const time = async () => (await send(editor, 'GET', root)).documents[0].updatedAt
+  const before = await time()
+  await send(editor, 'PUT', root + '/canvas/positions', [{ id: doc.id, version: doc.version, x: 9, y: 9 }], 204)
+  await db.query('UPDATE documents SET revision_due_at = now()')
+  assert.equal(await time(), before)
+  await db.query("UPDATE documents SET title = 'Renamed'")
+  assert.ok(Date.parse(await time()) >= Date.parse(before))
+  assert.notEqual(await time(), before)
 })

@@ -48,7 +48,8 @@ test('repository ownership, revision atomicity and pending publications', { skip
   await put({ expected: await current(), markdown: '# Two' })
   await restart()
   const saved = (await send(viewer, 'GET', root)).documents[0]
-  assert.deepEqual(saved, { ...card, title: 'Two', preview: 'Two' })
+  assert.notEqual(saved.updatedAt, card.updatedAt)
+  assert.deepEqual(saved, { ...card, title: 'Two', preview: 'Two', updatedAt: saved.updatedAt })
   assert.notEqual((await send(editor, 'GET', doc + '/collaboration')).generation, live.generation)
   const rows = (await db.query('SELECT id, source, title FROM document_revisions ORDER BY revision_number')).rows
   assert.deepEqual(rows, [{ id: revisionId, source: 'sync', title: 'One' }, { id: next.revisionId, source: 'sync', title: 'Two' }])

@@ -20,7 +20,7 @@ import { searchDocuments } from './document-search.js'
 import { documentSchema, serializeDocumentContent } from './document-content.js'
 import { canvasCoordinateLimit } from './document-placement.js'
 import { connectionEnds, type CanvasConnection } from './canvas-connections.js'
-import { changeDrawings, drawingChanges } from './canvas-drawings.js'
+import { CanvasConflict, changeDrawings, drawingChanges } from './canvas-drawings.js'
 import { canvasMoves, canvasPosition, createCanvasCard, moveCanvasObjects, type CanvasObject } from './canvas-objects.js'
 import { createDocumentPresence, presenceBody, presenceClientId } from './document-presence.js'
 import { registerProjectImages } from './project-images.js'
@@ -203,16 +203,17 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       const result = await database.query<{ id: string; name: string; role: 'view' | 'edit'; documents: CanvasDocumentCard[]; connections: CanvasConnection[] }>(
         `SELECT p.id, p.name, COALESCE(g.role, 'view') AS role,
            COALESCE((SELECT json_agg(json_build_object('id', d.id, 'title', d.title, 'preview', d.content_preview, 'x', o.x, 'y', o.y,
-                       'kind', o.kind, 'version', o.version, 'width', o.width, 'height', o.height, 'style', o.style, 'zIndex', o.z_index,
+                       'kind', o.kind, 'version', o.version, 'width', o.width, 'height', o.height, 'style', o.style, 'zIndex', o.z_index, 'frameId', o.frame_id,
+                       'createdAt', d.created_at, 'updatedAt', d.updated_at,
                        'repository', (SELECT json_build_object('path', s.path, 'state', s.state,
                          'pending', s.git_hash IS DISTINCT FROM s.published_hash) FROM repository_sources s WHERE s.document_id = d.id))
                                     ORDER BY d.created_at, d.id)
                      FROM documents d JOIN canvas_objects o ON o.project_id = d.project_id AND o.document_id = d.id
                      WHERE d.project_id = p.id), '[]'::json) AS documents,
            COALESCE((SELECT json_agg(json_build_object('id', id, 'kind', kind, 'version', version,
-                       'x', x, 'y', y, 'width', width, 'height', height, 'label', label, 'style', style, 'zIndex', z_index)
+                       'x', x, 'y', y, 'width', width, 'height', height, 'label', label, 'style', style, 'zIndex', z_index, 'frameId', frame_id)
                        ORDER BY z_index, id) FROM canvas_objects
-                     WHERE project_id = p.id AND kind IN ('rectangle','ellipse','text')), '[]'::json) AS drawings,
+                     WHERE project_id = p.id AND kind <> 'document'), '[]'::json) AS drawings,
            COALESCE((SELECT json_agg(json_build_object(${connectionEnds}, 'label', label,
                        'id', id, 'version', version, 'direction', direction, 'route', route, 'style', style) ORDER BY id)
                      FROM canvas_connections WHERE project_id = p.id), '[]'::json) AS connections
@@ -320,6 +321,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           ? changeDrawings(client, projectId, changes as z.infer<typeof drawingChanges>)
           : moveCanvasObjects(client, projectId, changes as z.infer<typeof canvasMoves>)
       }).catch(error => {
+        if (error instanceof CanvasConflict) return error.status
         // A removed endpoint or an already connected pair.
         if (error?.code === '23503' || error?.code === '23505') return 409
         throw error

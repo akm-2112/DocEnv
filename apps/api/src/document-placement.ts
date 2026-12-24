@@ -10,7 +10,8 @@ const rowStep = 132
 const halfNewCard = { x: 108, y: 39 }
 const legacyColumns = [0, 1, -1]
 
-export function findDocumentPosition(cards: ExistingPosition[], view: CreationViewport): Point | undefined {
+export function findDocumentPosition(cards: ExistingPosition[], view: CreationViewport,
+  avoid: CreationViewport[] = []): Point | undefined {
   const occupied = new Map<number, Set<number>>()
   for (const [index, card] of cards.entries()) {
     // Keep the same fallback positions as canvas-layout.ts for cards saved before coordinates were assigned.
@@ -23,6 +24,15 @@ export function findDocumentPosition(cards: ExistingPosition[], view: CreationVi
     for (let row = firstRow; row <= lastRow; row++) {
       const columns = occupied.get(row) ?? new Set<number>()
       for (let column = firstColumn; column <= lastColumn; column++) columns.add(column)
+      occupied.set(row, columns)
+    }
+  }
+
+  for (const area of avoid) {
+    const across = area.width / 2 + halfNewCard.x, down = area.height / 2 + halfNewCard.y
+    for (let row = Math.ceil((area.y - view.y - down) / rowStep); row <= (area.y - view.y + down) / rowStep; row++) {
+      const columns = occupied.get(row) ?? new Set<number>()
+      for (let column = Math.ceil((area.x - view.x - across) / columnStep); column <= (area.x - view.x + across) / columnStep; column++) columns.add(column)
       occupied.set(row, columns)
     }
   }
