@@ -33,6 +33,10 @@ type DocumentProps = {
   documentsUrl: string
   canEdit: boolean
   canEditVisuals: boolean
+  // Another person moved the open document to Trash, or restored it since.
+  removed: 'trashed' | 'restored' | null
+  onRestore?: () => void
+  onReopen: () => void
   onSaved: (card: DocumentCard) => void
   onClose: () => void
   onSessionExpired: () => void
@@ -72,7 +76,7 @@ export function CanvasDocument(props: DocumentProps) {
   return <ActiveDraft.Provider value={capture}><OpenDocument {...props} /></ActiveDraft.Provider>
 }
 
-function OpenDocument({ view, explorer, card, documentsUrl, canEdit, canEditVisuals, onSaved, onClose, onSessionExpired, onUnsavedChange, onTitleUnsavedChange }: DocumentProps) {
+function OpenDocument({ removed, onRestore, onReopen, view, explorer, card, documentsUrl, canEdit, canEditVisuals, onSaved, onClose, onSessionExpired, onUnsavedChange, onTitleUnsavedChange }: DocumentProps) {
   const capture = useContext(ActiveDraft)!
   const [linkMessage, setLinkMessage] = useState('')
   useEffect(() => {
@@ -190,7 +194,7 @@ function OpenDocument({ view, explorer, card, documentsUrl, canEdit, canEditVisu
     } else reopenRestored()
   }, [])
 
-  const historyReady = live !== null && !dirty && !titleDirty && notice !== 'draft'
+  const historyReady = live !== null && !dirty && !titleDirty && notice !== 'draft' && !removed
   function openHistory() {
     setPosition(page.current?.scrollTop ?? 0)
   }
@@ -244,7 +248,7 @@ function OpenDocument({ view, explorer, card, documentsUrl, canEdit, canEditVisu
         {!onPhone && <CanvasAction icon={fullScreen ? 'exit-full-screen' : 'full-screen'}
           label={fullScreen ? 'Exit full screen' : 'Full screen'} onClick={toggleFullScreen} />}
         {canEdit ? (
-          <DocumentTitle key={session} generation={generation} paused={notice === 'draft'} card={card} url={`${documentsUrl}/${card.id}`} onSaved={onSaved}
+          <DocumentTitle key={session} generation={generation} paused={notice === 'draft' || !!removed} card={card} url={`${documentsUrl}/${card.id}`} onSaved={onSaved}
             onSessionExpired={onSessionExpired} onUnsavedChange={trackTitle} />
         ) : <h2 className="canvas-document-title" title={card.title}>{card.title}</h2>}
         {card.repository && <small className="repository-label" title={card.repository.path}>
@@ -257,7 +261,15 @@ function OpenDocument({ view, explorer, card, documentsUrl, canEdit, canEditVisu
           {linkMessage && <span role="status">{linkMessage}</span>}
         </div>
       </header>
-      {notice && !history && <div className="restore-notice" role={notice === 'draft' ? 'alert' : 'status'}>
+      {removed && <div className="restore-notice" role="alert">
+        <span>{removed === 'trashed' ? 'This document was moved to Trash.' : 'This document is back.'}
+          {(dirty || titleDirty) && ' Your latest edits are only in this tab. Copy them before leaving.'}</span>
+        {removed === 'trashed' ? onRestore && <button type="button" onClick={onRestore}>Restore</button>
+          : <button type="button" onClick={() => {
+            if (window.confirm('Discard your local edits and open the saved document?')) onReopen()
+          }}>Open saved document</button>}
+      </div>}
+      {notice && !removed && !history && <div className="restore-notice" role={notice === 'draft' ? 'alert' : 'status'}>
         {notice === 'draft' ? <>
           <span>Another session restored this document. Sync paused. Your edits are only in this tab. Copy or export them before leaving.</span>
           <button onClick={() => {

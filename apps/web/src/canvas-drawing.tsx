@@ -169,7 +169,7 @@ function ArrangeOptions({ pick }: { pick: (step: ArrangeStep) => void }) {
 }
 
 // Actions for a selection that includes documents.
-export function SelectionActions({ document, anchor, busy, canEdit, connecting, arrange, connect, frame, open, copyLink }: {
+export function SelectionActions({ document, anchor, busy, canEdit, connecting, arrange, connect, frame, open, copyLink, remove }: {
   document: { id: string; title: string } | null
   anchor: Box
   busy: boolean
@@ -180,6 +180,7 @@ export function SelectionActions({ document, anchor, busy, canEdit, connecting, 
   frame: (() => void) | null
   open: () => void
   copyLink: () => Promise<boolean>
+  remove: () => void
 }) {
   const { bar, menu, toggle } = useFormatBar(anchor)
   const [copied, setCopied] = useState(false)
@@ -193,6 +194,7 @@ export function SelectionActions({ document, anchor, busy, canEdit, connecting, 
         {document && <CanvasAction icon="arrow" label={connecting ? 'Choose the other item, or cancel' : 'Connect to another item'} aria-pressed={connecting} onClick={connect} />}
         {frame && <CanvasAction icon="frame" label="Frame selection (F)" onClick={frame} />}
         <CanvasAction icon="layers" label="Arrange" {...toggle('Arrange')} />
+        <CanvasAction icon="trash" label={document ? 'Move to Trash' : 'Delete selection'} onClick={remove} />
       </>}
     </fieldset>
     {menu && <fieldset className="drawing-options" disabled={busy} aria-label="Arrange options"><ArrangeOptions pick={arrange} /></fieldset>}

@@ -40,7 +40,8 @@ function distance(a: Point, b: Point) {
 }
 
 export function useCanvasInteractions({ items, view, setView, open, closing, editable, canFinish, canDraw, onLayout, onHistory,
-  onClose, saveLine, objects, lines, fit, reset100, onOpen, drawings, createDrawing, editDrawing, wrapSelection, snap, arrange, createDocument, clipboard, onLongPress }: {
+  onClose, saveLine, objects, lines, fit, reset100, onOpen, drawings, createDrawing, editDrawing, wrapSelection, snap, arrange, createDocument, deleteDocuments, clipboard, onLongPress }: {
+  deleteDocuments: () => void
   clipboard: Record<'copy' | 'cut' | 'paste' | 'duplicate', () => boolean>
   onLongPress: (target: Element, at: Point) => void
   snap: SnapSettings
@@ -97,15 +98,19 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
   const selectedDrawings = drawings.filter(item => selected.has(item.id))
 
   function removeSelected() {
+    if (!editable || !chosen.length) return
     if (selectedDrawings.length === chosen.length) removeDrawings(selectedDrawings)
+    else deleteDocuments()
   }
 
-  function removeDrawings(targets: Drawing[]) {
+  // Skip documents that just moved to Trash. They keep their own connections.
+  function removeDrawings(targets: Drawing[], trashed = new Set<string>()) {
     if (!editable || !targets.length) return
     const attached = attachedLines(lines, new Set(targets.map(item => item.id)))
+      .filter(line => ![line.first, line.second].some(end => isAttached(end) && trashed.has(end.id)))
     // Frames release their contents. Only the boundary goes away.
     const removed = new Set(targets.map(item => item.id))
-    const members = items.map(item => item.layout).filter(item => item.frameId && removed.has(item.frameId) && !removed.has(item.id))
+    const members = items.map(item => item.layout).filter(item => item.frameId && removed.has(item.frameId) && !removed.has(item.id) && !trashed.has(item.id))
     void onLayout({ kind: 'drawing', before: targets, after: [], lines: { before: attached, after: [] },
       moves: { before: members, after: members.map(item => ({ ...item, frameId: null })) } }).then(ok => {
       if (ok) setSelection([])
@@ -518,7 +523,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
       else if (key === 'enter' && chosen.length === 1 && selectedDrawings.length && editable && !target.closest('button')) editDrawing(selectedDrawings[0])
       else if (key === 'enter' && !selectedDrawings.length && chosen.length === 1 && !target.closest('button,[role=button]')) onOpen(chosen[0].layout.id)
       else if ((key === 'delete' || key === 'backspace') && selectedLine && editable) removeLine()
-      else if ((key === 'delete' || key === 'backspace') && selectedDrawings.length && editable) removeSelected()
+      else if ((key === 'delete' || key === 'backspace') && chosen.length && editable) removeSelected()
       else if (key.startsWith('arrow') && editable && !event.altKey && lines.some(line => line.id === selectedLine &&
         !(isAttached(line.first) && isAttached(line.second)))) {
         const line = lines.find(item => item.id === selectedLine)!

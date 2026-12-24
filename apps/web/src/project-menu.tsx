@@ -19,16 +19,20 @@ function ProjectList({ projectId, onSessionExpired }: { projectId: string; onSes
   return projects.map(({ id, name }) => <a key={id} href={`/projects/${id}`} aria-current={id === projectId ? 'page' : undefined}>{name}</a>)
 }
 
-export function ProjectMenu({ projectId, canEdit, onReview, onSessionExpired }: {
+export function ProjectMenu({ projectId, canEdit, onReview, onTrash, onSessionExpired }: {
   projectId: string
   canEdit: boolean
   onReview?: () => void
+  onTrash?: () => void
   onSessionExpired: () => void
 }) {
   return <Menu className="project-menu" label="Project menu" trigger={
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>}>{close => <>
-    {canEdit ? <button type="button" disabled={!onReview} onClick={() => { close(); onReview?.() }}>Visual link health</button>
+    {canEdit ? <>
+      <button type="button" disabled={!onReview} onClick={() => { close(); onReview?.() }}>Visual link health</button>
+      <button type="button" disabled={!onTrash} onClick={() => { close(); onTrash?.() }}>Trash</button>
+    </>
       : <p>You have View access.</p>}
     <a href="/">All projects</a>
     <hr />

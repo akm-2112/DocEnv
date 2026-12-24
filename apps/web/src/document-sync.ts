@@ -13,7 +13,7 @@ export function connectDocument(url: string, callbacks: {
   onRestore: (pending: boolean) => void
   onParticipants: (people: Participant[]) => void
   onStatus: (status: SaveStatus) => void
-  onUnavailable: () => void
+  onUnavailable: (unsaved: boolean) => void
   onLoadError: () => void
   onSessionExpired: () => void
   visualsOnly: boolean
@@ -34,6 +34,7 @@ export function connectDocument(url: string, callbacks: {
   let inFlight: Uint8Array[] = []
   let saving = false
   let blocked = false
+  let rejected = false
   let pulling = false
   let pullAgain = false
   let loaded = false
@@ -83,7 +84,8 @@ export function connectDocument(url: string, callbacks: {
       if (response.status === 404 || response.status === 403) {
         blocked = true
         presence.pause()
-        callbacks.onUnavailable()
+        // Keep edits that never reached the server on screen.
+        callbacks.onUnavailable(rejected || pending.length > 0 || inFlight.length > 0)
         stream?.close()
         window.clearTimeout(retryStream)
         return
@@ -163,6 +165,7 @@ export function connectDocument(url: string, callbacks: {
       if (response.status === 409) return restored()
       if (response.status >= 400 && response.status < 500) {
         blocked = true
+        rejected = true
         callbacks.onStatus('blocked')
         return
       }

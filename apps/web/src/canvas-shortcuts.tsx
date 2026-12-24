@@ -24,7 +24,7 @@ const editing = [
   ['Move without snapping, or place an arrow end freely', 'Alt + drag'],
   ['Forward / backward', 'Ctrl + ] / Ctrl + ['],
   ['Bring to front / send to back', '] / ['],
-  ['Remove drawing or connection', 'Delete'],
+  ['Delete the selection', 'Delete'],
   ['Copy / cut / paste drawings', 'Ctrl + C / X / V'],
   ['Duplicate drawings', 'Ctrl + D'],
   ['Undo / redo', 'Ctrl + Z / Ctrl + Shift + Z'],

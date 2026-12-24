@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ProjectVisualLinks, ReviewLink } from './project-visual-links'
 import { DocumentExplorer, ExplorerPanel, useExplorer } from './document-explorer'
 import { Logo } from './logo'
+import { ProjectTrash } from './project-trash'
 import { ProjectMenu } from './project-menu'
 import { DocumentSearch } from './document-search'
 import { CanvasDocument, type DocumentCard, type EditorView } from './canvas-document'
@@ -87,7 +88,30 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   const refreshCanvas = useRef<() => void | Promise<void>>(() => {})
   const projectUrl = `/api/projects/${encodeURIComponent(projectId)}`
   const documentsUrl = `${projectUrl}/documents`
-  const openDocument = canvas.status === 'ready' && canvas.documents.find((card) => card.id === openDocumentId)
+  const listed = canvas.status === 'ready' && canvas.documents.find((card) => card.id === openDocumentId)
+  // Keep the editor open when someone else deletes its document, so unsaved
+  // text stays visible. Reload it once the document is back.
+  const lastOpen = useRef<CanvasCard | null>(null)
+  const [removed, setRemoved] = useState<'trashed' | 'restored' | null>(null)
+  const [reopened, setReopened] = useState(0)
+  if (listed) lastOpen.current = listed
+  const openDocument = listed || (canvas.status === 'ready' && lastOpen.current?.id === openDocumentId && lastOpen.current)
+  const openRemoved = !!openDocument && !listed
+  useEffect(() => {
+    if (openRemoved) return setRemoved('trashed')
+    if (!removed || !openDocumentId) return setRemoved(null)
+    if (removed === 'restored') return
+    if (unsaved) return setRemoved('restored')
+    setRemoved(null)
+    setReopened(value => value + 1)
+  }, [openRemoved, openDocumentId])
+  const [trashOpen, setTrashOpen] = useState(false)
+  const [justTrashed, setJustTrashed] = useState<string[]>([])
+  useEffect(() => {
+    if (!justTrashed.length) return
+    const timer = window.setTimeout(() => setJustTrashed([]), 10_000)
+    return () => window.clearTimeout(timer)
+  }, [justTrashed])
 
   useEffect(() => {
     let request: AbortController | undefined
@@ -319,6 +343,29 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     }
   }
 
+  async function changeTrash(documents: string[], action: '' | '/restore' = '') {
+    while (saving.current) await saving.current
+    setLayoutError('')
+    setJustTrashed([])
+    try {
+      const response = await fetch(`${projectUrl}/trash${action}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ documents }), signal: AbortSignal.timeout(15_000),
+      })
+      if (response.status === 401) {
+        onSessionExpired()
+        return false
+      }
+      if (!response.ok) setLayoutError((await response.json() as { message: string }).message + '.')
+      else if (!action) setJustTrashed(documents)
+      await refreshCanvas.current()
+      return response.ok
+    } catch {
+      setLayoutError(action ? 'Couldn’t restore from Trash. Try again.' : 'Couldn’t move to Trash. Try again.')
+      void refreshCanvas.current()
+      return false
+    }
+  }
+
   async function replay(direction: HistoryDirection) {
     // Undo the change that is still saving, not the one before it.
     while (saving.current) await saving.current
@@ -377,7 +424,8 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
           {canvas.status === 'ready' && <>
             <h1 title={canvas.name}>{canvas.name}</h1>
             <ProjectMenu projectId={projectId} canEdit={canvas.role === 'edit'}
-              onReview={openDocument || creating ? undefined : () => setReviewOpen(true)} onSessionExpired={onSessionExpired} />
+              onReview={openDocument || creating ? undefined : () => setReviewOpen(true)}
+              onTrash={openDocument || creating ? undefined : () => setTrashOpen(true)} onSessionExpired={onSessionExpired} />
           </>}
         </div>
         <div className="project-actions">
@@ -421,7 +469,9 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
               setRevealId(id)
               openCard(id)
             }} />}
-          {missingDocument && <p className="canvas-error" role="alert">This document is unavailable in this project.</p>}
+          {missingDocument && <p className="canvas-error" role="alert">This document is unavailable in this project.{canvas.role === 'edit' && ' Check the Trash in the project menu.'}</p>}
+          {trashOpen && canvas.role === 'edit' && <ProjectTrash projectUrl={projectUrl} version={canvas} onRestore={ids => changeTrash(ids, '/restore')}
+            onClose={() => setTrashOpen(false)} onSessionExpired={onSessionExpired} />}
           {(createError || layoutError) && <p className="canvas-error" role="alert">
             {createError || layoutError}
             {failed && <button type="button" disabled={offline || layoutBusy}
@@ -429,9 +479,13 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
           </p>}
           <div className="canvas-workspace">
           {offline && !openDocument && <p className="canvas-offline" role="status">Connection lost. Reconnecting…</p>}
+          {!offline && justTrashed.length > 0 && <p className="canvas-offline" role="status">
+            {justTrashed.length === 1 ? 'Moved to Trash' : `Moved ${justTrashed.length} documents to Trash`}
+            <button type="button" onClick={() => void changeTrash(justTrashed, '/restore')}>Restore</button>
+          </p>}
           <ExplorerPanel explorer={explorer}>{documentList}</ExplorerPanel>
           <CanvasViewport ref={viewport} hintedId={openDocumentId ? null : hintedId} onHover={setHoveredCard} onCreateDocument={at => void createDocument(at)} userId={userId} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} drawings={canvas.drawings} connections={canvas.connections} canEdit={canvas.role === 'edit'}
-            busy={layoutBusy || offline} offline={offline} onLayout={(change, ownRetry) => saveLayout(change, undefined, { ownRetry })} onHistory={replay}
+            onTrash={ids => changeTrash(ids)} busy={layoutBusy || offline} offline={offline} onLayout={(change, ownRetry) => saveLayout(change, undefined, { ownRetry })} onHistory={replay}
             canUndo={!!history.undo.length} canRedo={!!history.redo.length} onNotice={setLayoutError}
             openId={openDocumentId} revealId={revealId} onOpen={(id) => {
               if (!creating) openCard(id)
@@ -439,7 +493,9 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
             closing={closingDocument} onClosed={finishClosingDocument} emptyAction={createButton || undefined}>
             {openDocument && (
               <ReviewLink.Provider value={reviewLink}>
-                <CanvasDocument view={editorView} explorer={documentList} userId={userId} key={openDocument.id} card={openDocument} documentsUrl={documentsUrl}
+                <CanvasDocument view={editorView} explorer={documentList} userId={userId} key={`${openDocument.id}:${reopened}`} card={openDocument}
+                  removed={removed} onReopen={() => { setRemoved(null); setReopened(value => value + 1) }}
+                  onRestore={canvas.role === 'edit' ? () => void changeTrash([openDocument.id], '/restore') : undefined} documentsUrl={documentsUrl}
                   canEdit={canvas.role === 'edit' && !openDocument.repository} canEditVisuals={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}
                   onSessionExpired={onSessionExpired} onUnsavedChange={setUnsavedBody} onTitleUnsavedChange={setUnsavedTitle} />
               </ReviewLink.Provider>

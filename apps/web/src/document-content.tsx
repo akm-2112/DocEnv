@@ -70,7 +70,10 @@ export default function DocumentContent({ onGeneration, onRestore, onOthers, onL
       onRestore,
       onParticipants: setParticipants,
       onStatus: setStatus,
-      onUnavailable: () => setState({ status: 'unavailable' }),
+      onUnavailable: unsaved => {
+        if (unsaved) setStatus('blocked')
+        else setState({ status: 'unavailable' })
+      },
       onLoadError: () => setState({ status: 'error' }),
       onSessionExpired,
       visualsOnly: !canEdit,

@@ -10,6 +10,7 @@ import type { SnapSettings } from './canvas-snap'
 import { copyBounds, copyOf, isEmpty, pasteOf, type Copied } from './canvas-copy'
 import { CanvasMenu } from './canvas-menu'
 import { Menu } from './menu'
+import { TrashConfirmation } from './project-trash'
 import { CanvasShortcuts } from './canvas-shortcuts'
 import { CanvasAction } from './canvas-action'
 import { layoutOf, lineChange, type Layout, type Change, type HistoryDirection } from './canvas-history'
@@ -31,7 +32,7 @@ export type CanvasViewportHandle = {
   locate: (id: string) => void
 }
 
-export function CanvasViewport({ ref, userId, viewKey, documents, drawings, connections, canEdit, busy, offline, onLayout, onHistory, canUndo, canRedo, onNotice, hintedId, onHover, onCreateDocument,
+export function CanvasViewport({ ref, userId, viewKey, documents, drawings, connections, canEdit, busy, offline, onLayout, onHistory, canUndo, canRedo, onTrash, onNotice, hintedId, onHover, onCreateDocument,
   openId, revealId, onOpen, onClose, closing, onClosed, emptyAction, children }: {
   ref: Ref<CanvasViewportHandle>
   userId: string
@@ -42,6 +43,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
   canEdit: boolean
   busy: boolean
   offline: boolean
+  onTrash: (ids: string[]) => Promise<boolean>
   // Label editors keep their own text and retry.
   onLayout: (change: Change, ownRetry?: boolean) => Promise<boolean>
   onHistory: (direction: HistoryDirection) => void
@@ -218,6 +220,24 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     setMenu(null)
     interactions.surface.current?.focus({ preventScroll: true })
   }
+  const [deleting, setDeleting] = useState<{ documents: CanvasCard[]; drawings: Drawing[]; synced: number } | null>(null)
+  function deleteDocuments() {
+    const cards = documents.filter(card => interactions.selected.has(card.id))
+    // Git keeps its documents until their files are gone.
+    const movable = cards.filter(card => !card.repository || card.repository.state === 'missing')
+    if (!movable.length) {
+      return onNotice(cards.length === 1 ? 'Git manages this document. Remove its file from Git first.' : 'Git manages these documents. Remove their files from Git first.')
+    }
+    setDeleting({ documents: movable, drawings: interactions.selectedDrawings, synced: cards.length - movable.length })
+  }
+  async function confirmDelete() {
+    const target = deleting!, ids = target.documents.map(card => card.id)
+    setDeleting(null)
+    interactions.surface.current?.focus({ preventScroll: true })
+    if (!await onTrash(ids)) return
+    interactions.setSelection([])
+    interactions.removeDrawings(target.drawings, new Set(ids))
+  }
   async function copyLink(id: string) {
     try {
       await navigator.clipboard.writeText(`${location.origin}${location.pathname}?document=${encodeURIComponent(id)}`)
@@ -307,7 +327,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
   }
   const ellipses = new Set(drawings.filter(item => item.kind === 'ellipse').map(item => item.id))
   const interactions = useCanvasInteractions({
-    drawings, createDrawing, editDrawing: openEditor, wrapSelection, snap, arrange: arrangeSelection, createDocument: onCreateDocument,
+    drawings, createDrawing, editDrawing: openEditor, wrapSelection, snap, arrange: arrangeSelection, createDocument: onCreateDocument, deleteDocuments,
     reset100: () => glideTo(initialView), onLongPress: openMenu,
     clipboard: { copy: () => !!copySelection(), cut: cutSelection, paste: () => pasteCopy(), duplicate: duplicateSelection },
     items, view, setView, open: !!openId, closing, editable: canEdit && !busy && !openId, canFinish: canEdit && !openId, canDraw: canEdit && !openId && !offline,
@@ -732,7 +752,7 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
           busy={busy} canEdit={canEdit} connecting={!!connectFrom} arrange={arrangeSelection}
           connect={() => setConnectFrom(connectFrom ? null : chosenDocument!.id)}
           frame={selection.some(item => !item.frame) && selection.length > 1 ? () => { wrapSelection() } : null}
-          open={() => onOpen(chosenDocument!.id)} copyLink={() => copyLink(chosenDocument!.id)} />}
+          open={() => onOpen(chosenDocument!.id)} copyLink={() => copyLink(chosenDocument!.id)} remove={interactions.removeSelected} />}
       {activeLine && canEdit && !drawingTool && !hand && !openId && !labeling && !lineDraft && !panning && (() => {
         const xs = activeLine.points.map(point => point.x), ys = activeLine.points.map(point => point.y)
         const top = Math.min(...ys), bottom = Math.max(...ys)
@@ -818,14 +838,13 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
             <button type="button" disabled={busy} onClick={act(() => arrangeSelection('backward'))}>Send backward<kbd>{command}[</kbd></button>
             <button type="button" disabled={busy} onClick={act(() => arrangeSelection('back'))}>Send to back<kbd>[</kbd></button>
             {selection.some(item => !item.frame) && <button type="button" disabled={busy} onClick={act(wrapSelection)}>Frame selection<kbd>F</kbd></button>}
-            {onlyDrawings && <>
-              <hr />
-              <button type="button" disabled={busy} data-destructive="" onClick={act(interactions.removeSelected)}>
-                {selectedDrawings.every(item => item.kind === 'frame') ? 'Remove frame, keep contents' : 'Delete'}</button>
-            </>}
+            <hr />
+            <button type="button" disabled={busy} data-destructive="" onClick={act(interactions.removeSelected)}>
+              {chosenDocument ? 'Move to Trash' : onlyDrawings && selectedDrawings.every(item => item.kind === 'frame') ? 'Remove frame, keep contents' : 'Delete'}</button>
           </>}
         </>
       })()}</CanvasMenu>}
+      {deleting && <TrashConfirmation {...deleting} drawings={deleting.drawings.length} onConfirm={() => void confirmDelete()} onClose={() => setDeleting(null)} />}
       {interactions.shortcuts && <CanvasShortcuts canEdit={canEdit} onClose={() => interactions.setShortcuts(false)} />}
       <div ref={panel} inert={closing}>{children}</div>
     </section>
