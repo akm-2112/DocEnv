@@ -46,3 +46,14 @@ export function drawingPayload(before: Drawing[], after: Drawing[]) {
   return after.length ? after.map(({ id, version: _, ...drawing }) =>
     ({ id, version: original.get(id) ?? null, drawing })) : before.map(({ id, version }) => ({ id, version, drawing: null }))
 }
+
+// Apply a label edit to the latest shared drawing. A teammate can move, resize or
+// recolor it while someone types. Only a different label needs a decision.
+export function labelChange(opened: Drawing, latest: Drawing | undefined, label: string, height: number, replace = false) {
+  if (opened.version && !latest && !replace) return 'removed' as const
+  if (latest && latest.label !== opened.label && latest.label !== label && !replace) return 'changed' as const
+  const base = latest ?? { ...opened, version: '' }
+  const grown = Math.max(base.height, height)
+  const after = { ...base, label, height: grown, y: base.y + Math.round((grown - base.height) / 2) }
+  return { before: latest ? [latest] : [], after }
+}

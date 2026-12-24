@@ -38,6 +38,24 @@
   outline: 2px solid var(--canvas-active);
   touch-action: auto;
 }
+.canvas-plane .drawing-problem {
+  position: absolute;
+  z-index: 4;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 260px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  pointer-events: auto;
+}
+.drawing-problem span { flex-basis: 100%; }
 .drawing-draft { opacity: 0.75; pointer-events: none; z-index: 2; outline: 1px dashed var(--accent); }
 .canvas-surface[data-drawing="true"] { cursor: crosshair; }
 .canvas-surface[data-drawing="true"] .canvas-plane :is(button, .canvas-connection-hit) { pointer-events: none; }

@@ -26,42 +26,67 @@ export function positionOf(box: Box): CSSProperties {
   return { left: box.x, top: box.y, width: box.width, height: box.height }
 }
 
-export function DrawingEditor({ drawing, save }: {
+export type LabelResult = 'saved' | 'changed' | 'removed' | 'failed'
+const problems = {
+  changed: 'A teammate changed this text. Your version is still here.',
+  removed: 'A teammate removed this drawing. Your text is still here.',
+  failed: 'Couldn’t save. Your text is still here.',
+}
+
+export function DrawingEditor({ drawing, save, close }: {
   drawing: Drawing
-  save: (next: Drawing | null) => void
+  save: (label: string, height: number, replace: boolean, keyboard: boolean) => Promise<LabelResult>
+  close: () => void
 }) {
   const input = useRef<HTMLTextAreaElement>(null)
   const [height, setHeight] = useState(drawing.height)
-  const done = useRef(false)
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState<keyof typeof problems | null>(null)
+  const pending = useRef(false)
   const text = drawing.kind === 'text'
   const { style } = drawing
   useLayoutEffect(() => {
     input.current?.focus({ preventScroll: true })
     input.current?.select()
   }, [])
-  function finish() {
-    if (done.current) return
-    done.current = true
+  async function finish(keyboard: boolean) {
+    if (pending.current) return
     const label = input.current!.value.trim()
-    if ((text && !label) || (label === drawing.label && height === drawing.height)) return save(null)
-    save({ ...drawing, label, height, y: drawing.y + Math.round((height - drawing.height) / 2) })
+    if ((text && !label) || (!problem && label === drawing.label && height === drawing.height)) return close()
+    pending.current = true
+    setSaving(true)
+    const result = await save(label, height, problem === 'changed' || problem === 'removed', keyboard)
+    if (result === 'saved') return close()
+    pending.current = false
+    setSaving(false)
+    setProblem(result)
   }
-  return <textarea ref={input} className="drawing-editor" aria-label={text ? 'Canvas text' : 'Shape label'}
-    placeholder={text ? 'Type here' : 'Add a label'} maxLength={4000} defaultValue={drawing.label}
-    style={{ ...positionOf(drawing), height, top: drawing.y + (height - drawing.height) / 2,
-      fontSize: style.size, fontWeight: style.bold ? 700 : 400, textAlign: style.align }}
-    onInput={event => {
-      const node = event.currentTarget
-      if (node.scrollHeight > node.clientHeight) setHeight(Math.min(4096, node.scrollHeight + 4))
-    }}
-    onBlur={finish}
-    onKeyDown={event => {
-      if (event.nativeEvent.isComposing) return
-      if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
-        event.preventDefault()
-        finish()
-      }
-    }} />
+  return <>
+    <textarea ref={input} className="drawing-editor" aria-label={text ? 'Canvas text' : 'Shape label'}
+      placeholder={text ? 'Type here' : 'Add a label'} maxLength={4000} defaultValue={drawing.label} readOnly={saving}
+      style={{ ...positionOf(drawing), height, top: drawing.y + (height - drawing.height) / 2,
+        fontSize: style.size, fontWeight: style.bold ? 700 : 400, textAlign: style.align }}
+      onInput={event => {
+        const node = event.currentTarget
+        if (node.scrollHeight > node.clientHeight) setHeight(Math.min(4096, node.scrollHeight + 4))
+      }}
+      // After a problem, wait for an explicit choice instead of saving on blur.
+      onBlur={() => { if (!problem) void finish(false) }}
+      onKeyDown={event => {
+        if (event.nativeEvent.isComposing) return
+        if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
+          event.preventDefault()
+          if (!problem || event.key === 'Enter') void finish(true)
+        }
+      }} />
+    {problem && <div className="drawing-problem" role="alert" onPointerDown={event => event.stopPropagation()}
+      style={{ left: drawing.x, top: drawing.y + height - drawing.height / 2 + 8 }}>
+      <span>{problems[problem]}</span>
+      <button type="button" disabled={saving} onClick={() => void finish(true)}>
+        {problem === 'failed' ? 'Try again' : 'Save mine'}</button>
+      <button type="button" disabled={saving} onClick={close}>Discard mine</button>
+    </div>}
+  </>
 }
 
 type Menu = 'Color' | 'Fill' | 'Stroke' | 'Font size' | 'Alignment'

@@ -127,7 +127,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     if (closing || (event.button !== 0 && event.button !== 1)) return
     if (!pointer.current) suppressClick.current = false
     const target = event.target as Element
-    if (target.closest('textarea, .canvas-connection-label, .canvas-empty')) return
+    if (target.closest('textarea, .drawing-problem, .canvas-connection-label, .canvas-empty')) return
     const start = local(event)
     const pointerId = event.pointerId
     const touch = event.pointerType === 'touch'
