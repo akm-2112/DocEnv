@@ -150,8 +150,12 @@
 }
 .drawing-format[data-above="true"] .drawing-options { top: auto; bottom: calc(100% + 6px); }
 .drawing-format .canvas-action .document-tooltip { inset-inline: auto 0; }
-@media (max-width: 1000px) {
-  .project-canvas .canvas-tools { bottom: 76px; }
+@media (max-width: 1080px) {
+  .project-canvas .canvas-tools { bottom: 86px; }
+}
+/* The widest document list takes 420px from the canvas. */
+@media (max-width: 1500px) {
+  .explorer-panel[data-open="true"] ~ .project-canvas .canvas-tools { bottom: 86px; }
 }
 @media (max-width: 640px) {
   .project-canvas .canvas-mode-bar {

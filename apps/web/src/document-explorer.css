@@ -56,7 +56,7 @@
 .document-explorer { display: flex; flex-direction: column; min-height: 0; gap: 0.5rem; font-size: 0.875rem; }
 .explorer-controls { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 .explorer-controls input { flex: 1; min-width: 0; padding: 0.35rem 0.55rem; font: inherit; border: 1px solid var(--control-border); border-radius: 0.5rem; }
-.explorer-controls select { flex: 1 0 100%; padding: 0.3rem 0.45rem; font: inherit; }
+.explorer-controls select { flex: 1 0 100%; padding: 0.3rem 0.45rem; font: inherit; border: 1px solid var(--control-border); border-radius: 0.5rem; }
 .document-explorer > p { margin: 0.25rem 0; color: var(--muted); }
 .document-explorer ul { list-style: none; margin: 0; padding: 0; }
 .explorer-list { overflow: auto; overscroll-behavior: contain; padding-block-end: 0.5rem !important; }
@@ -87,9 +87,8 @@
 
 .document-pane-tabs { display: flex; gap: 0.15rem; margin-block-end: 0.6rem; border-block-end: 1px solid var(--border-subtle); }
 .document-outline .document-pane-tabs button {
-  flex: 1;
-  min-width: 0;
-  padding: 0.4rem 0.15rem;
+  flex: auto;
+  padding: 0.4rem 0.25rem;
   border: 0;
   border-radius: 0;
   background: transparent;
