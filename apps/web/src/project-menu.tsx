@@ -28,10 +28,10 @@ export function ProjectMenu({ projectId, canEdit, onReview, onSessionExpired }: 
   return <Menu className="project-menu" label="Project menu" trigger={
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>}>{close => <>
-    <ProjectList projectId={projectId} onSessionExpired={onSessionExpired} />
-    <hr />
     {canEdit ? <button type="button" disabled={!onReview} onClick={() => { close(); onReview?.() }}>Visual link health</button>
       : <p>You have View access.</p>}
     <a href="/">All projects</a>
+    <hr />
+    <ProjectList projectId={projectId} onSessionExpired={onSessionExpired} />
   </>}</Menu>
 }

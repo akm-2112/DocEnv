@@ -62,6 +62,9 @@
 }
 .project-menu .menu-trigger:hover { background: var(--hover); color: var(--accent); }
 .project-menu .menu-trigger svg { transform: rotate(90deg); }
+/* Open from the left of the header, so a long project name cannot push it off screen. */
+.project-identity { position: relative; }
+.project-menu { position: static; }
 .project-menu .menu-options { inset-inline: 0 auto; }
 .account-menu .menu-trigger {
   width: 2.25rem;
@@ -74,11 +77,11 @@
   font-weight: 700;
 }
 .view-access { padding: 0.15rem 0.55rem; border: 1px solid var(--border); border-radius: 999px; white-space: nowrap; }
-.project-canvas-heading { flex-wrap: nowrap; padding-block: 0.6rem; padding-inline: clamp(0.75rem, 2vw, 1.5rem); }
-.project-canvas-heading :is(.project-identity, .project-actions) { flex-wrap: nowrap; gap: 0.6rem; }
-.project-canvas-heading .project-actions { flex: none; }
-.project-canvas-heading .account { gap: 0.6rem; flex-wrap: nowrap; }
-.project-canvas-heading h1 {
+.project-canvas-page .project-canvas-heading { flex-wrap: nowrap; padding-block: 0.6rem; padding-inline: clamp(0.75rem, 2vw, 1.5rem); }
+.project-canvas-page .project-canvas-heading :is(.project-identity, .project-actions) { flex-wrap: nowrap; gap: 0.6rem; }
+.project-canvas-page .project-canvas-heading .project-actions { flex: none; }
+.project-canvas-page .project-canvas-heading .account { gap: 0.6rem; flex-wrap: nowrap; }
+.project-canvas-page .project-canvas-heading h1 {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -87,13 +90,13 @@
 }
 @media (max-width: 640px) {
   .project-home .logo { width: 3.9rem; }
-  .project-canvas-heading { gap: 0.4rem; padding-block: 0.35rem; }
-  .project-canvas-heading h1 { font-size: 1rem; }
-  .project-canvas-heading :is(.project-identity, .project-actions, .account) { gap: 0.35rem; }
+  .project-canvas-page .project-canvas-heading { gap: 0.4rem; padding-block: 0.35rem; }
+  .project-canvas-page .project-canvas-heading h1 { font-size: 1rem; }
+  .project-canvas-page .project-canvas-heading :is(.project-identity, .project-actions, .account) { gap: 0.35rem; }
   .view-access { display: none; }
 }
 @media (pointer: coarse) {
-  .project-canvas-heading :is(.menu-trigger, .appearance-trigger, .canvas-action-icon) { width: 44px; height: 44px; }
+  .project-canvas-page .project-canvas-heading :is(.menu-trigger, .appearance-trigger, .canvas-action-icon) { width: 44px; height: 44px; }
 }
 
 .canvas-tools .menu-trigger { min-width: 4.2rem; font-size: 0.875rem; }
@@ -115,3 +118,5 @@
 }
 .canvas-mode-bar[data-collapsed] { padding: 2px; }
 @media (pointer: coarse) { .canvas-tools button { min-width: 44px; min-height: 44px; } }
+/* A hidden tooltip still counts towards the page width. */
+.project-actions .canvas-action .document-tooltip { inset-inline: auto 0; }

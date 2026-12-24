@@ -35,6 +35,7 @@ test('new objects go on top, but a filled shape starts behind what it surrounds'
   assert.equal(newLayer([]), 0)
   assert.equal(newLayer(layers), 5120)
   assert.equal(newLayer(layers, at('', 0, 890, 200).rect), 2560)
-  assert.ok(newLayer(layers, at('', 0, -5, 2000).rect) > 4096) // Must cover the object vertically too.
+  // Partly covering an object is not surrounding it.
+  assert.equal(newLayer(layers, { left: -9, top: 5, right: 2000, bottom: 2000 }), 5120)
   assert.ok(newLayer(layers, { left: -9, top: -9, right: 2000, bottom: 2000 }) < 1024)
 })
