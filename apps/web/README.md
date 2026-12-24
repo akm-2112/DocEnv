@@ -33,6 +33,8 @@ Choose **Arrow** (A) and drag between two objects, or drag the blue handle of a 
 
 Two objects share one connection, so change its direction instead of adding a second. Lines from earlier versions stay undirected. Deleting a shape removes its arrows, and one undo restores them together. A free arrow end inside a frame moves with that frame, in the same undo step. An arrow with a free end can also be dragged on its own, but does not join a group selection yet.
 
+If the connection drops, the canvas says so, pauses shared changes and catches up when the server answers. A change that fails to save offers **Try again**. The retry checks versions, so it never overwrites newer work or applies a change twice. A save without an answer stops waiting after 15 seconds. One change can include up to 1,000 items.
+
 Copy, cut, paste and duplicate work on shapes, text, frames and the arrows between them, never on documents. A copy stays in the browser tab and also pastes into another project. Right-click an item, a connection or empty canvas for its actions, or use a long press on a touch screen. Phones show them in a sheet at the bottom. Apply migration 023 first.
 
 Choose **Frame** (F) and draw a boundary, or select items first and press F to frame them. Type its name and press Enter. Drag the title or border to move the frame with everything inside. Drop an item into a frame to add it and drag it out to remove it. An item belongs to the frame that contains its center. If frames overlap, the top one wins. Frames do not nest. Making a frame smaller releases items left outside, and making it larger adds nothing by itself. Removing a frame keeps its contents, and one undo restores the group. Free arrows do not move with a frame yet. Apply migration 024 first.

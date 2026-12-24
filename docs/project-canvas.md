@@ -1,6 +1,6 @@
 # DocEnv project canvas and document explorer
 
-**Approved design. Phases 1 to 6 implemented locally.** [D128–D130](decisions.md) amend the [0.1 beta scope](0.1-beta-engineering-checklist.md). [Feature status](../FEATURE_STATUS.md) describes what works today. This design takes precedence over earlier canvas choices about creation, dragging, connections and navigation.
+**Approved design. Phases 1 to 7 implemented locally.** [D128–D130](decisions.md) amend the [0.1 beta scope](0.1-beta-engineering-checklist.md). [Feature status](../FEATURE_STATUS.md) describes what works today. This design takes precedence over earlier canvas choices about creation, dragging, connections and navigation.
 
 A team can draw a boundary around its backend guides, label an external service and show which API calls it. A reader can follow the arrows or open the same guides by name in the explorer. The frame organizes the documents in both views. Detailed diagrams linked to passages still belong in the document's Mermaid and Excalidraw panel.
 
@@ -17,6 +17,8 @@ A team can draw a boundary around its backend guides, label an external service 
 [Phase 6](../apps/web/src/canvas-snap.ts) adds [snapping and guides](../apps/web/src/canvas-snap.ts), [layer order](../apps/web/src/canvas-stack.ts), 10–400% zoom with short animated transitions, a view menu, the Document tool, document actions above a selection, a collapsible toolbar and a one-row header with project and account menus. One layer step passes the next overlapping item. Plain ] and [ mean front and back, because browsers reserve Shift + Cmd + brackets for switching tabs. Project settings and Account pages join the header with the Settings work.
 
 Use the [web guide](../apps/web/README.md) for current controls. A follow-up adds [copy, cut, paste and duplicate](../apps/web/src/canvas-copy.ts) for drawings and their arrows, [context menus](../apps/web/src/canvas-menu.tsx) with a long press on touch, and free arrow ends that move with their frame. A full bottom sheet for formatting remains planned below.
+
+Phase 7 verifies [conflicts, access changes](../apps/api/test/canvas.test.mjs), restarts, upgrade, recovery and large projects. The canvas now shows a lost connection, blocks shared changes until it returns, offers a version-checked retry for a failed change and applies access changes without a reload. New drawings and undo wait for a save in progress. Deletion still needs a recheck after Trash is integrated. See the [evidence](0.1-beta-engineering-checklist.md).
 
 ## Release boundary
 
