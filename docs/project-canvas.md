@@ -16,7 +16,7 @@ A team can draw a boundary around its backend guides, label an external service 
 
 [Phase 6](../apps/web/src/canvas-snap.ts) adds [snapping and guides](../apps/web/src/canvas-snap.ts), [layer order](../apps/web/src/canvas-stack.ts), 10–400% zoom with short animated transitions, a view menu, the Document tool, document actions above a selection, a collapsible toolbar and a one-row header with project and account menus. One layer step passes the next overlapping item. Plain ] and [ mean front and back, because browsers reserve Shift + Cmd + brackets for switching tabs. Project settings and Account pages join the header with the Settings work.
 
-Use the [web guide](../apps/web/README.md) for current controls. Copy and duplicate, context menus, long-press actions and a full bottom sheet for formatting remain planned below.
+Use the [web guide](../apps/web/README.md) for current controls. A follow-up adds [copy, cut, paste and duplicate](../apps/web/src/canvas-copy.ts) for drawings and their arrows, [context menus](../apps/web/src/canvas-menu.tsx) with a long press on touch, and free arrow ends that move with their frame. A full bottom sheet for formatting remains planned below.
 
 ## Release boundary
 
@@ -25,7 +25,7 @@ Use the [web guide](../apps/web/README.md) for current controls. Copy and duplic
 | 0.1 beta | React and SVG shapes, text, frames, unified arrows, rounded styling, floating toolbar, basic snapping and guides, shared frame-based explorer with flat view in canvas and editor, committed shared changes, conflict protection and personal undo/redo. |
 | 0.2 | Live canvas cursors and movement previews, temporary manipulation locks, collaborator avatars and following, minimap, advanced alignment and spacing. Target nested and collapsible frames in this phase. Keep contextual document diagrams on the roadmap. |
 | Later refinements | Explorer drag and drop, rotation, custom colors, copy style, PNG/SVG export, freehand, canvas image placement, sticky notes, presentation, complex routing, semantic relationship types, offline editing and persistent canvas history. |
-| Timing open | Semantic zoom, persistent position locks, full context menu and additional conveniences below. These do not block 0.1. |
+| Timing open | Semantic zoom, persistent position locks and additional conveniences below. These do not block 0.1. |
 
 Keep the existing release gates for account recovery, permissions, Trash, backup, upgrade, security and licensing. The detailed interaction design below spans releases.
 
