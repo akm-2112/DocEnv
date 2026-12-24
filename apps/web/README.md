@@ -25,6 +25,10 @@ Use **Hand** (H), Space-drag or the middle button to pan. Phones start in Hand. 
 
 Use +/− to zoom, 0 to reset, 1 to fit all or 2 to fit selected cards. Camera and selection stay personal. Group edits save as one operation. Use Ctrl/Cmd + Z to undo or add Shift to redo. The last 100 local canvas changes belong to the current project session in this tab. History includes moves, resizes and connection creation, labeling and removal. It clears on reload. If someone changes the same object, the server rejects stale history and the canvas skips that step. Document content has separate history.
 
+Choose **Rectangle** (R), **Ellipse** (O) or **Text** (T), then click for the default size or drag to draw. Hold Shift for a square or circle. Double-click a tool to keep it active until Escape. Double-click a shape to edit its label. Press Escape or click away to save. Select shapes to change color, fill, stroke, text size, bold and alignment, or press Delete to remove them. Drawings move, resize and undo together with cards. Viewers see them without editing controls. Apply migration 022 first.
+
+If a teammate changes the same text, removes the shape or the connection fails while you type, your text stays open. Choose **Save mine**, **Try again** or **Discard mine**.
+
 In full screen, **On this page** lists the current document’s headings and highlights the section you’re reading. Select a heading to jump to it. On narrow screens, **Contents** opens the same outline in a bottom sheet.
 
 Editors can drag cards to place them. Select a card and drag its connection handle onto another card to link them. Select a line and choose **Remove connection** to unlink the cards. Teammates viewing the project see saved document cards, titles, positions, and connections update automatically. Card positions sync when you drop them. Pan and zoom control only your own view.

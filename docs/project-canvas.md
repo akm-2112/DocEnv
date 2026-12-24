@@ -1,14 +1,16 @@
 # DocEnv project canvas and document explorer
 
-**Approved design. Phases 1 and 2 implemented locally.** [D128–D130](decisions.md) amend the [0.1 beta scope](0.1-beta-engineering-checklist.md). [Feature status](../FEATURE_STATUS.md) describes what works today. This design takes precedence over earlier canvas choices about creation, dragging, connections and navigation.
+**Approved design. Phases 1 to 3 implemented locally.** [D128–D130](decisions.md) amend the [0.1 beta scope](0.1-beta-engineering-checklist.md). [Feature status](../FEATURE_STATUS.md) describes what works today. This design takes precedence over earlier canvas choices about creation, dragging, connections and navigation.
 
 A team can draw a boundary around its backend guides, label an external service and show which API calls it. A reader can follow the arrows or open the same guides by name in the explorer. The frame organizes the documents in both views. Detailed diagrams linked to passages still belong in the document's Mermaid and Excalidraw panel.
 
 ## Current interaction engine
 
-[Phase 2](../apps/web/src/use-canvas-interactions.ts) supports individual and group card movement and resizing, marquee and additive selection, keyboard controls, touch panning and pinch cancellation. Select cards, then drag the circular corners or press Alt/Option + arrows. Shift increases the keyboard step to ten units. Press ? for the active shortcuts. [Personal history](../apps/web/src/canvas-history.ts) covers layout and connection changes in the current project tab. It skips stale operations and clears on reload. Editing requires the matching API and web builds on migration 021.
+[Phase 2](../apps/web/src/use-canvas-interactions.ts) supports individual and group card movement and resizing, marquee and additive selection, keyboard controls, touch panning and pinch cancellation. Select cards, then drag the circular corners or press Alt/Option + arrows. Shift increases the keyboard step to ten units. Press ? for the active shortcuts. [Personal history](../apps/web/src/canvas-history.ts) covers layout and connection changes in the current project tab. It skips stale operations and clears on reload. Editing requires the matching API and web builds on migration 022.
 
-Use the [web guide](../apps/web/README.md) for current controls. Drawing tools, frames, explorer navigation, snapping and the full mobile formatting experience remain planned below.
+[Phase 3](../apps/web/src/canvas-drawing.tsx) adds rectangles, ellipses and text with labels, named colors, fill, stroke, text size, bold and alignment. A label edit applies to the latest version of the shape, so a teammate can move or recolor it meanwhile. If the text itself changed, the shape was removed or the save failed, the editor stays open and asks what to do. An open label is kept only in the current page. Reloading or an expired session discards it.
+
+Use the [web guide](../apps/web/README.md) for current controls. Manual document placement, arrows, frames, explorer navigation, snapping and the full mobile formatting experience remain planned below.
 
 ## Release boundary
 
