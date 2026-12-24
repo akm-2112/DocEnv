@@ -1,12 +1,12 @@
 # DocEnv project canvas and document explorer
 
-**Approved design. Phases 1 to 5 implemented locally.** [D128–D130](decisions.md) amend the [0.1 beta scope](0.1-beta-engineering-checklist.md). [Feature status](../FEATURE_STATUS.md) describes what works today. This design takes precedence over earlier canvas choices about creation, dragging, connections and navigation.
+**Approved design. Phases 1 to 6 implemented locally.** [D128–D130](decisions.md) amend the [0.1 beta scope](0.1-beta-engineering-checklist.md). [Feature status](../FEATURE_STATUS.md) describes what works today. This design takes precedence over earlier canvas choices about creation, dragging, connections and navigation.
 
 A team can draw a boundary around its backend guides, label an external service and show which API calls it. A reader can follow the arrows or open the same guides by name in the explorer. The frame organizes the documents in both views. Detailed diagrams linked to passages still belong in the document's Mermaid and Excalidraw panel.
 
 ## Current interaction engine
 
-[Phase 2](../apps/web/src/use-canvas-interactions.ts) supports individual and group card movement and resizing, marquee and additive selection, keyboard controls, touch panning and pinch cancellation. Select cards, then drag the circular corners or press Alt/Option + arrows. Shift increases the keyboard step to ten units. Press ? for the active shortcuts. [Personal history](../apps/web/src/canvas-history.ts) covers layout and connection changes in the current project tab. It skips stale operations and clears on reload. Editing requires the matching API and web builds on migration 024.
+[Phase 2](../apps/web/src/use-canvas-interactions.ts) supports individual and group card movement and resizing, marquee and additive selection, keyboard controls, touch panning and pinch cancellation. Select cards, then drag the circular corners or press Alt/Option + arrows. Shift increases the keyboard step to ten units. Press ? for the active shortcuts. [Personal history](../apps/web/src/canvas-history.ts) covers layout and connection changes in the current project tab. It skips stale operations and clears on reload. Editing requires the matching API and web builds on migration 025.
 
 [Phase 3](../apps/web/src/canvas-drawing.tsx) adds rectangles, ellipses and text with labels, named colors, fill, stroke, text size, bold and alignment. A label edit applies to the latest version of the shape, so a teammate can move or recolor it meanwhile. If the text itself changed, the shape was removed or the save failed, the editor stays open and asks what to do. An open label is kept only in the current page. Reloading or an expired session discards it.
 
@@ -14,7 +14,9 @@ A team can draw a boundary around its backend guides, label an external service 
 
 [Phase 5](../apps/web/src/canvas-frames.ts) adds frames and the shared [document explorer](../apps/web/src/document-explorer.tsx). Moving, wrapping, resizing and removing a frame each save with their membership changes and undo as one step. The canvas and the full-screen editor use the same list, filter and grouping. Preferences stay in the browser, per account and project. Documents placed automatically from Git avoid frames. Free arrows inside a frame stay in place when the frame moves.
 
-Use the [web guide](../apps/web/README.md) for current controls. Manual document placement, snapping and the full mobile formatting experience remain planned below.
+[Phase 6](../apps/web/src/canvas-snap.ts) adds [snapping and guides](../apps/web/src/canvas-snap.ts), [layer order](../apps/web/src/canvas-stack.ts), 10–400% zoom with short animated transitions, a view menu, the Document tool, document actions above a selection, a collapsible toolbar and a one-row header with project and account menus. One layer step passes the next overlapping item. Plain ] and [ mean front and back, because browsers reserve Shift + Cmd + brackets for switching tabs. Project settings and Account pages join the header with the Settings work.
+
+Use the [web guide](../apps/web/README.md) for current controls. Copy and duplicate, context menus, long-press actions and a full bottom sheet for formatting remain planned below.
 
 ## Release boundary
 
@@ -127,7 +129,7 @@ Use the lowercase geometric wordmark and blue underline. Follow the [website pal
 
 Keep [React and SVG](../apps/web/src/canvas-viewport.tsx) with a shared world transform, local camera and screen-space controls. Extend [project synchronization](../apps/web/src/project-canvas.tsx). The [existing schema](../apps/api/migrations/008_add_canvas_layout.sql) stores coordinates on documents and connects ordered pairs of document IDs. Preserve IDs, positions, labels, deep links and existing editor behavior through migration.
 
-[Migration 021](../apps/api/migrations/021_canvas_objects.sql) materializes legacy centers before dropping the old coordinate columns. A card uses its document ID as its object ID. Web and Git creation write both rows together. Connections retain canonical document pairs and gain an ID, a version and a direction defaulting to none. The current API exposes document cards and their lines. [Migration 023](../apps/api/migrations/023_canvas_arrows.sql) adds free endpoints, routes and styles. [Migration 024](../apps/api/migrations/024_canvas_frames.sql) adds frame membership and document update times.
+[Migration 021](../apps/api/migrations/021_canvas_objects.sql) materializes legacy centers before dropping the old coordinate columns. A card uses its document ID as its object ID. Web and Git creation write both rows together. Connections retain canonical document pairs and gain an ID, a version and a direction defaulting to none. The current API exposes document cards and their lines. [Migration 023](../apps/api/migrations/023_canvas_arrows.sql) adds free endpoints, routes and styles. [Migration 024](../apps/api/migrations/024_canvas_frames.sql) adds frame membership and document update times. [Migration 025](../apps/api/migrations/025_canvas_layers.sql) puts documents, shapes and text in one freely ordered layer without changing how existing canvases look.
 
 [Canvas writes](../apps/api/src/canvas-objects.ts) compare opaque UUID versions under ordered row locks. A batch accepts up to 1,000 distinct objects. A failed check leaves every member unchanged. Clients capture the original version at drag or label-edit start. A conflict returns HTTP 409 and triggers a refresh. See the [API upgrade notes](../apps/api/README.md) before starting older installations.
 

@@ -23,7 +23,7 @@ Press **?** on the canvas for shortcuts. Choose **Select** (V) to drag a selecti
 
 Use **Hand** (H), Space-drag or the middle button to pan. Phones start in Hand. On touchscreens, swipe the background to pan, use two fingers to pan and pinch, or choose Select, tap a card and drag it. Starting a pinch cancels a pending drag. Double-click or double-tap a card to open it. With keyboard focus, Space selects and Enter opens. Phones open documents full screen. Keyboard shortcuts for the canvas pause inside forms and the editor.
 
-Use +/− to zoom, 0 to reset, 1 to fit all or 2 to fit selected cards. Camera and selection stay personal. Group edits save as one operation. Use Ctrl/Cmd + Z to undo or add Shift to redo. The last 100 local canvas changes belong to the current project session in this tab. History includes moves, resizes and connection creation, labeling and removal. It clears on reload. If someone changes the same object, the server rejects stale history and the canvas skips that step. Document content has separate history.
+Use +/− to zoom from 10% to 400%, 0 to reset, 1 to fit all or 2 to fit selected cards. Choose the percentage at the bottom right for the same actions, the background and snapping. Camera and selection stay personal. Group edits save as one operation. Use Ctrl/Cmd + Z to undo or add Shift to redo. The last 100 local canvas changes belong to the current project session in this tab. History includes moves, resizes and connection creation, labeling and removal. It clears on reload. If someone changes the same object, the server rejects stale history and the canvas skips that step. Document content has separate history.
 
 Choose **Rectangle** (R), **Ellipse** (O) or **Text** (T), then click for the default size or drag to draw. Hold Shift for a square or circle. Double-click a tool to keep it active until Escape. Double-click a shape to edit its label. Press Escape or click away to save. Select shapes to change color, fill, stroke, text size, bold and alignment, or press Delete to remove them. Drawings move, resize and undo together with cards. Viewers see them without editing controls. Apply migration 022 first.
 
@@ -37,13 +37,19 @@ Choose **Frame** (F) and draw a boundary, or select items first and press F to f
 
 Open the document list with the button at the left edge or Ctrl/Cmd + B. Browse by frame or as one flat list, sort by name or date, and filter by document or frame name. Select a document to open it, a frame name to show it, or the target icon to find a document on the canvas. Drag the list's edge to resize it. These choices are kept in this browser for each account and project. In the full-screen editor, the left panel has the same list beside **Outline** and **History**.
 
+Moving, resizing, drawing or placing an item lines it up with the edges and centers of visible items within six screen pixels. Blue guides show the match. Hold Alt/Option to turn this off for one gesture. **Snap to grid** uses 16-unit steps and starts off. Both choices are kept in this browser for each account. Shift with a resize keeps proportions and does not snap.
+
+Documents, shapes and text share one order, with frames and most arrows behind them. Select an item and choose **Arrange**, or press ] and [ for front and back. Add Ctrl/Cmd to pass one overlapping item at a time. New items start on top. A filled shape drawn around other items starts behind them. Apply migration 025 first.
+
+The logo returns to the workspace. The arrow beside the project name opens **Visual link health** and your other projects. **Sign out** is under your initial. The last toolbar button hides the tools.
+
 In full screen, the **Outline** tab lists the current document’s headings and highlights the section you’re reading. Select a heading to jump to it. On narrow screens, **Contents** opens the same outline in a bottom sheet.
 
 Editors can drag cards to place them. Select a line and choose **Remove connection** to unlink two objects without removing them. Teammates viewing the project see saved document cards, titles, positions, and connections update automatically. Card positions sync when you drop them. Pan and zoom control only your own view.
 
 Cards show a short plain-text excerpt from the document body. The excerpt updates automatically after the body saves.
 
-On the canvas, choose **Create document** to add and open an Untitled card. Titles save automatically after a short pause. If another editor saves a different title first, you can keep the saved title or apply yours. Viewers can open cards. Creating and renaming documents requires Edit access. New project creators receive Edit access.
+On the canvas, choose **Document** (D) and click where the card should go. It opens as Untitled. With the keyboard, press D and then Enter to place it in the middle. Escape cancels. An empty canvas also shows **Create document**. Titles save automatically after a short pause. If another editor saves a different title first, you can keep the saved title or apply yours. Viewers can open cards. Creating and renaming documents requires Edit access. New project creators receive Edit access.
 
 Open the same card in two Edit sessions and type in both. Body changes merge live and save automatically. Wait for **Saved**, then refresh and reopen the card to check persistence. A teammate using a View invite can follow the edits in read-only mode. Apply migration `009` to an existing local database before testing live editing.
 
