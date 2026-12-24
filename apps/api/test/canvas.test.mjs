@@ -382,3 +382,39 @@ test('objects move together with free arrow ends or not at all', options, async 
   state = await read()
   assert.deepEqual([state.documents[0].x, state.connections[0].first.x, state.connections[0].second.x], [doc.x + 40, 40, 130])
 })
+
+test('overlapping batches never mix, and lost access ends writes and live updates', options, async t => {
+  const { app, db, root, send, editor, viewer, project } = await fixture(t)
+  const url = root + '/canvas/positions'
+  for (let i = 0; i < 6; i++) await send(editor, 'POST', root + '/documents', {}, 201)
+  const read = async () => (await send(editor, 'GET', root)).documents
+  for (let round = 1; round <= 5; round++) {
+    const documents = await read()
+    const batch = (rows, x) => app.inject({ method: 'PUT', url, headers: { cookie: editor, origin: 'http://localhost:5173' },
+      payload: rows.map(({ id, version, y }) => ({ id, version, x, y })) })
+    // Every batch shares documents with another, in a different order.
+    const x = round * 1000
+    const replies = await Promise.all([batch(documents, x + 1), batch([...documents].reverse(), x + 2), batch(documents.slice(0, 4), x + 3), batch(documents.slice(2).reverse(), x + 4)])
+    const codes = replies.map(reply => reply.statusCode)
+    assert.equal(codes.filter(code => code === 204).length, 1, codes.join())
+    assert.equal(codes.filter(code => code === 409).length, 3, codes.join())
+    const winner = codes.indexOf(204) + 1
+    const moved = (await read()).filter(item => item.x === x + winner)
+    assert.equal(moved.length, winner > 2 ? 4 : 6)
+  }
+
+  const origin = await app.listen({ host: '127.0.0.1', port: 0 })
+  const stream = await fetch(origin + root + '/events', { headers: { cookie: viewer } })
+  const reader = stream.body.getReader()
+  assert.match(new TextDecoder().decode((await reader.read()).value), /event: canvas/)
+  await db.query("DELETE FROM project_access_grants WHERE project_id = $1 AND role = 'view'", [project.id])
+  const [first] = await read()
+  await send(editor, 'PUT', url, [{ id: first.id, version: first.version, x: 1, y: 1 }], 204)
+  assert.equal((await reader.read()).done, true)
+  await send(viewer, 'GET', root, undefined, 404)
+
+  await db.query("UPDATE project_access_grants SET role = 'view' WHERE project_id = $1", [project.id])
+  const [next] = await read()
+  await send(editor, 'PUT', url, [{ id: next.id, version: next.version, x: 9, y: 9 }], 403)
+  await send(editor, 'POST', root + '/documents', {}, 403)
+})
