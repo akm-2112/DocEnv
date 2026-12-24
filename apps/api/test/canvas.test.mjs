@@ -73,28 +73,100 @@ test('canvas moves are scoped, versioned and atomic across restart', options, as
   assert.deepEqual(preview.cards.map(c => c.x), [30,40])
 })
 
-test('stale label and deletion cannot overwrite or remove a recreated edge', options, async t => {
-  const { root, send, editor, viewer } = await fixture(t)
-  const create = () => send(editor, 'POST', root + '/documents', {}, 201)
+const arrow = (first, second, patch) => ({ first, second, direction: 'forward', route: 'straight', label: null,
+  style: { color: 'neutral', stroke: 'solid', weight: 2 }, ...patch })
+
+test('023 keeps existing lines, labels and versions undirected', options, async t => {
+  const db = new Client({ connectionString: process.env.TEST_DATABASE_URL })
+  await db.connect()
+  const schema = 'arrows_' + randomUUID().replaceAll('-', '')
+  t.after(async () => {
+    await db.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE')
+    await db.end()
+  })
+  await db.query('CREATE SCHEMA ' + schema)
+  await db.query('SET search_path TO ' + schema)
+  const files = await loadMigrations()
+  await migrate(db, files.slice(0, 22))
+  const project = randomUUID(), ids = [randomUUID(), randomUUID()].sort()
+  await db.query("INSERT INTO projects (id, name) VALUES ($1, 'Existing')", [project])
+  await db.query('INSERT INTO documents (project_id, id) VALUES ($1,$2), ($1,$3)', [project, ...ids])
+  await db.query("INSERT INTO canvas_objects (project_id,id,kind,document_id,x,y) VALUES ($1,$2,'document',$2,0,0), ($1,$3,'document',$3,9,9)", [project, ...ids])
+  await db.query("INSERT INTO canvas_connections (project_id, first_id, second_id, label) VALUES ($1,$2,$3,'explains')", [project, ...ids])
+  const before = (await db.query('SELECT id, version, first_id, second_id, label, direction FROM canvas_connections')).rows
+  assert.equal(await migrate(db, files.slice(0, 23)), 1)
+  const { rows } = await db.query('SELECT id, version, first_id, second_id, label, direction FROM canvas_connections')
+  assert.deepEqual(rows, before)
+  assert.equal(rows[0].direction, 'none')
+  const insert = values => db.query('INSERT INTO canvas_connections (project_id, first_id, first_x, first_y, second_id, second_x, second_y) VALUES ($1,$2,$3,$4,$5,$6,$7)', [project, ...values])
+  await assert.rejects(insert([ids[1], null, null, ids[0], null, null]), { code: '23505' })
+  await assert.rejects(insert([null, 4, null, ids[0], null, null]), { code: '23514' })
+  await assert.rejects(insert([ids[0], 4, 4, null, 5, 5]), { code: '23514' })
+  await db.query('DELETE FROM documents WHERE id = $1', [ids[0]])
+  assert.equal((await db.query('SELECT * FROM canvas_connections')).rowCount, 0)
+})
+
+test('arrows attach, detach, validate and reject stale or duplicate changes', options, async t => {
+  const f = await fixture(t)
+  const { root, send, editor, viewer } = f
+  const url = root + '/canvas/drawings'
+  const create = (path = root) => send(editor, 'POST', path + '/documents', {}, 201)
   const a = await create(), b = await create()
-  const edge = root + '/connections/' + b.id + '/' + a.id
-  const read = async () => (await send(viewer, 'GET', root)).connections[0]
-  await send(viewer, 'PUT', edge, {}, 403)
-  await send(editor, 'PUT', edge, {}, 204)
-  const first = await read()
-  const original = edge + '?version=' + first.version
-  await send(editor, 'PATCH', original, { label: 'calls' }, 204)
-  await send(editor, 'PATCH', original, { label: 'lost update' }, 409)
-  await send(editor, 'DELETE', original, undefined, 409)
-  const changed = await read()
-  assert.equal(changed.label, 'calls')
-  assert.equal(changed.id, first.id)
-  const current = edge + '?version=' + changed.version
-  await send(viewer, 'DELETE', current, undefined, 403)
-  await send(editor, 'DELETE', current, undefined, 204)
-  await send(editor, 'PUT', edge, {}, 204)
-  await send(editor, 'DELETE', current, undefined, 409)
-  assert.notEqual((await read()).id, first.id)
+  const read = async () => (await send(viewer, 'GET', root)).connections
+  const write = (connections, status = 204) => send(editor, 'PUT', url, { drawings: [], connections }, status)
+  const id = randomUUID()
+  const add = { id, version: null, connection: arrow({ id: b.id }, { id: a.id }) }
+  await send(viewer, 'PUT', url, { drawings: [], connections: [add] }, 403)
+  await send('', 'PUT', url, { drawings: [], connections: [add] }, 401)
+  for (const patch of [{ second: { id: b.id } }, { second: { x: 1.5, y: 0 } }, { second: { id: a.id, x: 1, y: 1 } },
+    { direction: 'up' }, { route: 'curve' }, { label: 'a\nb' }, { label: 'x'.repeat(121) },
+    { style: { color: 'url(x)', stroke: 'solid', weight: 2 } }]) {
+    await write([{ ...add, connection: { ...add.connection, ...patch } }], 400)
+  }
+  await send(editor, 'PUT', url, { drawings: [], connections: [] }, 400)
+  await write([add])
+  const [first] = await read()
+  assert.deepEqual([first.first, first.second, first.direction], [{ id: b.id }, { id: a.id }, 'forward'])
+  await write([{ ...add, id: randomUUID(), connection: arrow({ id: a.id }, { id: b.id }) }], 409)
+  const other = await send(editor, 'POST', '/projects', { name: 'Other' }, 201)
+  const outside = await create('/projects/' + other.id)
+  await write([{ ...add, id: randomUUID(), connection: arrow({ id: a.id }, { id: outside.id }) }], 409)
+  const edit = { id, version: first.version, connection: arrow({ id: b.id }, { x: -40, y: 90 }, { route: 'elbow', direction: 'both', label: ' calls ' }) }
+  await write([edit])
+  await write([{ ...edit, connection: { ...edit.connection, label: 'lost update' } }], 409)
+  await write([{ id, version: first.version, connection: null }], 409)
+  await f.restart()
+  const [saved] = await read()
+  assert.deepEqual([saved.second, saved.route, saved.direction, saved.label], [{ x: -40, y: 90 }, 'elbow', 'both', 'calls'])
+  assert.deepEqual((await send(editor, 'GET', '/projects')).projects.find(p => p.id === f.project.id).preview.connections, [])
+  await send(viewer, 'PUT', url, { drawings: [], connections: [{ id, version: saved.version, connection: null }] }, 403)
+  await write([{ id, version: saved.version, connection: null }])
+  assert.deepEqual(await read(), [])
+})
+
+test('drawings and their arrows are removed and restored together', options, async t => {
+  const { root, send, editor, viewer } = await fixture(t)
+  const url = root + '/canvas/drawings'
+  const doc = await send(editor, 'POST', root + '/documents', {}, 201)
+  const style = { color: 'blue', fill: 'soft', stroke: 'solid', weight: 2, size: 18, bold: false, align: 'center' }
+  const shape = { id: randomUUID(), version: null, drawing: { kind: 'rectangle', label: '', x: 0, y: 0, width: 90, height: 90, zIndex: 0, style } }
+  const line = { id: randomUUID(), version: null, connection: arrow({ id: doc.id }, { id: shape.id }, { label: 'uses' }) }
+  const both = { drawings: [shape], connections: [line] }
+  const read = () => send(viewer, 'GET', root)
+  const write = (body, status = 204) => send(editor, 'PUT', url, body, status)
+  await write({ drawings: [], connections: [line] }, 409)
+  await write(both)
+  const { drawings: [d], connections: [c] } = await read()
+  const removal = { id: d.id, version: d.version, drawing: null }
+  await write([removal], 409)
+  await write({ drawings: [removal], connections: [{ id: c.id, version: randomUUID(), connection: null }] }, 409)
+  assert.equal((await read()).drawings.length, 1)
+  await write({ drawings: [removal], connections: [{ id: c.id, version: c.version, connection: null }] })
+  assert.deepEqual([(await read()).drawings, (await read()).connections], [[], []])
+  await write(both)
+  const restored = await read()
+  assert.deepEqual([restored.connections[0].label, restored.connections[0].second], ['uses', { id: shape.id }])
+  await write({ drawings: [], connections: [{ ...line, id: randomUUID(), connection: arrow({ x: 0, y: 0 }, { id: randomUUID() }) }] }, 409)
 })
 
 test('resize and undo use exact write versions and preserve automatic sizing', options, async t => {
@@ -123,16 +195,6 @@ test('resize and undo use exact write versions and preserve automatic sizing', o
   assert.deepEqual((await read())[1], other)
   await f.send(f.editor, 'PUT', url, [{ ...a, version: saved.version }], 204)
   assert.equal((await read())[0].width, null)
-
-  const edge = f.root + '/connections/' + a.id + '/' + b.id
-  const created = await request(edge, { label: 'restored' })
-  assert.equal((await request(edge, {})).statusCode, 409)
-  const [line] = (await f.send(f.viewer, 'GET', f.root)).connections
-  assert.equal(line.label, 'restored')
-  assert.equal(line.version, created.json().version)
-  const renamed = await request(edge + '?version=' + line.version, { label: 'new' }, 'PATCH')
-  assert.notEqual(renamed.json().version, line.version)
-  assert.equal((await request(edge + '?version=' + renamed.json().version, undefined, 'DELETE')).statusCode, 200)
 })
 
 test('drawings persist, validate styles, protect cards and reject stale batches', options, async t => {

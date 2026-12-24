@@ -51,10 +51,9 @@ test('personal token scopes, current grants, policies and revocation', { skip: !
   assert.deepEqual(await get(write, root + '/repositories/' + other.id + '/sources'), { sources: [] })
   await db.query("DELETE FROM repository_sources WHERE document_id = $1", [doc.id])
   const neighbor = await send(editor, 'POST', root + '/documents', {}, 201)
-  const edge = root + '/connections/' + doc.id + '/' + neighbor.id
-  await send(editor, 'PUT', edge, {}, 204)
-  const [connection] = (await send(editor, 'GET', root)).connections
-  await send(editor, 'PATCH', edge + '?version=' + connection.version, { label: 'Explains' }, 204)
+  const connection = { first: { id: doc.id }, second: { id: neighbor.id }, direction: 'forward', route: 'straight',
+    label: 'Explains', style: { color: 'neutral', stroke: 'solid', weight: 2 } }
+  await send(editor, 'PUT', root + '/canvas/drawings', { drawings: [], connections: [{ id: neighbor.id, version: null, connection }] }, 204)
   assert.deepEqual((await get(read, path + '/related')).documents, [
     { id: neighbor.id, title: neighbor.title, label: 'Explains' },
   ])

@@ -19,6 +19,7 @@ import { visualLinkHealth } from './visual-link-health.js'
 import { searchDocuments } from './document-search.js'
 import { documentSchema, serializeDocumentContent } from './document-content.js'
 import { canvasCoordinateLimit } from './document-placement.js'
+import { connectionEnds, type CanvasConnection } from './canvas-connections.js'
 import { changeDrawings, drawingChanges } from './canvas-drawings.js'
 import { canvasMoves, canvasPosition, createCanvasCard, moveCanvasObjects, type CanvasObject } from './canvas-objects.js'
 import { createDocumentPresence, presenceBody, presenceClientId } from './document-presence.js'
@@ -37,12 +38,10 @@ const documentUpdateSchema = z.base64().min(4)
 type DocumentCard = { id: string; title: string }
 type CanvasDocumentCard = DocumentCard & CanvasObject & { preview: string | null }
 type DocumentParams = { projectId: string; documentId: string }
-type CanvasConnection = { id: string; version: string; direction: 'none' | 'forward' | 'reverse' | 'both'; firstId: string; secondId: string; label: string | null }
 type ProjectPreview = {
   cards: Pick<CanvasDocumentCard, 'id' | 'x' | 'y'>[]
-  connections: Pick<CanvasConnection, 'firstId' | 'secondId'>[]
+  connections: { firstId: string; secondId: string }[]
 }
-const connectionLabel = z.object({ label: z.string().trim().max(120).regex(/^[^\u0000\r\n]*$/).nullable() })
 const viewportDimension = z.number().int().min(1).max(canvasCoordinateLimit * 4)
 const documentCreation = z.object({
   viewport: canvasPosition.extend({ width: viewportDimension, height: viewportDimension }).optional(),
@@ -167,7 +166,8 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
                                 WHERE d.project_id = p.id), '[]'::json),
              'connections', COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id)
                                                      ORDER BY first_id, second_id)
-                                      FROM canvas_connections WHERE project_id = p.id), '[]'::json)
+                                      FROM canvas_connections WHERE project_id = p.id
+                                        AND first_id IS NOT NULL AND second_id IS NOT NULL), '[]'::json)
            ) AS preview
          ${projectAccess} ORDER BY p.name, p.id`,
         [session.user.id],
@@ -213,9 +213,8 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
                        'x', x, 'y', y, 'width', width, 'height', height, 'label', label, 'style', style, 'zIndex', z_index)
                        ORDER BY z_index, id) FROM canvas_objects
                      WHERE project_id = p.id AND kind IN ('rectangle','ellipse','text')), '[]'::json) AS drawings,
-           COALESCE((SELECT json_agg(json_build_object('firstId', first_id, 'secondId', second_id, 'label', label,
-                       'id', id, 'version', version, 'direction', direction)
-                                    ORDER BY first_id, second_id)
+           COALESCE((SELECT json_agg(json_build_object(${connectionEnds}, 'label', label,
+                       'id', id, 'version', version, 'direction', direction, 'route', route, 'style', style) ORDER BY id)
                      FROM canvas_connections WHERE project_id = p.id), '[]'::json) AS connections
          ${projectAccess} AND p.id = $2`,
         [session.user.id, projectId],
@@ -317,9 +316,13 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
           [session.user.id, projectId])
         if (!grant.rowCount) return 403
         const changes = updates.data
-        return 'drawing' in changes[0]
+        return 'drawings' in changes
           ? changeDrawings(client, projectId, changes as z.infer<typeof drawingChanges>)
           : moveCanvasObjects(client, projectId, changes as z.infer<typeof canvasMoves>)
+      }).catch(error => {
+        // A removed endpoint or an already connected pair.
+        if (error?.code === '23503' || error?.code === '23505') return 409
+        throw error
       })
       if (status === 400) return reply.code(400).send({ message: 'Invalid canvas dimensions' })
       if (status === 403) return documentWriteUnavailable(session.user.id, projectId, reply)
@@ -330,75 +333,6 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       return reply.code(204).send()
     })
   }
-
-  app.route<{ Params: { projectId: string; firstId: string; secondId: string }; Body: unknown }>({
-    method: ['PUT', 'DELETE', 'PATCH'],
-    url: '/projects/:projectId/connections/:firstId/:secondId',
-    async handler(request, reply) {
-      try {
-        if (request.headers.origin && request.headers.origin !== authConfig.origin) {
-          return reply.code(403).send({ message: 'Origin is not allowed' })
-        }
-        const session = await requireSession(request, reply)
-        if (!session) return reply
-        const { projectId, firstId, secondId } = request.params
-        if (![projectId, firstId, secondId].every((value) => projectIdSchema.safeParse(value).success)) {
-          return reply.code(404).send({ message: 'Project or document not found' })
-        }
-        if (firstId.toLowerCase() === secondId.toLowerCase()) {
-          return reply.code(400).send({ message: 'Choose two different documents' })
-        }
-
-        const version = z.object({ version: z.uuid() }).safeParse(request.query)
-        if (request.method !== 'PUT' && !version.success) {
-          return reply.code(400).send({ message: 'Connection version required' })
-        }
-        const keyMatch = `(connection.project_id, connection.first_id, connection.second_id) =
-                          (eligible.project_id, eligible.first_id, eligible.second_id) AND connection.version = $5`
-        const parameters = [session.user.id, projectId, firstId, secondId]
-        if (request.method !== 'PUT' && version.success) parameters.push(version.data.version)
-        let change: string
-        if (request.method === 'PATCH') {
-          const body = connectionLabel.safeParse(request.body)
-          if (!body.success) {
-            return reply.code(400).send({ message: 'Enter a single-line label of up to 120 characters' })
-          }
-          parameters.push(body.data.label || '')
-          change = `UPDATE canvas_connections AS connection SET label = NULLIF($6::text, ''), version = gen_random_uuid()
-                    FROM eligible WHERE ${keyMatch}`
-        } else if (request.method === 'PUT') {
-          const body = connectionLabel.partial().safeParse(request.body ?? {})
-          if (!body.success) return reply.code(400).send({ message: 'Invalid connection label' })
-          parameters.push(body.data.label || '')
-          change = `INSERT INTO canvas_connections (project_id, first_id, second_id, label)
-                    SELECT project_id, first_id, second_id, NULLIF($5::text, '') FROM eligible ON CONFLICT DO NOTHING`
-        } else {
-          change = `DELETE FROM canvas_connections AS connection USING eligible WHERE ${keyMatch}`
-        }
-        const result = await database.query<{ allowed: boolean; version: string | null }>(
-          `WITH eligible AS (
-             SELECT p.id AS project_id, LEAST($3::uuid, $4::uuid) AS first_id, GREATEST($3::uuid, $4::uuid) AS second_id
-             ${projectAccess} AND p.id = $2 AND g.role = 'edit'
-             AND (SELECT count(*) FROM documents WHERE project_id = p.id AND id IN ($3, $4)) = 2
-           ), changed AS (${change} RETURNING version)
-           SELECT EXISTS (SELECT 1 FROM eligible) AS allowed,
-                  (SELECT version FROM changed) AS version`,
-          parameters,
-        )
-        if (!result.rows[0].allowed) return await documentWriteUnavailable(session.user.id, projectId, reply)
-        if (!result.rows[0].version) {
-          if (request.method === 'PUT' && request.headers.prefer !== 'return=representation') return reply.code(204).send()
-          return reply.code(409).send({ message: 'Connection changed. Refresh and retry.' })
-        }
-        canvasEvents.publish(projectId)
-        if (request.headers.prefer === 'return=representation') return { version: result.rows[0].version }
-        return reply.code(204).send()
-      } catch (error) {
-        request.log.error(error, 'Could not update canvas connection')
-        return reply.code(500).send({ message: 'Could not update canvas connection' })
-      }
-    },
-  })
 
   app.post<{ Params: { projectId: string }; Body: unknown }>('/projects/:projectId/documents', async (request, reply) => {
     try {
