@@ -18,7 +18,7 @@ A team can draw a boundary around its backend guides, label an external service 
 
 Use the [web guide](../apps/web/README.md) for current controls. A follow-up adds [copy, cut, paste and duplicate](../apps/web/src/canvas-copy.ts) for drawings and their arrows, [context menus](../apps/web/src/canvas-menu.tsx) with a long press on touch, and free arrow ends that move with their frame. A full bottom sheet for formatting remains planned below.
 
-Phase 7 verifies [conflicts, access changes](../apps/api/test/canvas.test.mjs), restarts, upgrade, recovery and large projects. The canvas now shows a lost connection, blocks shared changes until it returns, offers a version-checked retry for a failed change and applies access changes without a reload. New drawings and undo wait for a save in progress. Deletion still needs a recheck after Trash is integrated. See the [evidence](0.1-beta-engineering-checklist.md).
+Phase 7 verifies [conflicts, access changes](../apps/api/test/canvas.test.mjs), restarts, upgrade, recovery and large projects. The canvas now shows a lost connection, blocks shared changes until it returns, offers a version-checked retry for a failed change and applies access changes without a reload. New drawings and undo wait for a save in progress. [Trash](../apps/api/src/document-trash.ts) now covers document deletion, mixed selections, frames and Git-owned documents. See the [evidence](0.1-beta-engineering-checklist.md).
 
 ## Release boundary
 
@@ -179,7 +179,7 @@ Complete canvas work before the remaining Settings work. Verify each increment a
 4. Add arrow directions, edge binding, labels, elbows and reconnection.
 5. Introduce frames and the shared explorer in canvas and editor.
 6. Polish snapping, stacking, zoom, header, preferences and phone layouts.
-7. Verify two-session conflicts, permission changes, restart, upgrade, recovery and large projects. Recheck deletion after Trash integration.
+7. Verify two-session conflicts, permission changes, restart, upgrade, recovery and large projects. Deletion was rechecked with Trash.
 
 ## Keyboard conventions
 

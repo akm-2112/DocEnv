@@ -56,7 +56,7 @@ A useful next discussion would follow one concrete example, such as an architect
 
 ## Workspace and canvas organization
 
-- [Canvas design](project-canvas.md) D128–D130 settles the drawing tools, manual placement, frames, explorer and release split. D131 sets mobile behavior and delivery order. Check shortcut conflicts on each platform. Resolve overlapping frames, mixed deletion and Git-owned document handling before shipping.
+- [Canvas design](project-canvas.md) D128–D130 settles the drawing tools, manual placement, frames, explorer and release split. D131 sets mobile behavior and delivery order. Check shortcut conflicts on each platform. Resolve overlapping frames before shipping.
 - AI-created cards are placed automatically in an available canvas area and can be rearranged afterward. What placement behavior handles crowded canvases? AI agents do not need layout instructions.
 - Document cards use a small content preview. How is preview content selected and rendered? Should cards show child-document indicators or support resizing?
 - How should non-engineering departments use and name project/product areas while retaining customizable organization and global documentation? Do not assume a department hierarchy or change the agreed structure without discussion.
@@ -73,7 +73,7 @@ A useful next discussion would follow one concrete example, such as an architect
 ## Archiving and deletion
 
 - Archiving is separate from deletion; archived documents retain access and history while being separated from active content. How are archives shown on the canvas and in search? What happens to references and child documents?
-- Can archived documents be edited or unarchived, and by whom? How should deletion work? No deletion or automatic retention policy is decided.
+- Can archived documents be edited or unarchived, and by whom? Document deletion follows the [Trash design](0.1-settings.md).
 
 ## Collaboration and access
 
