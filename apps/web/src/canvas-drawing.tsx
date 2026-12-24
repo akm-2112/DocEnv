@@ -89,19 +89,32 @@ export function DrawingEditor({ drawing, save, close }: {
   </>
 }
 
-type Menu = 'Color' | 'Fill' | 'Stroke' | 'Font size' | 'Alignment'
-export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove }: {
-  drawings: Drawing[]
-  anchor: Box
-  busy: boolean
-  apply: (patch: Partial<DrawingStyle>) => void
-  edit: () => void
-  remove: () => void
-}) {
+export function ColorOptions({ value, pick }: { value: string; pick: (color: DrawingStyle['color']) => void }) {
+  return colors.map(color =>
+    <button type="button" key={color} title={color} aria-label={color} aria-pressed={value === color}
+      onClick={() => pick(color)}><i data-color={color} /></button>)
+}
+
+type Stroke = Pick<DrawingStyle, 'stroke' | 'weight'>
+export function StrokeIcon({ stroke, weight }: Stroke) {
+  return <svg width="20" height="16" aria-hidden="true"><path d="M2 8h16" stroke="currentColor"
+    strokeLinecap="round" strokeWidth={weight} strokeDasharray={stroke === 'solid' ? undefined : stroke === 'dashed' ? '5 4' : '0.1 5'} /></svg>
+}
+export function StrokeOptions({ stroke: current, weight: thickness, pick }: Stroke & { pick: (patch: Partial<Stroke>) => void }) {
+  return <>
+    {(['solid','dashed','dotted'] as const).map(stroke =>
+      <button type="button" key={stroke} title={stroke} aria-label={stroke} aria-pressed={current === stroke}
+        onClick={() => pick({ stroke })}><span style={{ width: 22, borderTop: '2px ' + stroke }} /></button>)}
+    {([1,2,4] as const).map(weight =>
+      <button type="button" key={weight} title={weight + ' px'} aria-label={weight + ' px'} aria-pressed={thickness === weight}
+        onClick={() => pick({ weight })}><span style={{ width: 20, borderTop: weight + 'px solid' }} /></button>)}
+  </>
+}
+
+// Position the bar above the selection and manage its open menu.
+export function useFormatBar(anchor: Box) {
   const bar = useRef<HTMLDivElement>(null)
-  const [menu, setMenu] = useState<Menu | null>(null)
-  const shape = drawings.some(item => item.kind !== 'text')
-  const style = drawings[0].style
+  const [menu, setMenu] = useState<string | null>(null)
   useLayoutEffect(() => {
     const node = bar.current!
     const host = node.parentElement!
@@ -115,8 +128,9 @@ export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove }: {
     place()
     const observer = new ResizeObserver(place)
     observer.observe(host)
+    observer.observe(node)
     return () => observer.disconnect()
-  }, [anchor.x, anchor.y, anchor.height, shape])
+  }, [anchor.x, anchor.y, anchor.height])
   useEffect(() => {
     function close(event: Event) {
       if (!bar.current?.contains(event.target as Node)) setMenu(null)
@@ -131,10 +145,24 @@ export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove }: {
       document.removeEventListener('keydown', escape)
     }
   }, [menu])
-  function toggle(name: Menu) {
+  function toggle(name: string) {
     return { 'aria-label': name, title: name, 'aria-expanded': menu === name,
       onClick: () => setMenu(menu === name ? null : name) }
   }
+  return { bar, menu, setMenu, toggle }
+}
+
+export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove }: {
+  drawings: Drawing[]
+  anchor: Box
+  busy: boolean
+  apply: (patch: Partial<DrawingStyle>) => void
+  edit: () => void
+  remove: () => void
+}) {
+  const { bar, menu, setMenu, toggle } = useFormatBar(anchor)
+  const shape = drawings.some(item => item.kind !== 'text')
+  const style = drawings[0].style
   function update(patch: Partial<DrawingStyle>) {
     setMenu(null)
     apply(patch)
@@ -145,8 +173,7 @@ export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove }: {
       {shape && <>
         <button type="button" {...toggle('Fill')}><i data-color={style.color} data-fill={style.fill} /></button>
         <button type="button" {...toggle('Stroke')}>
-          <svg width="20" height="16" aria-hidden="true"><path d="M2 8h16" stroke="currentColor"
-            strokeLinecap="round" strokeWidth={style.weight} strokeDasharray={style.stroke === 'solid' ? undefined : style.stroke === 'dashed' ? '5 4' : '0.1 5'} /></svg>
+          <StrokeIcon {...style} />
         </button>
       </>}
       <button type="button" {...toggle('Font size')}>{style.size}</button>
@@ -156,20 +183,11 @@ export function DrawingFormat({ drawings, anchor, busy, apply, edit, remove }: {
       <CanvasAction icon="trash" label="Delete drawing" onClick={remove} />
     </fieldset>
     {menu && <fieldset className="drawing-options" disabled={busy} aria-label={menu + ' options'}>
-      {menu === 'Color' && colors.map(color =>
-        <button type="button" key={color} title={color} aria-label={color} aria-pressed={style.color === color}
-          onClick={() => update({ color })}><i data-color={color} /></button>)}
+      {menu === 'Color' && <ColorOptions value={style.color} pick={color => update({ color })} />}
       {menu === 'Fill' && (['transparent','soft','solid'] as const).map(fill =>
         <button type="button" key={fill} title={fill} aria-label={fill} aria-pressed={style.fill === fill}
           onClick={() => update({ fill })}><i data-color={style.color} data-fill={fill} /></button>)}
-      {menu === 'Stroke' && <>
-        {(['solid','dashed','dotted'] as const).map(stroke =>
-          <button type="button" key={stroke} title={stroke} aria-label={stroke} aria-pressed={style.stroke === stroke}
-            onClick={() => update({ stroke })}><span style={{ width: 22, borderTop: '2px ' + stroke }} /></button>)}
-        {([1,2,4] as const).map(weight =>
-          <button type="button" key={weight} title={weight + ' px'} aria-label={weight + ' px'} aria-pressed={style.weight === weight}
-            onClick={() => update({ weight })}><span style={{ width: 20, borderTop: weight + 'px solid' }} /></button>)}
-      </>}
+      {menu === 'Stroke' && <StrokeOptions {...style} pick={update} />}
       {menu === 'Font size' && ([14,18,24,36] as const).map(size =>
         <button type="button" key={size} aria-pressed={style.size === size} onClick={() => update({ size })}>{size}</button>)}
       {menu === 'Alignment' && (['left','center','right'] as const).map(align =>

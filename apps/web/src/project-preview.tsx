@@ -1,4 +1,5 @@
-import { objectEdgeToward, cardPosition, connectionKey, defaultCardSize, type CanvasPosition, type ConnectionEndpoints } from './canvas-layout'
+import { objectEdgeToward } from './canvas-arrows'
+import { cardPosition, connectionKey, defaultCardSize, type CanvasPosition, type ConnectionEndpoints } from './canvas-layout'
 import { fitCards } from './canvas-view'
 
 export type ProjectPreviewLayout = {

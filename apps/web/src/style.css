@@ -338,8 +338,7 @@ main.project-main { padding: 0; }
 
 .canvas-card[data-movable="true"] { cursor: grab; }
 .canvas-card:hover { border-color: var(--hover-border); background: var(--card-hover); }
-.canvas-card[data-connect-target="true"] { background: var(--selected); }
-.canvas-card:is([data-selected="true"], [data-connect-target="true"]) { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-halo); }
+.canvas-card[data-selected="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-halo); }
 .canvas-card-text { display: grid; gap: 0.2rem; min-width: 0; }
 .canvas-card-title, .canvas-card-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .canvas-card-preview { color: var(--muted); font-size: 0.82rem; line-height: 1.35; font-weight: 400; }
@@ -375,12 +374,6 @@ main.project-main { padding: 0; }
 }
 .canvas-handle:hover, .canvas-handle[aria-pressed="true"] { background: var(--handle-hover); }
 .canvas-connections { position: absolute; inset: 0; overflow: visible; }
-.canvas-connection-hit { stroke: transparent; stroke-width: 14; vector-effect: non-scaling-stroke; pointer-events: stroke; cursor: pointer; }
-.canvas-connection-line { stroke: var(--connection); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.canvas-connection[data-selected="true"] .canvas-connection-line,
-.canvas-connection:focus-visible .canvas-connection-line { stroke: var(--accent); stroke-width: 3; }
-.canvas-connection-preview { stroke-dasharray: 5 4; pointer-events: none; }
-.canvas-connection-preview[data-snapped="true"] { stroke: var(--accent); stroke-dasharray: none; }
 .canvas-connection-label {
   position: absolute;
   display: flex;
@@ -732,8 +725,6 @@ main.project-main { padding: 0; }
 @media (hover: hover) {
   .canvas-action button:hover:not([aria-expanded="true"]) + .document-tooltip { visibility: visible; }
 }
-.canvas-connection-label .canvas-action .document-tooltip { top: auto; bottom: calc(100% + 0.3rem); }
-.canvas-connection-label .canvas-action:last-of-type .document-tooltip { inset-inline: auto 0; }
 .document-tool-panel {
   position: absolute;
   top: calc(100% + 0.35rem);

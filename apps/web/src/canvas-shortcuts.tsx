@@ -12,12 +12,13 @@ const navigation = [
   ['Reset / fit all / fit selection', '0 / 1 / 2'],
 ]
 const editing = [
-  ['Rectangle / ellipse / text', 'R / O / T'],
+  ['Rectangle / ellipse / text / arrow', 'R / O / T / A'],
   ['Square or circle', 'Shift + draw'],
   ['Keep a drawing tool active', 'Double-click tool'],
   ['Move / resize', 'Arrows / Alt + arrows'],
   ['Increase step to 10', 'Shift + arrows'],
   ['Constrain movement or proportions', 'Shift + drag'],
+  ['Place an arrow end freely', 'Alt + drag'],
   ['Remove drawing or connection', 'Delete'],
   ['Undo / redo', 'Ctrl + Z / Ctrl + Shift + Z'],
 ]

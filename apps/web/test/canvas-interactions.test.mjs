@@ -43,14 +43,19 @@ test('a teammate edit between two local moves stays a conflict after undo', () =
   assert.equal(h.undo[0].before[0].version, 'a1')
 })
 
-test('undoing line deletion restores its label and guards the previous action', () => {
+test('undoing a removal restores the drawing with its arrows and guards earlier steps', () => {
   const h = new CanvasHistory()
-  const ends = { firstId: 'a', secondId: 'b' }
-  h.commit(lineChange(ends, null, 'owns'), { version: 'created' })
-  h.commit(lineChange(ends, { label: 'owns', version: 'created' }), { version: 'created' })
-  assert.equal(h.undo.at(-1).after.label, 'owns')
-  h.commit(h.undo.at(-1), { version: 'restored' }, 'undo')
-  assert.equal(h.undo[0].before.version, 'restored')
+  const line = (version, label = null) => ({ id: 'l', version, first: { id: 'a' }, second: { x: 1, y: 2 }, label })
+  const shape = version => ({ ...card('a', version), kind: 'rectangle' })
+  h.commit(lineChange([], [line('')]), saved('l0'))
+  h.commit(lineChange([line('l0')], [line('l0', 'owns')]), saved('l1'))
+  h.commit({ kind: 'drawing', before: [shape('a0')], after: [], lines: { before: [line('l1', 'owns')], after: [] } }, saved())
+  const restore = h.undo.at(-1)
+  assert.deepEqual([restore.after[0].id, restore.lines.after[0].label], ['a', 'owns'])
+  h.commit(restore, saved('a2', 'l2'), 'undo')
+  assert.equal(h.undo.at(-1).lines.before[0].version, 'l2')
+  assert.equal(h.redo[0].lines.before[0].version, 'l2')
+  assert.throws(() => h.commit(lineChange([line('l2')], [line('l2', 'x')]), saved()), /Incomplete/)
   for (let i = 0; i < 105; i++) h.commit(move([card('a','a'+i)], 1), saved('a'+(i+1)))
   assert.equal(h.undo.length, 100)
 })

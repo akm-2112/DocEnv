@@ -1,0 +1,48 @@
+.project-canvas .canvas-connection[data-color="neutral"] { --ink: var(--connection); }
+.canvas-connections path { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.canvas-connection-line { stroke: var(--ink); }
+.canvas-connections .canvas-connection-hit {
+  stroke: transparent;
+  stroke-width: 14;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.canvas-connection-halo { stroke: transparent; stroke-width: 8; vector-effect: non-scaling-stroke; }
+.canvas-connection:focus { outline: none; }
+.canvas-connection:is([data-selected="true"], :focus-visible) .canvas-connection-halo { stroke: var(--accent-halo); }
+.canvas-connection-preview { opacity: 0.75; pointer-events: none; }
+.canvas-connect-target {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 16px;
+  outline: 2px solid var(--canvas-active);
+  pointer-events: none;
+}
+.canvas-connect-target[data-ellipse="true"] { border-radius: 50%; }
+.canvas-line-end {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  cursor: move;
+  touch-action: none;
+}
+.canvas-line-end::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border: 2px solid var(--canvas-active);
+  border-radius: 50%;
+  background: var(--canvas);
+}
+.canvas-line-end[data-attached="true"]::before { background: var(--canvas-active); }
+.canvas-label-form { flex-wrap: wrap; }
+.canvas-label-form p { flex-basis: 100%; margin: 0; }
+@media (pointer: coarse) {
+  .canvas-connections .canvas-connection-hit { stroke-width: 30; }
+  .canvas-line-end { width: 44px; height: 44px; }
+}

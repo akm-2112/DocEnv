@@ -1,6 +1,7 @@
+import { attachedLines, contains, endAt, freeEnd, isAttached, shiftLine, type Connection, type End, type Target } from './canvas-arrows'
 import { drawingBox, type DrawingKind, type Drawing } from './canvas-drawings'
 import { useEffect, useRef, useState, type Dispatch, type PointerEvent, type SetStateAction } from 'react'
-import { layoutOf, type Change, type HistoryDirection, type Layout } from './canvas-history'
+import { layoutOf, lineChange, type Change, type HistoryDirection, type Layout } from './canvas-history'
 import { intersecting, resize, translate, type Corner, type Item } from './canvas-transform'
 import { initialView, zoomCanvasView, type CanvasView } from './canvas-view'
 import type { Point } from './canvas-layout'
@@ -15,9 +16,11 @@ type Gesture = {
   | { kind: 'drag'; items: Item[]; corner?: Corner }
   | { kind: 'pan'; origin: CanvasView }
   | { kind: 'marquee'; previous: string[]; additive: boolean }
-  | { kind: 'connect'; id: string }
+  | { kind: 'line'; grab: 'new' | 'first' | 'second' | 'both'; line?: Connection; from?: string }
 )
 type SurfaceEvent = PointerEvent<HTMLDivElement>
+export type Tool = DrawingKind | 'arrow'
+export type LineDraft = { line?: Connection; first: End; second: End }
 
 function center(a: Point, b: Point) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
@@ -27,7 +30,7 @@ function distance(a: Point, b: Point) {
 }
 
 export function useCanvasInteractions({ items, view, setView, open, closing, editable, onLayout, onHistory,
-  onClose, connect, targetFor, fit, onOpen, removeLine, drawings, createDrawing, editDrawing }: {
+  onClose, saveLine, objects, lines, fit, onOpen, drawings, createDrawing, editDrawing }: {
   drawings: Drawing[]
   createDrawing: (tool: DrawingKind, box: ReturnType<typeof drawingBox>) => Promise<string | undefined>
   editDrawing: (drawing: Drawing) => void
@@ -40,11 +43,11 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
   onLayout: (action: Change) => Promise<boolean>
   onHistory: (direction: HistoryDirection) => void
   onClose: () => void
-  connect: (from: string, to: string) => void
-  targetFor: (event: SurfaceEvent, source: string) => string | undefined
+  saveLine: (line: Connection | undefined, first: End, second: End) => Promise<string | undefined>
+  objects: Target[]
+  lines: Connection[]
   fit: (selection?: string[]) => void
   onOpen: (id: string) => void
-  removeLine: (key: string) => void
 }) {
   const surface = useRef<HTMLDivElement>(null)
   const pointer = useRef<Gesture | null>(null)
@@ -53,7 +56,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
   const space = useRef(false)
   const suppressClick = useRef(false)
   const [shortcuts, setShortcuts] = useState(false)
-  const [drawingTool, setDrawingTool] = useState<DrawingKind | null>(null)
+  const [drawingTool, setDrawingTool] = useState<Tool | null>(null)
   const [locked, setLocked] = useState(false)
   const [draftBox, setDraftBox] = useState<ReturnType<typeof drawingBox> | null>(null)
   const [hand, setHand] = useState(() => matchMedia(phoneEditorQuery).matches)
@@ -61,7 +64,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
   const [selection, setSelection] = useState<string[]>([])
   const [selectedLine, setSelectedLine] = useState<string | null>(null)
   const [connectFrom, setConnectFrom] = useState<string | null>(null)
-  const [wire, setWire] = useState<{ id: string; point: Point; targetId?: string } | null>(null)
+  const [lineDraft, setLineDraft] = useState<LineDraft | null>(null)
   const [panning, setPanning] = useState(false)
   const [preview, setPreview] = useState<Layout[]>([])
   const [marquee, setMarquee] = useState<{ start: Point; end: Point } | null>(null)
@@ -72,8 +75,17 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
 
   function removeDrawings() {
     if (!editable || !selectedDrawings.length || selectedDrawings.length !== chosen.length) return
-    void onLayout({ kind: 'drawing', before: selectedDrawings, after: [] }).then(ok => {
+    const attached = attachedLines(lines, new Set(selectedDrawings.map(item => item.id)))
+    void onLayout({ kind: 'drawing', before: selectedDrawings, after: [], lines: { before: attached, after: [] } }).then(ok => {
       if (ok) setSelection([])
+    })
+  }
+
+  function removeLine() {
+    const line = lines.find(item => item.id === selectedLine)
+    if (!editable || !line) return
+    void onLayout(lineChange([line], [])).then(ok => {
+      if (ok) setSelectedLine(current => current === line.id ? null : current)
     })
   }
 
@@ -93,14 +105,14 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     pointer.current = null
     if (gesture?.kind === 'marquee') setSelection(gesture.previous)
     if (gesture) suppressClick.current = true
-    setWire(null)
+    setLineDraft(null)
     setDraftBox(null)
     setPreview([])
     setMarquee(null)
     setPanning(false)
   }
 
-  function chooseTool(pan: boolean, tool: DrawingKind | null = null, lock = false) {
+  function chooseTool(pan: boolean, tool: Tool | null = null, lock = false) {
     cancel()
     setDrawingTool(tool)
     setLocked(lock)
@@ -112,6 +124,11 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     setAdditive(false)
     setConnectFrom(null)
     surface.current?.focus({ preventScroll: true })
+  }
+
+  function leaveTool() {
+    setDrawingTool(null)
+    setLocked(false)
   }
 
   function local(event: SurfaceEvent): Point {
@@ -143,7 +160,17 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
         return
       }
     }
-    if (pointer.current || (!drawingTool && target.closest('[data-connection]'))) return
+    if (pointer.current) return
+    const grab = target.closest<HTMLElement>('[data-line-end]')?.dataset.lineEnd as 'first' | 'second' | undefined
+    const lineId = grab ? selectedLine : target.closest<SVGElement>('[data-line-id]')?.dataset.lineId
+    if (!drawingTool && (grab || target.closest('[data-connection]'))) {
+      const line = lines.find(item => item.id === lineId)
+      const whole = !grab && line && !isAttached(line.first) && !isAttached(line.second) && (!touch || selectedLine === line.id)
+      if (line && (grab || whole) && editable && !hand && !space.current && event.button === 0) {
+        pointer.current = { pointerId, start, moved: false, kind: 'line', grab: grab ?? 'both', line }
+      }
+      return
+    }
     if (event.button === 1) event.preventDefault()
     const card = target.closest<HTMLElement>('[data-object-id]')?.dataset.objectId
     const handle = target.closest<HTMLElement>('[data-connect-id]')?.dataset.connectId
@@ -153,11 +180,13 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     if (!card && !handle && !corner && !open) event.currentTarget.focus({ preventScroll: true })
     if (!forcePan && editable && drawingTool) {
       event.preventDefault()
-      pointer.current = { ...base, kind: 'draw', tool: drawingTool }
-      setDraftBox(drawingBox(drawingTool, world(start), undefined, event.shiftKey))
+      if (drawingTool === 'arrow') pointer.current = { ...base, kind: 'line', grab: 'new' }
+      else {
+        pointer.current = { ...base, kind: 'draw', tool: drawingTool }
+        setDraftBox(drawingBox(drawingTool, world(start), undefined, event.shiftKey))
+      }
     } else if (!forcePan && !open && editable && handle) {
-      pointer.current = { ...base, kind: 'connect', id: handle }
-      setWire({ id: handle, point: world(start) })
+      pointer.current = { ...base, kind: 'line', grab: 'new', from: handle }
     } else if (!forcePan && !hand && !open && editable && !connectFrom && (card || corner)
       && (!touch || corner || selected.has(card!))) {
       const moving = corner || selected.has(card!) ? chosen : items.filter(i => i.layout.id === card)
@@ -177,6 +206,18 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
   function transform(g: Extract<Gesture, {kind: 'drag'}>, end: Point, shift: boolean) {
     const dx = (end.x - g.start.x) / view.scale, dy = (end.y - g.start.y) / view.scale
     return g.corner ? resize(g.items, g.corner, dx, dy, shift) : translate(g.items, dx, dy, shift)
+  }
+
+  // Alt or Option leaves an end where it is dropped.
+  function dragLine(g: Extract<Gesture, {kind: 'line'}>, end: Point, free: boolean): LineDraft {
+    const from = world(g.start), to = world(end)
+    const margin = 10 / view.scale
+    const { line, grab } = g
+    if (line && grab === 'both') return { line, ...shiftLine(line, to.x - from.x, to.y - from.y) }
+    if (line && grab === 'first') return { line, first: endAt(to, objects, line.second, margin, free), second: line.second }
+    if (line) return { line, first: line.first, second: endAt(to, objects, line.first, margin, free) }
+    const first = g.from ? { id: g.from } : endAt(from, objects, freeEnd(to), margin, free)
+    return { first, second: endAt(to, objects, first, margin, free) }
   }
 
   function move(event: SurfaceEvent) {
@@ -204,8 +245,9 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     }
     if (g.kind === 'draw') {
       setDraftBox(drawingBox(g.tool, world(g.start), world(point), event.shiftKey))
-    } else if (g.kind === 'connect') {
-      setWire({ id: g.id, point: world(point), targetId: targetFor(event, g.id) })
+    } else if (g.kind === 'line') {
+      const { line, first, second } = dragLine(g, point, event.altKey)
+      setLineDraft({ line, first, second })
     } else if (g.kind === 'drag') {
       setPreview(transform(g, point, event.shiftKey))
     } else if (g.kind === 'marquee') {
@@ -240,7 +282,6 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     const g = pointer.current
     if (!g || g.pointerId !== event.pointerId) return
     pointer.current = null
-    setWire(null)
     setPanning(false)
     setMarquee(null)
     if (g.kind === 'draw') {
@@ -254,9 +295,16 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     } else if (g.kind === 'drag' && g.moved) {
       setPreview([])
       commit(g.items, transform(g, local(event), event.shiftKey))
-    } else if (g.kind === 'connect') {
-      const to = targetFor(event, g.id)
-      if (to) connect(g.id, to)
+    } else if (g.kind === 'line') {
+      if (!g.moved) return // A click selects. The arrow tool waits for a drag.
+      const { line, first, second } = dragLine(g, local(event), event.altKey)
+      const source = objects.find(item => item.id === g.from)
+      if (!editable || (source && contains(source, world(local(event))))) return setLineDraft(null)
+      setLineDraft({ line, first, second })
+      if (!line && !locked) leaveTool()
+      void saveLine(line, first, second).then(id => {
+        if (id && !locked) selectLine(id)
+      }).finally(() => setLineDraft(null))
     } else if (!g.moved && (g.kind === 'marquee' || g.kind === 'pan')) {
       if (open) onClose()
       else if (!(event.target as Element).closest('[data-object-id]') && !event.shiftKey) {
@@ -310,15 +358,22 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
       else if (mod) return
       else if (key === '?') { space.current = false; setShortcuts(true) }
       else if (editable && (key === 'r' || key === 'o' || key === 't')) chooseTool(false, key === 'r' ? 'rectangle' : key === 'o' ? 'ellipse' : 'text')
+      else if (editable && key === 'a') chooseTool(false, 'arrow')
       else if (key === 'v' || key === 'h') chooseTool(key === 'h')
       else if (key === '1' || key === '2') fit(key === '2' ? selection : undefined)
       else if (key === '0') setView(initialView)
       else if (['+', '=', '-'].includes(key)) zoom(key === '-' ? 0.8 : 1.25)
       else if (key === 'enter' && chosen.length === 1 && selectedDrawings.length && editable && !target.closest('button')) editDrawing(selectedDrawings[0])
       else if (key === 'enter' && !selectedDrawings.length && chosen.length === 1 && !target.closest('button,[role=button]')) onOpen(chosen[0].layout.id)
-      else if ((key === 'delete' || key === 'backspace') && selectedLine && editable) removeLine(selectedLine)
+      else if ((key === 'delete' || key === 'backspace') && selectedLine && editable) removeLine()
       else if ((key === 'delete' || key === 'backspace') && selectedDrawings.length && editable) removeDrawings()
-      else if (key.startsWith('arrow') && chosen.length && editable) {
+      else if (key.startsWith('arrow') && editable && !event.altKey && lines.some(line => line.id === selectedLine &&
+        !(isAttached(line.first) && isAttached(line.second)))) {
+        const line = lines.find(item => item.id === selectedLine)!
+        const step = event.shiftKey ? 10 : 1
+        void onLayout(lineChange([line], [shiftLine(line, key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0,
+          key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0)]))
+      } else if (key.startsWith('arrow') && chosen.length && editable) {
         const step = event.shiftKey ? 10 : 1
         const dx = key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0
         const dy = key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0
@@ -334,8 +389,8 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     }
   })
 
-  return { drawingTool, draftBox, locked, selectedDrawings, removeDrawings, shortcuts, setShortcuts, surface, hand, chooseTool, additive, setAdditive, selected, selectCard, selectedLine, selectLine,
-    setSelectedLine, connectFrom, setConnectFrom, wire, panning, marquee, preview, zoom,
+  return { drawingTool, draftBox, locked, selectedDrawings, removeDrawings, removeLine, shortcuts, setShortcuts, surface, hand, chooseTool, additive, setAdditive, selected, selectCard, selectedLine, selectLine,
+    setSelectedLine, connectFrom, setConnectFrom, lineDraft, panning, marquee, preview, zoom,
     active: () => !!pointer.current || !!pinch.current,
     events: {
       onPointerDown: start, onPointerMove: move, onPointerUp: finish,

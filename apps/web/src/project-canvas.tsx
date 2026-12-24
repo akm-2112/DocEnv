@@ -1,11 +1,12 @@
 import { drawingPayload, type Drawing } from './canvas-drawings'
+import { connectionPayload, type Connection } from './canvas-arrows'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CanvasAction } from './canvas-action'
 import { ProjectVisualLinks, ReviewLink } from './project-visual-links'
 import { DocumentSearch } from './document-search'
 import { CanvasDocument, type DocumentCard } from './canvas-document'
-import { connectionKey, type CanvasCard, type Connection, type ConnectionEndpoints } from './canvas-layout'
-import { CanvasHistory, lineChange, type Change, type HistoryDirection, type Receipt } from './canvas-history'
+import type { CanvasCard } from './canvas-layout'
+import { CanvasHistory, type Change, type HistoryDirection, type Receipt } from './canvas-history'
 import { CanvasViewport, type CanvasViewportHandle } from './canvas-viewport'
 
 type Project = { name: string; role: 'view' | 'edit'; documents: CanvasCard[]; drawings: Drawing[]; connections: Connection[] }
@@ -209,24 +210,17 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     setLayoutError('')
     try {
       let url = projectUrl
-      let method = 'PUT'
-      let body: string | undefined
+      let body: string
       if (change.kind === 'drawing') {
         url += '/canvas/drawings'
-        body = JSON.stringify(drawingPayload(change.before, change.after))
-      } else if (change.kind === 'layout') {
+        body = JSON.stringify({ drawings: drawingPayload(change.before, change.after),
+          connections: connectionPayload(change.lines?.before ?? [], change.lines?.after ?? []) })
+      } else {
         url += '/canvas/positions'
         body = JSON.stringify(change.after.map((item, i) => ({ ...item, version: change.before[i].version })))
-      } else {
-        url += '/connections/' + connectionKey(change.endpoints)
-        if (change.before) {
-          url += '?version=' + change.before.version
-          method = change.after ? 'PATCH' : 'DELETE'
-        }
-        if (change.after) body = JSON.stringify({ label: change.after.label ?? null })
       }
       const response = await fetch(url, {
-        method, body, headers: { Prefer: 'return=representation', ...(body && { 'Content-Type': 'application/json' }) },
+        method: 'PUT', body, headers: { Prefer: 'return=representation', 'Content-Type': 'application/json' },
       })
       if (response.status === 401) {
         onSessionExpired()
@@ -259,14 +253,6 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   function replay(direction: HistoryDirection) {
     const action = history[direction].at(-1)
     if (action) void saveLayout(action, direction)
-  }
-
-  function changeConnection(...[connection, remove]: [ConnectionEndpoints, false] | [Connection, true]) {
-    return saveLayout(remove ? lineChange(connection, connection) : lineChange(connection, null, null))
-  }
-
-  function labelConnection(connection: Connection, label: string, version: string) {
-    return saveLayout(lineChange(connection, { version, label: connection.label }, label || null))
   }
 
   const createButton = canvas.status === 'ready' && canvas.role === 'edit' && (
@@ -330,7 +316,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
           {(createError || layoutError) && <p className="canvas-error" role="alert">{createError || layoutError}</p>}
           <CanvasViewport ref={viewport} userId={userId} viewKey={`docenv.canvas-view:${userId}/${projectId}`} documents={canvas.documents} drawings={canvas.drawings} connections={canvas.connections} canEdit={canvas.role === 'edit'}
             busy={layoutBusy} onLayout={saveLayout} onHistory={replay}
-            canUndo={!!history.undo.length} canRedo={!!history.redo.length} onConnectionChange={changeConnection} onConnectionLabel={labelConnection}
+            canUndo={!!history.undo.length} canRedo={!!history.redo.length} onNotice={setLayoutError}
             openId={openDocumentId} revealId={revealId} onOpen={(id) => {
               if (!creating) openCard(id)
             }} onClose={closeDocument}

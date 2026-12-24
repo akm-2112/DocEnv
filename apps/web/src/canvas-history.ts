@@ -1,25 +1,21 @@
 import type { Drawing } from './canvas-drawings'
-import type { CanvasCard, ConnectionEndpoints } from './canvas-layout'
+import type { Connection } from './canvas-arrows'
+import type { CanvasCard } from './canvas-layout'
 
 export type Layout = Pick<CanvasCard, 'id' | 'version' | 'x' | 'y' | 'width' | 'height'>
-export type Line = { version: string; label?: string | null }
 export type Change =
-  | { kind: 'drawing'; before: Drawing[]; after: Drawing[] }
+  | { kind: 'drawing'; before: Drawing[]; after: Drawing[]; lines?: { before: Connection[]; after: Connection[] } }
   | { kind: 'layout'; before: Layout[]; after: Layout[] }
-  | { kind: 'line'; endpoints: ConnectionEndpoints; before: Line | null; after: Line | null }
 export type HistoryDirection = 'undo' | 'redo'
-export type Receipt = { versions: { id: string; version: string }[] } | { version: string }
+export type Receipt = { versions: { id: string; version: string }[] }
 
 export function layoutOf({ id, version, x, y, width, height }: Layout): Layout {
   return { id, version, x, y, width, height }
 }
 
-export function lineChange(endpoints: ConnectionEndpoints, before: Line | null, label?: string | null): Change {
-  return {
-    kind: 'line', endpoints: { firstId: endpoints.firstId, secondId: endpoints.secondId },
-    before: before && { version: before.version, label: before.label },
-    after: label === undefined ? null : { version: '', label },
-  }
+// One step can remove or restore drawings together with their attached arrows.
+export function lineChange(before: Connection[], after: Connection[]): Change {
+  return { kind: 'drawing', before: [], after: [], lines: { before, after } }
 }
 
 // The stacks contain instructions ready to execute. Only rebase a version if
@@ -34,29 +30,24 @@ export class CanvasHistory {
       if (direction && old) replacements.set(old, version)
       return version
     }
-    let inverse: Change
-    if (change.kind !== 'line') {
-      if (!('versions' in receipt)) throw new Error('Missing object versions')
-      const versions = new Map(receipt.versions.map(v => [v.id, v.version]))
-      if (change.after.some(item => !versions.has(item.id))) throw new Error('Incomplete object versions')
-      const stamp = <T extends Layout>(item: T) => ({ ...item, version: restored(item.version, versions.get(item.id)!) })
-      inverse = change.kind === 'layout'
-        ? { kind: 'layout', after: change.before, before: change.after.map(stamp) }
-        : { kind: 'drawing', after: change.before, before: change.after.map(stamp) }
-    } else {
-      if (!('version' in receipt)) throw new Error('Missing connection version')
-      const { version } = receipt
-      inverse = { kind: 'line', endpoints: change.endpoints, after: change.before,
-        before: change.after && { ...change.after, version: restored(change.after.version, version) } }
+    const versions = new Map(receipt.versions.map(v => [v.id, v.version]))
+    const stamp = <T extends { id: string; version: string }>(item: T) => {
+      const version = versions.get(item.id)
+      if (!version) throw new Error('Incomplete object versions')
+      return { ...item, version: restored(item.version, version) }
     }
+    const inverse: Change = change.kind === 'layout'
+      ? { kind: 'layout', after: change.before, before: change.after.map(stamp) }
+      : { kind: 'drawing', after: change.before, before: change.after.map(stamp),
+        ...(change.lines && { lines: { after: change.lines.before, before: change.lines.after.map(stamp) } }) }
     if (direction) this[direction].pop()
     else this.redo.length = 0
     // An intervening action can involve only a subset of an earlier group.
     if (replacements.size) {
       for (const action of [...this.undo, ...this.redo]) {
-        const states = action.kind !== 'line' ? [...action.before, ...action.after] : [action.before, action.after]
-        for (const state of states) {
-          if (state) state.version = replacements.get(state.version) ?? state.version
+        const lines = action.kind === 'drawing' && action.lines ? [...action.lines.before, ...action.lines.after] : []
+        for (const state of [...action.before, ...action.after, ...lines]) {
+          state.version = replacements.get(state.version) ?? state.version
         }
       }
     }
