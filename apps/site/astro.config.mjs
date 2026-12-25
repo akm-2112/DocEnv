@@ -10,4 +10,6 @@ export default defineConfig({
   },
   integrations: [react()],
   devToolbar: { enabled: false },
+  // The guides and their pictures live in documentation/, outside this folder.
+  vite: { server: { fs: { allow: ['.', '../../documentation'] } } },
 })
