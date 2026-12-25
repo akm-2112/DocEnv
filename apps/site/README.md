@@ -31,6 +31,13 @@ Only put material intended for publication in documentation/. The site builds a 
 search index from these files. Internal project decisions stay in docs/. See the
 [reading plan](../../docs/website-reading-plan.md) for the remaining stages.
 
+## Screenshots
+
+Keep pictures in documentation/images and link them with a relative path, such as
+`![What it shows](../images/canvas.webp)`, so they also work on GitHub. Take them from
+a made-up workspace at 1200 × 675, save WebP at 1600 pixels wide and describe the
+picture in the brackets.
+
 ## Contextual diagrams
 
 Use a fenced mermaid flowchart immediately after the paragraph it explains.

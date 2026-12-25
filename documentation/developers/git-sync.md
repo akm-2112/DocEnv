@@ -2,12 +2,20 @@
 title: Git sync
 description: "Publish committed Markdown to the project canvas. Teammates can read it in DocEnv while the repository remains the source."
 group: Developers
-order: 5
+order: 10
 ---
+
+## Before you start
+
+Publishing needs all three of these. A preview works with read access.
+
+- Edit access to the project
+- A **Read and write** [token](/docs/access/#give-a-tool-access)
+- The project’s **AI permissions** set to **Direct**
 
 ## Preview the destination
 
-After [connecting the repository](/docs/developers/), check the mapped project and account from inside the checkout. Commit your Markdown changes on the configured branch.
+After [connecting the repository](/docs/developers/), check the mapped project and account from inside the checkout. Commit your Markdown changes.
 
 ```bash
 docenv status
@@ -26,7 +34,7 @@ Root README.md is outside the selection.
 ```
 
 > [!TIP]
-> The preview reads `HEAD` by default. If a change is missing, check whether you committed it on the configured branch.
+> Sync reads the latest commit on the branch you have checked out. If a change is missing, check your branch and whether you committed the file.
 
 ## Publish the change
 
@@ -36,9 +44,19 @@ docenv sync
 
 Open the returned link. A later sync of the same mapped file updates that document and records a revision. To correct a mistake, change the Markdown, commit and sync again.
 
+Each file is published separately. If one fails, the others stay published. Fix the reported file and run the command again.
+
+## Check your Markdown
+
+Sync supports headings, lists, links, tables, code blocks and Mermaid. The first level-one heading becomes the title. A file containing embedded HTML, images or task lists is rejected, and its last published version stays in place.
+
+Put a Mermaid block directly after a paragraph to link the two. Add images and drawings from the **Diagrams** panel in DocEnv.
+
 ## Review unexpected changes
 
 > [!WARNING]
 > If the preview reports a missing file or possible move, check the branch and path before publishing. A new path may create a separate document.
+
+If you delete a file from Git, its last published version stays in DocEnv. An editor can then move it to Trash.
 
 [Try a simulated sync →](/#git-sync)

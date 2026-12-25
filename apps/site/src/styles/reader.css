@@ -82,6 +82,7 @@
   margin: 44px 0 14px; line-height: 1.25;
   letter-spacing: -.035em; scroll-margin-top: calc(var(--top) + 26px);
 }
+.reading-page img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
 .reading-page h2 { font-size: 28px; }
 .reading-page h3 { font-size: 22px; }
 .reading-page :target { color: var(--accent-text); }
@@ -97,6 +98,10 @@
 .reading-page pre { border-radius: 10px; padding: 20px; margin: 20px 0; }
 .reading-page code { font: 500 14px/1.75 'IBM Plex Mono', monospace; }
 .reading-page :not(pre) > code { background: var(--grid); padding: .1em .3em; border-radius: 4px; }
+.reading-page table { width: 100%; border-collapse: collapse; margin: 20px 0 26px; font-size: 16px; line-height: 1.6; }
+.reading-page :is(th,td) { padding: 11px 18px 11px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: break-word; }
+.reading-page :is(th,td):last-child { padding-right: 0; }
+.reading-page th { color: var(--muted); font-size: 14px; }
 .reading-page nav { border-top: 1px solid var(--line); padding-top: 28px; margin-top: 56px; }
 .reading-page nav a { text-decoration: none; }
 .reading-page [rel=next] { margin-left: auto; text-align: right; }

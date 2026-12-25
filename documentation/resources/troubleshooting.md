@@ -1,0 +1,92 @@
+---
+title: Troubleshooting
+description: "Find the message you see and what to do about it."
+group: Resources
+order: 13
+---
+
+## Installing
+
+### The setup link is gone or doesn’t work
+
+Restart the API before you create the admin account. It prints a new link and the old one stops working.
+
+```bash
+docker compose restart api
+docker compose logs api | grep 'DocEnv setup:' | tail -1
+```
+
+No link appears once a workspace exists. Sign in instead.
+
+### The port is already in use
+
+Add `DOCENV_PORT=8090` to `.env`, or any free port, and run `docker compose up -d --wait` again.
+
+### `init-env.sh` says the file exists
+
+Your `.env` is already there. Keep it and skip that command. It holds the passwords your database was created with, so a new file would lock the app out.
+
+### The app doesn’t start
+
+Read the last lines of both logs.
+
+```bash
+docker compose logs --tail 20 api db
+```
+
+`Migration history mismatch` means the database belongs to a different version of DocEnv. See [If an upgrade fails](/docs/backup/#if-an-upgrade-fails).
+
+## Signing in
+
+### “Couldn’t sign in. Try again.”
+
+Check the address. DocEnv only accepts the exact one it was set up with, so `localhost` fails when it expects `127.0.0.1`. For a server with its own domain, that is `APP_ORIGIN` in `.env`.
+
+### “Too many attempts.”
+
+Wait ten seconds, then try again. If the whole team sees this at once, the server counts everyone as one visitor. Check [the proxy settings](/docs/install/#use-it-from-other-computers).
+
+### You forgot your password
+
+Ask a workspace admin for [a reset link](/docs/access/#reset-a-forgotten-password). If you are the admin, run this on the server with your own email and open the link it prints.
+
+```bash
+docker compose exec api npm run -s reset-password -- you@example.com
+```
+
+## Writing
+
+### “Retrying unsaved changes…”
+
+The connection dropped. Keep the tab open. DocEnv tries again by itself and shows **Saved** when it succeeds.
+
+### “Changes could not be saved.”
+
+DocEnv has stopped trying. Copy your new text somewhere safe before you leave the page, then reload. This can happen when your access changed or the document grew too large. Split a very long document into several.
+
+### You can’t type in a document
+
+Look at the document header and your access.
+
+- **Git synced · Text read only:** the text comes from a repository. [Change it in Git](/docs/git-sync/).
+- **View access:** ask a workspace admin for Edit access.
+
+### An image is refused
+
+Use a still PNG, JPEG or WebP image, up to 8 MiB and 25 megapixels.
+
+### A Markdown file is refused
+
+Remove embedded HTML and task lists. An imported file can be up to 256 KB. See [what Markdown keeps](/docs/documents/#move-markdown-in-and-out).
+
+## Git sync and tools
+
+### The preview works but publishing is refused
+
+Publishing needs [three permissions](/docs/git-sync/#before-you-start). The project’s **AI permissions** setting is the easiest one to miss.
+
+### A token stopped working
+
+Tokens expire on the date you chose. They are also revoked by a password reset or when an account is deactivated. Open **Settings → Developer** to check, then create a new one.
+
+[Tell us what went wrong →](/docs/contact/)

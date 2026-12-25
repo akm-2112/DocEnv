@@ -34,7 +34,7 @@ export async function indexGuide(guide: typeof guides[number]) {
       node.childNodes.forEach(visit)
       return
     }
-    const text = content(node).replace(/\s+/g,' ').trim()
+    const text = content(node).replace(/\s+/g,' ').trim().replace(/^\[!(NOTE|TIP|IMPORTANT|WARNING|DANGER)\] /,'')
     if (!text) return
     const kind = heading ? 'Heading' : tag === 'pre' ? 'Code' : 'Passage'
     const id = node.attrs.find(attr => attr.name === 'id')

@@ -9,7 +9,9 @@ order: 1
 
 Start with a project overview. Draw connections to the documents a new teammate will need, from a service map to a support playbook. Everyone sees the shared layout. Each person can pan, zoom and choose their own background.
 
-[Explore the sample checkout project →](/#canvas-tour)
+![A project canvas with five documents joined by labelled arrows](../images/canvas.webp)
+
+[Learn how the canvas works](/docs/canvas/) or [explore the sample checkout project →](/#canvas-tour)
 
 ## Choose a workflow
 
@@ -21,6 +23,10 @@ Start with a project overview. Draw connections to the documents a new teammate 
 
 [AI agents](/docs/ai-agents/) can retrieve a specific section through MCP using the access you grant.
 
+[History and recovery](/docs/history/) shows what changed and brings earlier work back.
+
+[Projects and access](/docs/access/) covers invitations, View and Edit access, and tokens.
+
 ## Run it on your own server
 
-DocEnv is in private development. Explore the [hosting architecture](/#self-hosting) or [configure the CLI](/docs/developers/).
+Private testers can [install DocEnv with Docker Compose](/docs/install/), [set up backups](/docs/backup/) and then [configure the CLI](/docs/developers/). If something goes wrong, see [Troubleshooting](/docs/troubleshooting/). See [what runs on your server](/#self-hosting).

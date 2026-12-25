@@ -2,7 +2,7 @@
 title: About DocEnv
 description: "DocEnv began with a small problem. Every time an API changed, someone had to send another Markdown file to the frontend team."
 group: Resources
-order: 8
+order: 14
 ---
 
 ## One link for the next change
@@ -15,6 +15,6 @@ A support guide, a payment diagram and an endpoint contract can explain differen
 
 ## Hosted by the team
 
-Each organization runs its own instance and decides who can read and edit its work. The project is in private development with a public MIT release planned for 1.0.
+Each organization runs its own instance and decides who can read and edit its work. The project is in private development with a public 0.1 beta planned under the MIT license.
 
 [Prepare feedback](/docs/contact/).

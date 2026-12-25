@@ -1,0 +1,108 @@
+---
+title: Installation
+description: "Run DocEnv on your own computer with Docker Compose, create the first admin account and keep your data safe."
+group: Getting started
+order: 2
+---
+
+## Before you start
+
+> [!NOTE]
+> These steps are for private 0.1 testers with a source checkout. Try DocEnv with sample documents first.
+
+You need Docker with Compose v2, OpenSSL and a terminal with a POSIX shell. The database, API and web app all run in containers.
+
+## Start DocEnv
+
+Start Docker, then run these commands from the DocEnv folder.
+
+```bash
+./scripts/init-env.sh
+docker compose up -d --build --wait
+```
+
+The first command creates three random secrets in a file named `.env`. Run it once. It stops if the file already exists.
+
+The second command builds the app, prepares the database and waits until everything is ready.
+
+> [!TIP]
+> If port 8080 is already in use, add `DOCENV_PORT=8090` on a new line in `.env`, replacing any existing `DOCENV_PORT` line. Use that port in the addresses below.
+
+## Create the admin account
+
+Print the one-time setup link.
+
+```bash
+docker compose logs api | grep 'DocEnv setup:' | tail -1
+```
+
+1. Open the link on the same computer.
+1. Name your workspace and create the first admin account. The password needs at least 12 characters.
+1. Sign in at `http://127.0.0.1:8080`.
+
+> [!DANGER]
+> Anyone with the setup link can create the admin account until you finish this step. Do not share the link or the logs that contain it.
+
+Next, create a project and [invite a teammate](/docs/access/).
+
+## Stop and start again
+
+```bash
+docker compose down
+docker compose up -d --wait
+```
+
+Your documents stay in a Docker volume named `data`.
+
+> [!DANGER]
+> `docker compose down -v` deletes the volume and every document in it. A volume is not a backup. [Make one](/docs/backup/) before you rely on DocEnv.
+
+## Check that it works
+
+```bash
+docker compose ps
+curl -fsS http://127.0.0.1:8080/api/ready
+```
+
+All three services should be healthy, and the second command should print `{"status":"ready"}`. If something fails, see [Troubleshooting](/docs/troubleshooting/).
+
+## Use it from other computers
+
+DocEnv only accepts connections from its own computer. To share it with a team, you need a domain, a certificate and an HTTPS proxy on the same server.
+
+Add these lines to `.env`, with your own address. The second one tells DocEnv there is a proxy in front, so its sign-in limit applies to each visitor instead of the whole team.
+
+```bash
+APP_ORIGIN=https://docs.example.com
+DOCENV_PROXY_HOPS=2
+```
+
+This is a working Nginx example. Change the address and the certificate paths.
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name docs.example.com;
+
+    ssl_certificate     /etc/ssl/docenv/fullchain.pem;
+    ssl_certificate_key /etc/ssl/docenv/privkey.pem;
+
+    client_max_body_size 8m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_read_timeout 60s;
+    }
+}
+```
+
+Run `docker compose up -d --wait`, reload Nginx and open the new address. The old one no longer accepts sign-ins.
+
+> [!NOTE]
+> We tested this setup with Nginx on one computer. If you use another proxy, it must allow 8 MiB uploads, pass live updates through without buffering and add each visitor’s address to `X-Forwarded-For`.
+
+[Make your first backup](/docs/backup/) or [learn how the canvas works](/docs/canvas/).

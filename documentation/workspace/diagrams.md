@@ -2,12 +2,20 @@
 title: Diagrams
 description: "Link an explanation to a diagram so readers can follow a payment from checkout to an order or a retry."
 group: Workspace
-order: 3
+order: 6
 ---
 
 ## Draw or describe the flow
 
-Open the diagram panel in a document and select **+**. Choose Mermaid to describe a flow in text, or Excalidraw to sketch it. You can also import an existing .excalidraw file and keep editing it.
+Open **Diagrams** in a document and choose **Add diagram**.
+
+- **Add Mermaid** describes a flow in text.
+- **Draw diagram** opens an Excalidraw canvas.
+- **Import Excalidraw** brings in an .excalidraw file you can keep editing.
+
+In a document synced from Git, add Mermaid in the Markdown file. You can still add drawings here, and **Upload image** accepts PNG, JPEG and WebP files up to 8 MiB. Both stay in DocEnv after each sync.
+
+![A payment document with its flowchart open in the Diagrams panel beside the text](../images/diagram.webp)
 
 The two examples below describe the same checkout. Open **Mermaid source** under either passage to copy the example into your own document.
 
@@ -26,7 +34,7 @@ flowchart TD
 
 ### Link the explanation
 
-Paste the example into a Mermaid diagram. Select the paragraph describing the successful payment and use the diagram’s link control. Give the diagram a title that tells readers which outcome it explains.
+Paste the example into a Mermaid diagram. Select the paragraph describing the successful payment and choose **Link selected passage** on the diagram. Give the diagram a title that tells readers which outcome it explains.
 
 ### Check the response
 
@@ -50,7 +58,9 @@ flowchart TD
 
 Add this flow as a separate diagram. Link it to the paragraph describing what happens after a decline. This lets someone implementing the error state read the retry instructions without losing the cart context.
 
-## Follow the explanation
+## Read the diagrams on this website
+
+These reading controls belong to this website. In the DocEnv app, diagrams open in a panel beside the document.
 
 In this guide, choose **Side panel** to follow the text as you scroll. Select a diagram marker beside a passage to inspect it. Using the arrows or pin pauses automatic following. Select **Resume following** to catch up with the text.
 

@@ -2,13 +2,13 @@
 title: Developer setup
 description: "Use the Go CLI to connect a Git repository and the local MCP server to bring project documentation into your editor."
 group: Developers
-order: 4
+order: 9
 ---
 
 ## Build the CLI
 
 > [!NOTE]
-> These steps are for private 0.1 testers with a source checkout, Go 1.25 or newer and access to a running DocEnv server.
+> These steps are for private 0.1 testers with a source checkout, Go 1.25 or newer and access to a running [DocEnv server](/docs/install/).
 
 ```bash
 cd apps/cli
@@ -17,6 +17,16 @@ go build -trimpath -o bin/docenv ./cmd/docenv
 ```
 
 Use the resulting binary’s absolute path or put it on your PATH as `docenv` for the following commands.
+
+## Sign in
+
+[Create a token](/docs/access/#give-a-tool-access) for the project. **Read only** is enough for searching, reading and previewing a sync. Publishing needs **Read and write**.
+
+```bash
+docenv login --server https://docs.example.com
+```
+
+Check the server address, then paste the token into the hidden prompt. The CLI stores it in your operating system’s credential store. Use HTTPS for any server that is not on your own computer.
 
 ## Map a repository
 
@@ -29,7 +39,7 @@ docenv status
 docenv whoami
 ```
 
-The mapping lives in `.docenv/config.json`. Credentials are stored separately in your operating system’s credential store.
+The mapping lives in `.docenv/config.json`. It contains no credentials. For a shared server, commit this file so teammates use the same mapping.
 
 ## Connect an agent
 

@@ -1,5 +1,7 @@
 # DocEnv public launch
 
+The first public release is the **0.1 beta**. Describe it as a beta in the release notes, website and posts, and list its known limitations.
+
 ## Who should try this first?
 
 Start with small software teams that already keep Markdown near their code. A backend developer changes an endpoint. A frontend teammate wants one reliable link to the latest request, response and errors. A project lead wants to understand the flow without opening the repository.
@@ -8,7 +10,7 @@ The first test of the product is whether a team can complete that handoff a seco
 
 ## While private
 
-- [ ] Ask three teams to install a private 0.x build once a clean setup works. Observe where they get stuck. Ask how they found the current API contract and what happened after it changed.
+- [ ] Ask three teams to install a private 0.1 build once a clean setup works. Observe where they get stuck. Ask how they found the current API contract and what happened after it changed.
 - [ ] Record a 60-second demo using fictional data. Start with an API response, change one field in Markdown, commit, run `docenv sync --dry-run` then `docenv sync`, refresh the same document URL and show revision history. Show a native editable guide separately.
 - [ ] Discuss the founder’s landing page ideas before deciding on design, interactions or hosting. Plan a verified install link, repository link and demo with fictional data. Keep the public website independent of private DocEnv installations.
 - [ ] Review all branches, tags, Git history, GitHub Actions logs and artifacts, issues, screenshots and sample data for private details. Check the tracked local mapping at `.docenv/config.json`. Prepare a neutral example for public clones. Rotate any exposed credentials and address history before publication.
@@ -18,7 +20,7 @@ The first test of the product is whether a team can complete that handoff a seco
 ## When the maintainer approves public release
 
 1. Review the final default branch and all public-facing materials. Follow [GitHub's visibility instructions](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility) in repository Settings → General → Danger Zone → Change visibility. Check the repository as a signed-out visitor.
-2. Publish the tested release with its tag, release notes and verified installation instructions. Deploy the landing page. Link the README and GitHub About section to the site and the site back to the working quickstart.
+2. Publish the tested 0.1 beta, marked as a pre-release on GitHub, with its tag, release notes and verified installation instructions. Deploy the landing page. Link the README and GitHub About section to the site and the site back to the working quickstart.
 3. Share a demo with software houses and developer communities you know. Ask for installation feedback. Publish a short founder story on LinkedIn and a technical walkthrough on DEV or a personal blog.
 4. Once strangers can run it, consider [Show HN](https://news.ycombinator.com/showhn.html) with a direct link to the runnable project. Check each community's posting rules before sharing. Answer questions and publish fixes.
 5. Track successful installs, first document shares, second syncs and teams still using it after a week through voluntary feedback. Publish a short changelog addressing the most common blockers.
@@ -32,5 +34,7 @@ I built DocEnv because writing API docs was the easy part. Every time an endpoin
 With DocEnv, I update the file in Git and run one sync command. My teammate opens the same link. We can also write guides together and connect related documents on a project canvas.
 
 If your team keeps docs in Git, I’d love to know where your first handoff gets stuck. Could a teammate find the latest response example without asking you?
+
+This is a 0.1 beta, so expect rough edges. The known limitations are listed in the release notes.
 
 Add the tested repository and demo links before sharing.
