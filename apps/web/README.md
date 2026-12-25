@@ -17,6 +17,8 @@ As a workspace admin, choose **Invite** on a project, select **View** or **Edit*
 
 Open a project invite link in the browser. Sign in and choose **Accept invite**, or choose **Create account** if you’re new. Both paths open the project canvas. You can also open authorized canvases by selecting the project name in the workspace. [API invite instructions](../api/README.md)
 
+Choose your initial at the top right, then **Account**, to change your display name, theme or password. Changing the password signs out your other devices. You can also sign them out without a new password. An expired session is checked again before the app asks you to sign in.
+
 ## Working with the project canvas
 
 Press **?** on the canvas for shortcuts. Choose **Select** (V) to drag a selection box, Shift-click cards to toggle membership or use the multiple-selection button. Drag a selected card to move the group. Drag a circular corner to resize, holding Shift for proportional scaling. Shift also constrains a move to one axis. Escape cancels a gesture. Arrow keys move by one unit, Shift increases the step to ten and Alt/Option + arrows resizes. Press Ctrl/Cmd + A to select all cards.

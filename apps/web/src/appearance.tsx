@@ -31,23 +31,50 @@ function AppearanceIcon({ value }: { value: Appearance }) {
   )
 }
 
-export function AppearanceControl() {
+const changed = 'docenv:appearance'
+
+function useAppearance() {
   const [value, setValue] = useState<Appearance>(() =>
     (document.documentElement.dataset.appearance as Appearance | undefined) ?? 'system')
+
+  useEffect(() => {
+    // Another tab changed it.
+    function sync(event: StorageEvent) {
+      if (event.key !== storageKey && event.key !== null) return
+      setAppearance(readAppearance())
+      read()
+    }
+    const read = () => setValue(document.documentElement.dataset.appearance as Appearance)
+    window.addEventListener('storage', sync)
+    window.addEventListener(changed, read)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener(changed, read)
+    }
+  }, [])
+
+  function choose(appearance: Appearance) {
+    setAppearance(appearance)
+    try { localStorage.setItem(storageKey, appearance) } catch { /* The current session still uses the selected appearance. */ }
+    window.dispatchEvent(new Event(changed))
+  }
+  return [value, choose] as const
+}
+
+export function AppearanceChoices() {
+  const [value, choose] = useAppearance()
+  return <div className="appearance-choices" role="group" aria-label="Theme">
+    {(Object.keys(choices) as Appearance[]).map(option => <button key={option} type="button" aria-pressed={value === option} onClick={() => choose(option)}>
+      <AppearanceIcon value={option} />{choices[option]}
+    </button>)}
+  </div>
+}
+
+export function AppearanceControl() {
+  const [value, setPreference] = useAppearance()
   const [open, setOpen] = useState(false)
   const container = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    function sync(event: StorageEvent) {
-      if (event.key !== storageKey && event.key !== null) return
-      const appearance = readAppearance()
-      setAppearance(appearance)
-      setValue(appearance)
-    }
-    window.addEventListener('storage', sync)
-    return () => window.removeEventListener('storage', sync)
-  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -59,9 +86,7 @@ export function AppearanceControl() {
   }, [open])
 
   function choose(appearance: Appearance) {
-    setAppearance(appearance)
-    setValue(appearance)
-    try { localStorage.setItem(storageKey, appearance) } catch { /* The current session still uses the selected appearance. */ }
+    setPreference(appearance)
     setOpen(false)
     trigger.current?.focus()
   }

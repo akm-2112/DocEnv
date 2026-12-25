@@ -1,0 +1,17 @@
+.account-page { display: grid; margin-top: 0.75rem; }
+.account-page > * { display: grid; justify-items: start; gap: 0.6rem; min-width: 0; padding-block: 1.1rem; border-top: 1px solid var(--border-subtle); }
+.account-page > .account-person { display: flex; align-items: center; gap: 0.9rem; padding-top: 0.25rem; border: 0; }
+.account-person > div { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.account-person div span, .account-page p { color: var(--muted); font-size: 0.9rem; }
+.account-initials { display: grid; flex: none; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--selected); color: var(--accent); font-weight: 650; }
+.account-page h3 { margin: 0; font-size: 1rem; }
+.account-page p { margin: 0; }
+.account-page label { display: grid; gap: 0.25rem; width: 100%; }
+.account-page input:not([hidden]) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 2.6rem; padding: 0.5rem 0.65rem; border: 1px solid var(--control-border); border-radius: 0.5rem; font: inherit; }
+.account-row { display: flex; gap: 0.5rem; width: 100%; }
+.account-row button { flex: none; }
+.account-page .account-status:empty { display: none; }
+.account-page .account-status[data-failed] { color: var(--invalid); }
+.appearance-choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.appearance-choices button { display: flex; align-items: center; gap: 0.45rem; }
+.appearance-choices button[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); }

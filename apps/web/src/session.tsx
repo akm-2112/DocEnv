@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Drafts, TabDrafts } from './document-draft'
 import { ProjectCanvas } from './project-canvas'
 import { AppearanceControl } from './appearance'
+import { AccountDialog, initials } from './account'
 import { Logo } from './logo'
 import { Menu } from './menu'
 import { Workspace } from './workspace'
@@ -41,10 +42,18 @@ export function SessionGate() {
   const projectId = /^\/projects\/([^/]+)\/?$/.exec(window.location.pathname)?.[1]
   const unusableInvite = invite?.status === 'invalid' || invite?.status === 'unavailable'
   const [drafts] = useState(() => new TabDrafts())
-  const clearSession = useCallback(() => {
+  const [accountOpen, setAccountOpen] = useState(false)
+  // A password change replaces this browser's session. A request sent just before
+  // it can fail, so check the session again before asking anyone to sign in.
+  const changingPassword = useRef<Promise<Response | void> | null>(null)
+  const clearSession = useCallback(async () => {
     drafts.expire()
-    setSession({ status: 'signed-out' })
+    setSession({ status: 'loading' })
     setInvite((current) => current?.status === 'accepted' ? null : current)
+    setAccountOpen(false)
+    const changed = await changingPassword.current
+    if (changed?.ok) setMessage('Password changed.')
+    setAttempt((current) => current + 1)
   }, [drafts])
 
   useEffect(() => {
@@ -107,7 +116,9 @@ export function SessionGate() {
       const response = await postAuth('sign-out', {})
       if (response.ok || response.status === 401) {
         drafts.clear()
-        clearSession()
+        setAccountOpen(false)
+        setSession({ status: 'signed-out' })
+        setInvite((current) => current?.status === 'accepted' ? null : current)
       }
       else setMessage('Couldn’t sign out. Try again.')
     } catch {
@@ -204,8 +215,9 @@ export function SessionGate() {
       <AppearanceControl />
       {session.status === 'signed-in' && (
         <>
-          <Menu className="account-menu" label="Account" trigger={(Array.from(session.user.name.trim())[0] ?? '?').toUpperCase()}>{() => <>
+          <Menu className="account-menu" label="Account" trigger={initials(session.user.name).slice(0, 1)}>{close => <>
             <p>Signed in as<strong>{session.user.name}</strong></p>
+            <button type="button" onClick={() => { close(); setAccountOpen(true) }}>Account</button>
             <button type="button" disabled={pending} onClick={signOut}>{pending ? 'Signing out…' : 'Sign out'}</button>
           </>}</Menu>
         </>
@@ -223,6 +235,13 @@ export function SessionGate() {
           </div>
         </header>
       )}
+      {accountOpen && session.status === 'signed-in' && <AccountDialog userId={session.user.id}
+        onRenamed={name => setSession(current => current.status === 'signed-in' ? { ...current, user: { ...current.user, name } } : current)}
+        onPasswordChange={change => {
+          changingPassword.current = change
+          void change.then(() => { changingPassword.current = null })
+        }}
+        onClose={() => setAccountOpen(false)} onSessionExpired={clearSession} />}
       <main className={showingProject ? 'project-main' : 'container'}>
         {message && <p role="alert">{message}</p>}
         {session.status === 'loading' && <p role="status">Checking session…</p>}
