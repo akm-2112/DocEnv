@@ -43,6 +43,17 @@ Open the [web app](../web/README.md) and sign in with the admin account. Keep th
 
 Project images are stored in PostgreSQL. Editors upload a still PNG, JPEG, or WebP as the request body of `POST /projects/:projectId/images` with its image content type. The limit is 8 MiB and 25 megapixels. The returned `src` uses the web app’s API prefix. View and Edit members can read the image. Removing an image from a document retains the file for undo and other references.
 
+## Your account
+
+These routes need a browser session and only affect the signed-in user. Send `X-DocEnv-User` with the expected user ID to reject a change if another tab signed in as someone else.
+
+- `GET /account` returns `name`, `email`, `joinedAt`, `admin` and the number of `otherSessions`.
+- `PATCH /account` with `{"name":"Ada"}` changes the display name. The email is fixed.
+- `POST /account/password` with `currentPassword` and `newPassword` (12–128 characters) returns 204. It ends every session of this user and gives this browser a new one. Personal tokens and SSH keys keep working.
+- `DELETE /account/sessions` ends the user's other sessions.
+
+Production mode allows three password attempts in 10 seconds. The API does not read a client IP yet, so all users share that limit, for sign-in as well.
+
 ## Document sections
 
 View and Edit sessions can read these routes under `/projects/:projectId/documents/:documentId`. Both responses include `documentId` and the decimal string `liveVersion` from the same saved state. A client should refresh its outline if the version changes between reads.

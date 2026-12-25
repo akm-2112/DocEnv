@@ -8,6 +8,7 @@ import { registerRepositorySync } from './repository-sync.js'
 import { registerSectionUpdates } from './section-updates.js'
 import { registerAiPolicy } from './ai-policy.js'
 import { aiAccess, personalAccess, registerPersonalTokens } from './personal-tokens.js'
+import { registerAccount } from './account.js'
 import { registerAuth, type AuthConfig } from './auth.js'
 import { registerRevisionRetention } from './revision-retention.js'
 import { registerRevisionScheduler } from './revision-scheduler.js'
@@ -81,7 +82,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   })
 
   registerSetup(app, database, authConfig.setupOrigin)
-  const auth = registerAuth(app, database, authConfig)
+  const { auth, callAuth } = registerAuth(app, database, authConfig)
 
   async function requireSession(request: FastifyRequest, reply: FastifyReply) {
     reply.header('Cache-Control', 'no-store')
@@ -133,6 +134,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     return { workspaceId: workspaces[0].workspace_id, userId: session.user.id }
   }
 
+  registerAccount(app, database, authConfig.origin, requireSession, callAuth)
   registerPersonalTokens(app, database, authConfig.origin, projectAccess, requireSession)
   registerAiPolicy(app, database, authConfig.origin, requireAdminWorkspace)
 
@@ -709,12 +711,12 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
 
         const key = documentId.toLowerCase()
         if (request.method === 'DELETE') {
-          presence.leave(key, clientId.data, session.session.id)
+          presence.leave(key, clientId.data, session.user.id)
         } else {
           const body = presenceBody.safeParse(request.body)
           if (!body.success) return reply.code(400).send({ message: 'Invalid presence state' })
           const cursor = role === 'edit' ? body.data.cursor : null
-          if (!presence.update(key, clientId.data, session.session.id, session.user.name, cursor)) {
+          if (!presence.update(key, clientId.data, session.user.id, session.user.name, cursor)) {
             return reply.code(409).send({ message: 'Presence client is already in use' })
           }
         }

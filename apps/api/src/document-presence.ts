@@ -15,7 +15,7 @@ export const presenceClientId = z.string().regex(/^\d{1,10}$/).transform(Number)
 
 type Cursor = z.infer<typeof presenceBody>['cursor']
 type Participant = { clientId: number; name: string; color: string; cursor: Cursor }
-type Entry = { participant: Participant; sessionId: string; expiresAt: number }
+type Entry = { participant: Participant; userId: string; expiresAt: number }
 const colors = ['#2563eb', '#9333ea', '#047857', '#be185d', '#b45309', '#0e7490']
 
 export function createDocumentPresence(publish: (documentId: string, participants: Participant[]) => void) {
@@ -43,19 +43,19 @@ export function createDocumentPresence(publish: (documentId: string, participant
 
   return {
     list,
-    update(documentId: string, clientId: number, sessionId: string, name: string, cursor: Cursor) {
+    update(documentId: string, clientId: number, userId: string, name: string, cursor: Cursor) {
       const room = rooms.get(documentId) ?? new Map<number, Entry>()
       const existing = room.get(clientId)
-      if (existing && existing.sessionId !== sessionId) return false
+      if (existing && existing.userId !== userId) return false
       rooms.set(documentId, room)
       room.set(clientId, { participant: { clientId, name, color: colors[clientId % colors.length], cursor },
-        sessionId, expiresAt: Date.now() + 35_000 })
+        userId, expiresAt: Date.now() + 35_000 })
       changed(documentId, room)
       return true
     },
-    leave(documentId: string, clientId: number, sessionId: string) {
+    leave(documentId: string, clientId: number, userId: string) {
       const room = rooms.get(documentId)
-      if (room?.get(clientId)?.sessionId !== sessionId) return
+      if (room?.get(clientId)?.userId !== userId) return
       room.delete(clientId)
       changed(documentId, room)
     },
