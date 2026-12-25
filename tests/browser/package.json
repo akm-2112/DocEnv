@@ -1,0 +1,11 @@
+{
+  "name": "docenv-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node three-roles.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.62.1"
+  }
+}
