@@ -6,13 +6,16 @@ interface Props { title: string; description: string }
 const {title, description} = Astro.props
 import { repository, roadmap } from '../project'
 const navigation = [
-  ['Product', '/#blueprint'], ['Docs', '/docs/'],
+  ['Features', '/#blueprint'], ['Idea', '/docs/idea/'], ['Docs', '/docs/'],
   ...(roadmap ? [['GitHub ↗', repository]] : [])
 ]
+// The most specific menu item wins, so The idea does not also mark Docs.
+const path = Astro.url.pathname
+const current = navigation.some(([, href]) => href === path) ? path : path.startsWith('/docs/') ? '/docs/' : undefined
 const footerLinks = [
-  ['Product', '/#blueprint'], ['Docs', '/docs/'],
+  ['Features', '/#blueprint'], ['Docs', '/docs/'],
   ['Self-hosting', '/#self-hosting'], ['Cookbook', '/docs/cookbook/'],
-  ['About', '/docs/about/'], ['Feedback', '/docs/contact/'],
+  ['The idea', '/docs/idea/'],
   ...(roadmap ? [['Roadmap ↗', roadmap]] : [])
 ]
 ---
@@ -50,7 +53,7 @@ const footerLinks = [
     </button>
     <div id="sections">
       {navigation.map(([name, href], i) => (
-        <a href={href} aria-current={Astro.url.pathname === href || (href === '/docs/' && Astro.url.pathname.startsWith(href)) ? 'page' : undefined}>
+        <a href={href} aria-current={href === current ? 'page' : undefined}>
           <span aria-hidden="true">0{i+1}</span>{name}
         </a>
       ))}

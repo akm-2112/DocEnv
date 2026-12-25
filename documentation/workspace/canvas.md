@@ -2,7 +2,7 @@
 title: Project canvas
 description: "Arrange a project’s documents on one shared canvas and connect the ones that belong together."
 group: Workspace
-order: 6
+order: 7
 ---
 
 ## Add and open documents

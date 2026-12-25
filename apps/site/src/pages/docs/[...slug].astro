@@ -6,7 +6,6 @@ import DiagramPanel from '../../components/DiagramPanel.astro'
 import { renderDiagrams } from '../../render-diagrams'
 import CodeTools from '../../components/CodeTools.astro'
 import { renderCallouts } from '../../render-callouts'
-import Feedback from '../../components/Feedback'
 import '../../styles/reader.css'
 
 export function getStaticPaths() {
@@ -62,7 +61,6 @@ const next = guides[index+1]
       <h1>{guide.title}</h1>
       <p id="summary" class="summary">{guide.description}</p>
       <Fragment set:html={renderCallouts(body)} />
-      {guide.slug === 'contact' && <Feedback client:load />}
       <nav aria-label="Adjacent guides">
         {prev && <a rel="prev" href={prev.href}>← {prev.title}</a>}
         {next && <a rel="next" href={next.href}>{next.title} →</a>}

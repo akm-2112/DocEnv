@@ -2,7 +2,7 @@
 title: AI agents
 description: "Give your coding agent a specific passage or let it find relevant project knowledge through the Model Context Protocol (MCP)."
 group: Developers
-order: 13
+order: 14
 ---
 
 ## Start with read access

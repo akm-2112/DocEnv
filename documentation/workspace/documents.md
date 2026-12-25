@@ -2,7 +2,7 @@
 title: Documents
 description: "Write together on a continuous page. Share one link that stays useful as the document changes."
 group: Workspace
-order: 7
+order: 8
 ---
 
 ## Start on the canvas

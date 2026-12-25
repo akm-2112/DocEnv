@@ -2,7 +2,7 @@
 title: Troubleshooting
 description: "Find the message you see and what to do about it."
 group: Resources
-order: 16
+order: 17
 ---
 
 ## Installing
@@ -93,4 +93,4 @@ Publishing needs [three permissions](/docs/git-sync/#before-you-start). The proj
 
 Tokens expire on the date you chose. They are also revoked by a password reset or when an account is deactivated. Open **Settings → Developer** to check, then create a new one.
 
-[Tell us what went wrong →](/docs/contact/)
+Still stuck? Ask the person who runs your DocEnv server.

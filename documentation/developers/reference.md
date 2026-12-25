@@ -2,7 +2,7 @@
 title: CLI and MCP reference
 description: "Every docenv command, the repository settings file and the tools an AI agent can use."
 group: Developers
-order: 14
+order: 15
 ---
 
 New to the CLI? Start with [Developer setup](/docs/developers/). Add `--help` to any command to see its options in the terminal.

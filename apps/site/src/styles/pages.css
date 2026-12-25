@@ -8,8 +8,3 @@
 }
 .guide-link { display: inline-block; margin-top: 24px; font-size: 14px; }
 .guide-link:hover { color: var(--accent-text); }
-.feedback { display: grid; gap: 14px; }
-.feedback textarea { background: var(--paper); font: inherit; line-height: 1.6; border: 1px solid var(--muted); border-radius: 8px; padding: 14px; color: var(--ink); resize: vertical; width: 100%; }
-.feedback button { justify-self: start; padding: 13px 20px; border-radius: 6px; background: var(--ink); color: var(--paper); }
-.feedback button:disabled { opacity: .55; cursor: default; }
-.feedback p { font-size: 14px; margin: 0; }

@@ -2,7 +2,7 @@
 title: Installation
 description: "Run DocEnv on your own computer with Docker Compose, create the first admin account and keep your data safe."
 group: Getting started
-order: 3
+order: 4
 ---
 
 ## Before you start

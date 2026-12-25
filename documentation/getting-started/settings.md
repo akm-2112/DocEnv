@@ -2,7 +2,7 @@
 title: Server settings
 description: "Every setting in the .env file, what happens when you change it, and the limits you cannot change."
 group: Getting started
-order: 4
+order: 5
 ---
 
 Settings live in the `.env` file in the DocEnv folder. Put each one on its own line, then apply your changes.

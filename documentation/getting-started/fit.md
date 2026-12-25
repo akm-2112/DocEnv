@@ -2,7 +2,7 @@
 title: Is DocEnv for you?
 description: "What DocEnv does well, what the 0.1 beta leaves out and when another tool is the better choice."
 group: Getting started
-order: 2
+order: 3
 ---
 
 ## A good fit

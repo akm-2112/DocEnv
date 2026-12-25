@@ -11,7 +11,7 @@ Open [the local site](http://127.0.0.1:4321/). No API or database is required.
 
 Astro builds static pages from src/pages. Layout.astro owns the shared navigation
 and footer. The Docs reader generates a static route per guide. React handles
-the canvas, linked diagram demo and local feedback draft. The draft has no delivery endpoint.
+the canvas and linked diagram demo.
 
 Run `npm run check` and `npm run build` before review. Use `npm run preview`
 to serve the generated dist directory after stopping the development server.
