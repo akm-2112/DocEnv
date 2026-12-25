@@ -20,6 +20,8 @@ Open the latest setup link privately on this machine. It contains a one-time tok
 
 Only Nginx publishes a port, bound to loopback. Change `DOCENV_PORT` in `.env` before startup if 8080 is occupied. The default origin follows that port. Use the exact configured hostname for sign-in and the [separately built CLI](../apps/cli/README.md). For a remote server, terminate TLS at a trusted proxy, set `APP_ORIGIN` to the external HTTPS origin without a path and forward the entire site including setup, API and event streams. Disable event buffering, allow idle times above 20 seconds and support 8 MiB uploads. Verify this configuration independently before external use.
 
+Sign-in attempts are limited per visitor. Compose counts Nginx as one proxy. When you add a TLS proxy in front, set `DOCENV_PROXY_HOPS=2` in `.env` and make that proxy append the visitor's address to `X-Forwarded-For`. Otherwise every visitor shares one limit. Do not raise the number without the extra proxy, because visitors could then fake their address. The Nginx setting still needs a packaged run.
+
 ## Verify and restart
 
 ```sh
