@@ -42,7 +42,8 @@ The scope is frozen. A new feature joins 0.1 only if a team cannot install, use 
 - [x] Provide manual backup and restore commands. Rehearse an upgrade and a recovery.
 - [ ] Test remote HTTPS and an installation by another team.
 - [ ] Run the two-person trial on a clean installation. Verify permissions, token revocation, reconnect, history, synced ownership, conflict handling and recovery.
-- [ ] Run the tests automatically on every change. Review security, privacy, dependencies, licensing and publication history. Fix release-blocking bugs.
+- [x] Run the tests automatically on every change.
+- [ ] Review security, privacy, dependencies, licensing and publication history. Fix release-blocking bugs.
 - [ ] Finish the [launch checklist](LAUNCH.md), README, installation guide, demo and website. The maintainer decides when to publish.
 
 ## Planned for 0.2
