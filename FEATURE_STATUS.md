@@ -1,6 +1,6 @@
 # DocEnv shared feature status
 
-**0.1 · Private development** — Technical baseline through `7b1c636`. The maintainer decides when to release. MIT is the intended license. Verify the license file and third-party notices before announcing distribution.
+**0.1 · Private development** — Technical baseline through `2650b8b`. The maintainer decides when to release. MIT is the intended license. Verify the license file and third-party notices before announcing distribution.
 
 Use this sheet to check claims for guides, demos and launch copy. **Local** means implemented in the development checkout. **Partial** means only the listed scope works. **Planned** means the capability should be described as future work. Evidence links point to implementation, tests or operating instructions. This is not a fresh release certification.
 
@@ -11,7 +11,8 @@ Use this sheet to check claims for guides, demos and launch copy. **Local** mean
 | Area | Status | Current behavior and limits | Evidence |
 | --- | --- | --- | --- |
 | Workspace and access | Local | Initial admin setup, project invitations and View/Edit grants. A shared document link still requires access. | [API setup](apps/api/README.md), [invites](apps/api/src/project-invites.ts) |
-| Settings and administration | Planned | The 0.1 beta scope covers Account, Developer, Workspace members and Project members, plus the finished Trash. Project Admin and visibility policies are deferred. Workspace admins currently inherit project reads. | [Settings design](docs/0.1-settings.md), [current access checks](apps/api/src/app.ts) |
+| Settings and administration | Planned | The 0.1 beta scope still needs Developer, Workspace members and Project members. Account and Trash are built. Project Admin and visibility policies are deferred. Workspace admins currently inherit project reads. | [Settings design](docs/0.1-settings.md), [current access checks](apps/api/src/app.ts) |
+| Account page | Local | Change the display name, theme and password, and sign out other devices. A password change needs the current password and replaces every session. Email is fixed. No recovery for a forgotten password yet. Rate limits are shared by all users. Tested with two devices and phone emulation. | [API](apps/api/src/account.ts), [API tests](apps/api/test/account.test.mjs), [web](apps/web/src/account.tsx) |
 | Project canvas | Local | Arrange and connect document cards, preview content and search within a project. Pan, zoom and background preferences are personal. | [Canvas](apps/web/src/project-canvas.tsx), [viewport](apps/web/src/canvas-viewport.tsx) |
 | Canvas foundation | Local | Migration 021 preserves legacy cards and lines. Version checks protect atomic moves, labels and deletion of lines. Tested with PostgreSQL and two browser sessions. Upgrade API and web together. | [Tests](apps/api/test/canvas.test.mjs), [upgrade notes](apps/api/README.md) |
 | Canvas interactions | Local | Multi-select, move, resize, keyboard and touch gestures, and per-tab undo/redo for layout and connections. Chrome desktop and phone emulation tested. Public controls guide needs updating. | [Web guide](apps/web/README.md), [interaction tests](apps/web/test/canvas-interactions.test.mjs) |
