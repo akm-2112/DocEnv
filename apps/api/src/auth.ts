@@ -7,8 +7,13 @@ import type { Pool } from 'pg'
 export type AuthConfig = {
   setupOrigin?: string
   origin: string
+  // Proxies between visitors and this server. Each adds one X-Forwarded-For address.
+  proxyHops?: number
   secret: string
 }
+
+// Set on every request below, so a visitor cannot send their own.
+const clientAddress = 'x-docenv-client-address'
 
 export function registerAuth(app: FastifyInstance, database: Pool, config: AuthConfig) {
   const auth = betterAuth({
@@ -22,6 +27,8 @@ export function registerAuth(app: FastifyInstance, database: Pool, config: AuthC
       minPasswordLength: 12,
       maxPasswordLength: 128,
     },
+    // Sign-in attempts are counted per visitor.
+    advanced: { ipAddress: { ipAddressHeaders: [clientAddress] } },
     databaseHooks: {
       session: {
         create: {
@@ -30,6 +37,8 @@ export function registerAuth(app: FastifyInstance, database: Pool, config: AuthC
             const { rows: [member] } = await database.query(
               'SELECT bool_and(deactivated_at IS NOT NULL) AS blocked FROM membership_records WHERE user_id = $1', [userId])
             if (member?.blocked) throw new APIError('FORBIDDEN', { code: 'ACCOUNT_DEACTIVATED', message: 'This account is deactivated' })
+            // The address is only for counting attempts. Do not keep it.
+            return { data: { ipAddress: '' } }
           },
         },
       },
@@ -42,9 +51,11 @@ export function registerAuth(app: FastifyInstance, database: Pool, config: AuthC
 
   // Pass the reply its headers and cookies. The caller decides what body to send.
   async function callAuth(request: FastifyRequest, reply: FastifyReply, path: string, body: unknown) {
+    const headers = fromNodeHeaders(request.headers)
+    headers.set(clientAddress, request.ip)
     const response = await auth.handler(new Request(new URL(path, config.origin), {
       method: request.method,
-      headers: fromNodeHeaders(request.headers),
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     }))
     const cookies = response.headers.getSetCookie()

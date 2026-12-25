@@ -119,6 +119,7 @@ export function SessionGate() {
       if (response.ok) retrySession()
       else if (response.status === 401) setMessage('Email or password is incorrect.')
       else if (response.status === 403 && (await response.json().catch(() => null))?.code === 'ACCOUNT_DEACTIVATED') setMessage('This account is deactivated. Ask a workspace admin for access.')
+      else if (response.status === 429) setMessage('Too many attempts. Wait a few seconds and try again.')
       else setMessage('Couldn’t sign in. Try again.')
     } catch {
       setMessage('Couldn’t sign in. Try again.')

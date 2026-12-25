@@ -32,6 +32,7 @@ import { registerProjectInvites } from './project-invites.js'
 import { createProjectEvents } from './project-events.js'
 import { redeemInvite } from './redeem-invite.js'
 import { registerSetup } from './setup.js'
+import { trustedProxies } from './trusted-proxies.js'
 
 const inviteTokenSchema = z.string().regex(/^[a-zA-Z0-9_-]{43}$/)
 const projectIdSchema = z.uuid()
@@ -64,7 +65,7 @@ const inviteRegistrationSchema = z.object({
 })
 
 export function createApp(databaseUrl: string, authConfig: AuthConfig) {
-  const app = Fastify({ logger: true })
+  const app = Fastify({ logger: true, trustProxy: trustedProxies(authConfig.proxyHops ?? 0) })
   const database = new Pool({ connectionString: databaseUrl })
   const canvasEvents = createProjectEvents('canvas')
   const documentEvents = createProjectEvents('document')

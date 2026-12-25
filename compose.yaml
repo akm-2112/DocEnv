@@ -21,6 +21,8 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?Run scripts/init-env.sh}
       APP_ORIGIN: ${APP_ORIGIN:-http://127.0.0.1:${DOCENV_PORT:-8080}}
       DOCENV_HOST: 0.0.0.0
+      # Nginx is one. Add one for each proxy in front of it.
+      DOCENV_PROXY_HOPS: ${DOCENV_PROXY_HOPS:-1}
     depends_on:
       db:
         condition: service_healthy

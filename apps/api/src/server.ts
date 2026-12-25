@@ -12,9 +12,14 @@ if (!authSecret || authSecret.length < 32) {
   throw new Error('Set AUTH_SECRET to a random secret of at least 32 characters')
 }
 
+const proxyHops = Number(process.env.DOCENV_PROXY_HOPS || 0)
+if (!Number.isInteger(proxyHops) || proxyHops < 0 || proxyHops > 10) {
+  throw new Error('Set DOCENV_PROXY_HOPS to the number of proxies in front of the API')
+}
+
 const host = process.env.DOCENV_HOST || '127.0.0.1'
 const app = createApp(databaseUrl, {
-  origin, secret: authSecret, setupOrigin: process.env.DOCENV_HOST ? origin : undefined,
+  origin, proxyHops, secret: authSecret, setupOrigin: process.env.DOCENV_HOST ? origin : undefined,
 })
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.once(signal, () => void app.close())

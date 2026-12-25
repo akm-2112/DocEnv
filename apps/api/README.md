@@ -58,6 +58,12 @@ Workspace admins can read every project in the workspace. Each change is logged 
 
 `workspace_memberships` is a view of active members over `membership_records`. Query the view for access checks.
 
+## Sign-in limit
+
+With `NODE_ENV=production`, each visitor gets three sign-in or password-change attempts per 10 seconds, then HTTP 429. Visitors are told apart by network address, so people behind one office connection may share a limit. An IPv6 /64 network counts as one visitor. The address is not saved with the session.
+
+Set `DOCENV_PROXY_HOPS` to the number of proxies between visitors and the API. The default is 0, which ignores `X-Forwarded-For`. Each proxy must append the address it sees to that header and reach the API over a private network. Too low a number makes everyone share one limit. Too high a number lets visitors fake their address.
+
 ## Password recovery
 
 These routes need migration 029.
