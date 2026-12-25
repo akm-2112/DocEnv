@@ -33,6 +33,16 @@ docker compose logs api | grep 'migrations applied'
 
 Health checks the process. Readiness queries the repository table after migrations. For a restart trial, save a document and its URL before stopping, then reopen that URL after startup. The project-scoped data volume survives normal shutdown. Keep the Compose project name stable. Removing volumes deletes the database. A volume alone is not a backup.
 
+## Recover an administrator
+
+A forgotten admin password can only be reset on the server. Use the admin's email.
+
+```sh
+docker compose exec api npm run -s reset-password -- you@example.com
+```
+
+Open the printed link within 15 minutes and choose a new password. The link works once. It ends every session and revokes that account's tokens and SSH keys. Treat the output as a secret. Admins can create links for other members under **Settings → Workspace members**. The command was tested outside Docker. Its packaged run is still to be verified.
+
 ## Migration contract
 
 On API container start, [the runner](../apps/api/src/migrations.ts) takes a PostgreSQL transaction advisory lock, checks ordered filenames and checksums, and applies pending files and their ledger rows in one transaction. Concurrent starts serialize. An error rolls back the batch and prevents the API from starting. Review the failed filename in API logs. Restore the expected migration files or correct a new unapplied migration, then rebuild. Never edit applied migrations or invent ledger rows.
