@@ -69,6 +69,7 @@ input, select { color: inherit; background: var(--surface); }
 .account > button { white-space: nowrap; }
 
 .sign-in { max-width: 24rem; }
+.sign-in .sign-in-help { margin: 1rem 0 0; color: var(--muted); font-size: 0.9rem; }
 .sign-in label { display: grid; gap: 0.25rem; margin-bottom: 1rem; }
 .sign-in input, .project-form input, .project-invite input, .project-invite select {
   min-width: 0;

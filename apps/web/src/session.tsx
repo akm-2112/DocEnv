@@ -3,6 +3,7 @@ import { Drafts, TabDrafts } from './document-draft'
 import { ProjectCanvas } from './project-canvas'
 import { AppearanceControl } from './appearance'
 import { initials } from './account'
+import { ResetPassword } from './reset-password'
 import { Settings, type SettingsView } from './settings'
 import { Logo } from './logo'
 import { Menu } from './menu'
@@ -25,6 +26,11 @@ function readInvite(): InviteState | null {
     : { status: 'invalid' }
 }
 
+function readReset() {
+  if (window.location.pathname !== '/reset') return null
+  return new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''
+}
+
 function postAuth(path: 'sign-in/email' | 'sign-out', body: Record<string, string>) {
   return fetch('/api/auth/' + path, {
     method: 'POST',
@@ -40,6 +46,8 @@ export function SessionGate() {
   const [message, setMessage] = useState('')
   const [invite, setInvite] = useState(readInvite)
   const [creatingAccount, setCreatingAccount] = useState(false)
+  const [reset, setReset] = useState(readReset)
+  const [email, setEmail] = useState('')
   const projectId = /^\/projects\/([^/]+)\/?$/.exec(window.location.pathname)?.[1]
   const unusableInvite = invite?.status === 'invalid' || invite?.status === 'unavailable'
   const [drafts] = useState(() => new TabDrafts())
@@ -87,6 +95,15 @@ export function SessionGate() {
     setMessage('')
     setSession({ status: 'loading' })
     setAttempt((current) => current + 1)
+  }
+
+  function finishReset(changed: string) {
+    window.history.replaceState(null, '', '/')
+    setReset(null)
+    setEmail(changed)
+    // This browser may have been signed in to the account that just changed.
+    retrySession()
+    setMessage('Password changed. Sign in with the new one.')
   }
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
@@ -253,8 +270,9 @@ export function SessionGate() {
         onClose={() => setSettings(null)} onSessionExpired={clearSession} />}
       <main className={showingProject ? 'project-main' : 'container'}>
         {message && <p role="alert">{message}</p>}
-        {session.status === 'loading' && <p role="status">Checking session…</p>}
-        {session.status === 'error' && (
+        {reset !== null && <ResetPassword token={reset} onDone={finishReset} />}
+        {reset === null && session.status === 'loading' && <p role="status">Checking session…</p>}
+        {reset === null && session.status === 'error' && (
           <div className="state">
             <p role="alert">Couldn’t check your session.</p>
             <button type="button" onClick={retrySession}>Try again</button>
@@ -280,17 +298,18 @@ export function SessionGate() {
             <button type="button" disabled={pending} onClick={() => showAccountForm(false)}>Sign in instead</button>
           </form>
         )}
-        {session.status === 'signed-out' && !unusableInvite && !creatingAccount && (
+        {reset === null && session.status === 'signed-out' && !unusableInvite && !creatingAccount && (
           <form className="state sign-in" onSubmit={signIn}>
             <h1>Sign in</h1>
             {drafts.pending && <p role="status">Unsaved work is in this tab. Sign in with the same account before closing or refreshing.</p>}
             {invite?.status === 'pending' && <p>Sign in to accept the project invitation.</p>}
-            <label>Email<input name="email" type="email" autoComplete="username" required /></label>
+            <label>Email<input name="email" type="email" autoComplete="username" defaultValue={email} required /></label>
             <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
             <button type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
             {invite?.status === 'pending' && (
               <>{' '}<button type="button" disabled={pending} onClick={() => showAccountForm(true)}>Create account</button></>
             )}
+            <p className="sign-in-help">Forgot your password? Ask a workspace admin for a reset link.</p>
           </form>
         )}
         {session.status === 'signed-in' && invite?.status === 'pending' && (
@@ -302,7 +321,7 @@ export function SessionGate() {
             </button>
           </section>
         )}
-        {session.status === 'signed-in' && (!invite || invite.status === 'accepted') && (
+        {reset === null && session.status === 'signed-in' && (!invite || invite.status === 'accepted') && (
           <>
             {invite?.status === 'accepted' && <p role="status">Project invitation accepted.</p>}
             {projectId

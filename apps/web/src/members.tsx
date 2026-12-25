@@ -6,7 +6,7 @@ import { ProjectInviteForm } from './project-invite'
 
 type Role = 'view' | 'edit'
 type Person = { id: string; name: string; email: string }
-type WorkspaceMember = Person & { role: 'admin' | 'member'; active: boolean; projects?: { id: string; name: string; role: Role }[] }
+type WorkspaceMember = Person & { role: 'admin' | 'member'; active: boolean; canReset?: boolean; projects?: { id: string; name: string; role: Role }[] }
 type ProjectMember = Person & { admin: boolean; role: Role | null }
 type PageProps = { userId: string; busy: boolean; setBusy: (busy: boolean) => void; onSessionExpired: () => void }
 
@@ -51,11 +51,12 @@ function useMembers<T>(url: string | null, { userId, setBusy, onSessionExpired }
         onSessionExpired()
         return false
       }
-      const { message } = response.ok ? {} : await response.json().catch(() => ({})) as { message?: string }
+      const reply = response.status === 204 ? {} : await response.json().catch(() => ({})) as { message?: string }
+      const { message } = reply
       setResult(response.ok ? { ok: true, text: done }
         : { ok: false, text: response.status < 500 && message ? message.replace(/\.$/, '') + '.' : 'Couldn’t save the change. Try again.' })
       await load()
-      return response.ok
+      return response.ok && reply
     } catch {
       setResult({ ok: false, text: 'Couldn’t save the change. Try again.' })
       return false
@@ -86,6 +87,28 @@ function PersonRow({ person, you, note, children }: { person: Person; you: boole
   </li>
 }
 
+function ResetLink({ name, url, expiresAt, onDone }: { name: string; url: string; expiresAt: string; onDone: () => void }) {
+  const [copied, setCopied] = useState('')
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    field.current?.focus({ preventScroll: true })
+    field.current?.scrollIntoView({ block: 'center' })
+  }, [])
+  return <section className="member-reset">
+    <strong>Send this link to {name} privately</strong>
+    <p>It works once, until {new Date(expiresAt).toLocaleTimeString(undefined, { timeStyle: 'short' })}. Using it signs them out everywhere and revokes their tokens and SSH keys.</p>
+    <input ref={field} aria-label="Password reset link" readOnly value={url} onFocus={event => event.target.select()} />
+    <footer>
+      <span role="status">{copied}</span>
+      <button type="button" onClick={onDone}>Done</button>
+      <button type="button" className="primary-action" onClick={async () => {
+        try { await navigator.clipboard.writeText(url); setCopied('Link copied.') }
+        catch { setCopied('Select the link and copy it.') }
+      }}>Copy link</button>
+    </footer>
+  </section>
+}
+
 function Reactivate({ member, busy, onCancel, onConfirm }: {
   member: WorkspaceMember; busy: boolean; onCancel: () => void; onConfirm: (projects: string[]) => void
 }) {
@@ -111,6 +134,7 @@ function Reactivate({ member, busy, onCancel, onConfirm }: {
 
 export function WorkspaceMembers({ onInvite, ...props }: PageProps & { onInvite: () => void }) {
   const { data, change, status, pending } = useMembers<{ canManage: boolean; members: WorkspaceMember[] }>('/api/workspace/members', props)
+  const [reset, setReset] = useState<{ name: string; url: string; expiresAt: string } | null>(null)
   const [returning, setReturning] = useState<string | null>(null)
   if (!data) return pending
   const { busy, userId } = props
@@ -122,12 +146,20 @@ export function WorkspaceMembers({ onInvite, ...props }: PageProps & { onInvite:
     void change('PATCH', path(member.id), { role }, `${member.name} is now ${role === 'admin' ? 'an admin' : 'a member'}.`)
   }
 
+  async function makeLink(member: WorkspaceMember) {
+    if (!window.confirm(`Create a password reset link for ${member.name}? First make sure the request really came from them. Whoever opens the link can take over the account.`)) return
+    setReset(null)
+    const link = await change('POST', path(member.id) + '/password-reset', undefined, 'Reset link created.')
+    if (link) setReset({ name: member.name, ...link as { url: string; expiresAt: string } })
+  }
+
   return <div className="members-page">
     <div className="members-intro">
       <p>{data.canManage ? 'Admins can read every project, invite people and manage members.' : 'People in this workspace. Ask an admin to change access.'}</p>
       {data.canManage && <button type="button" disabled={busy} onClick={onInvite}>Invite people</button>}
     </div>
     {status}
+    {reset && <ResetLink key={reset.url} {...reset} onDone={() => setReset(null)} />}
     <ul className="member-list" aria-label="Members">
       {active.map(member => <PersonRow key={member.id} person={member} you={member.id === userId}
         note={member.projects && projectNames(member.projects)}>
@@ -135,6 +167,7 @@ export function WorkspaceMembers({ onInvite, ...props }: PageProps & { onInvite:
           <select aria-label={'Role for ' + member.name} disabled={busy} value={member.role} onChange={event => setRole(member, event.target.value)}>
             <option value="member">Member</option><option value="admin">Admin</option>
           </select>
+          {member.canReset && <CanvasAction icon="key" label={'Reset password for ' + member.name} disabled={busy} onClick={() => void makeLink(member)} />}
           <button type="button" disabled={busy} aria-label={'Deactivate ' + member.name} onClick={() => {
             if (window.confirm(`Deactivate ${member.name}? They are signed out everywhere and their tokens and SSH keys stop working for good. Their work stays, and you can reactivate them later.`)) {
               void change('PATCH', path(member.id), { active: false }, `${member.name} is deactivated.`)

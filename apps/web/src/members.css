@@ -15,6 +15,9 @@
 .member-person { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .member-person small, .member-return small { color: var(--muted); }
 .member-actions { display: flex; flex: none; align-items: center; gap: 0.5rem; font-size: 0.9rem; }
+.member-reset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; padding: 0.9rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--canvas); }
+.member-reset footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 0.6rem; }
+.member-reset footer span { flex: 1; color: var(--muted); font-size: 0.9rem; }
 .member-return { display: grid; gap: 0.6rem; padding: 0.9rem 0; }
 .member-return label { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; overflow-wrap: anywhere; }
 .member-return footer { display: flex; justify-content: end; gap: 0.6rem; }
