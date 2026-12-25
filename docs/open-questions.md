@@ -10,8 +10,8 @@ See the [API documentation walkthrough](workflow-api-handoff.md) for a complete 
 
 Revisit these concepts after V1 using feedback from the early trials. These are discussion topics, not settled designs.
 
-- [ ] Document editor — How should reading and editing feel with the outline and visuals open? Revisit panel sizing, focus, formatting tools and transitions.
-- [ ] Diagrams — How should readers discover which passage or section a diagram explains? Revisit standalone diagrams, linking, scroll following, focus and preview sizing for Mermaid and Excalidraw.
+- Document editor — How should reading and editing feel with the outline and visuals open? Revisit panel sizing, focus, formatting tools and transitions.
+- Diagrams — How should readers discover which passage or section a diagram explains? Revisit standalone diagrams, linking, scroll following, focus and preview sizing for Mermaid and Excalidraw.
 
 ## Current topic: structured documents on a canvas
 
