@@ -148,7 +148,7 @@ export function ProjectInviteForm({ projectId, onSessionExpired }: {
         </div>
       )}
       {status && <p role="status">{status}</p>}
-      <h2 className="project-invite-heading">Active invites</h2>
+      <h4 className="project-invite-heading">Active invites</h4>
       {loadFailed ? (
         <>
           <p role="alert">Couldn’t load active invites.</p>

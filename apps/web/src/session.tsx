@@ -3,7 +3,7 @@ import { Drafts, TabDrafts } from './document-draft'
 import { ProjectCanvas } from './project-canvas'
 import { AppearanceControl } from './appearance'
 import { initials } from './account'
-import { Settings, type SettingsPage } from './settings'
+import { Settings, type SettingsView } from './settings'
 import { Logo } from './logo'
 import { Menu } from './menu'
 import { Workspace } from './workspace'
@@ -43,7 +43,7 @@ export function SessionGate() {
   const projectId = /^\/projects\/([^/]+)\/?$/.exec(window.location.pathname)?.[1]
   const unusableInvite = invite?.status === 'invalid' || invite?.status === 'unavailable'
   const [drafts] = useState(() => new TabDrafts())
-  const [settings, setSettings] = useState<SettingsPage | null>(null)
+  const [settings, setSettings] = useState<SettingsView | null>(null)
   // A password change replaces this browser's session. A request sent just before
   // it can fail, so check the session again before asking anyone to sign in.
   const changingPassword = useRef<Promise<Response | void> | null>(null)
@@ -101,6 +101,7 @@ export function SessionGate() {
       })
       if (response.ok) retrySession()
       else if (response.status === 401) setMessage('Email or password is incorrect.')
+      else if (response.status === 403 && (await response.json().catch(() => null))?.code === 'ACCOUNT_DEACTIVATED') setMessage('This account is deactivated. Ask a workspace admin for access.')
       else setMessage('Couldn’t sign in. Try again.')
     } catch {
       setMessage('Couldn’t sign in. Try again.')
@@ -216,10 +217,16 @@ export function SessionGate() {
       <AppearanceControl />
       {session.status === 'signed-in' && (
         <>
-          <Menu className="account-menu" label="Account" trigger={initials(session.user.name).slice(0, 1)}>{close => <>
+          <button className="appearance-trigger settings-trigger" type="button" aria-label="Settings" title="Settings"
+            aria-haspopup="dialog" onClick={() => setSettings({ page: 'account', projectId })}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M10.3 3h3.4l.5 2.6 1.7 1 2.5-.9 1.7 3-2 1.7v2l2 1.7-1.7 3-2.5-.9-1.7 1-.5 2.6h-3.4l-.5-2.6-1.7-1-2.5.9-1.7-3 2-1.7v-2l-2-1.7 1.7-3 2.5.9 1.7-1Z" />
+            </svg>
+          </button>
+          <Menu className="account-menu" label="Account" trigger={initials(session.user.name).slice(0, 1)}>{() => <>
             <p>Signed in as<strong>{session.user.name}</strong></p>
-            <button type="button" onClick={() => { close(); setSettings('account') }}>Account</button>
-            <button type="button" onClick={() => { close(); setSettings('developer') }}>Developer</button>
             <button type="button" disabled={pending} onClick={signOut}>{pending ? 'Signing out…' : 'Sign out'}</button>
           </>}</Menu>
         </>
@@ -237,7 +244,7 @@ export function SessionGate() {
           </div>
         </header>
       )}
-      {settings && session.status === 'signed-in' && <Settings page={settings} onPage={setSettings} userId={session.user.id}
+      {settings && session.status === 'signed-in' && <Settings view={settings} onView={setSettings} userId={session.user.id}
         onRenamed={name => setSession(current => current.status === 'signed-in' ? { ...current, user: { ...current.user, name } } : current)}
         onPasswordChange={change => {
           changingPassword.current = change
@@ -301,7 +308,7 @@ export function SessionGate() {
             {projectId
               ? <Drafts.Provider value={drafts}><ProjectCanvas key={`${session.user.id}/${projectId}`} projectId={projectId} userId={session.user.id}
                   accountControls={accountControls} onSessionExpired={clearSession} /></Drafts.Provider>
-              : <Workspace onSessionExpired={clearSession} />}
+              : <Workspace onSessionExpired={clearSession} onMembers={id => setSettings({ page: 'project', projectId: id })} />}
           </>
         )}
       </main>

@@ -94,6 +94,8 @@
   .project-canvas-page .project-canvas-heading h1 { font-size: 1rem; }
   .project-canvas-page .project-canvas-heading :is(.project-identity, .project-actions, .account) { gap: 0.35rem; }
   .view-access { display: none; }
+  /* Settings has the theme too. */
+  .account:has(.settings-trigger) .appearance-control { display: none; }
 }
 @media (pointer: coarse) {
   .project-canvas-page .project-canvas-heading :is(.menu-trigger, .appearance-trigger, .canvas-action-icon) { width: 44px; height: 44px; }

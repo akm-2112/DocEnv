@@ -1,9 +1,9 @@
 .workspace-dialog.settings { width: min(100% - 1.5rem, 54rem); height: min(42rem, 100dvh - 2rem); padding: 0; overflow: hidden; }
 .settings[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .settings > .workspace-dialog-heading { flex-wrap: nowrap; padding: 0.9rem 1.15rem; border-bottom: 1px solid var(--border-subtle); }
-.settings-layout { display: grid; grid-template-columns: 11rem minmax(0, 1fr); min-height: 0; }
+.settings-layout { display: grid; grid-template-columns: 13.5rem minmax(0, 1fr); min-height: 0; }
 .settings-layout > nav { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.8rem; border-inline-end: 1px solid var(--border-subtle); }
-.settings-layout > nav button { border-color: transparent; background: transparent; text-align: start; }
+.settings-layout > nav button { flex: none; border-color: transparent; white-space: nowrap; background: transparent; text-align: start; }
 .settings-layout > nav button:hover:enabled { background: var(--hover); }
 .settings-layout > nav button[aria-current] { background: var(--selected); color: var(--accent); font-weight: 650; }
 .settings-page { min-width: 0; padding: 0 1.25rem 1.25rem; overflow-y: auto; }

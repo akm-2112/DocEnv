@@ -13,11 +13,11 @@ The **Appearance** button in the top bar switches between Light, Dark, and Syste
 
 Enter a project name and choose **Create project**. The workspace refreshes its project list after the API saves the new project.
 
-As a workspace admin, choose **Invite** on a project, select **View** or **Edit** access, and choose **Generate invite link**. Use **Copy link** to share it. Each link can be redeemed once and expires after seven days. Under **Active invites**, choose **Revoke** to invalidate a link or **Replace** to invalidate it and generate a new link with the same access.
+As a workspace admin, open **Settings** (the gear button), choose **Project members** and pick the project. Under **Invite someone new**, select **View** or **Edit** access, and choose **Generate invite link**. Use **Copy link** to share it. Each link can be redeemed once and expires after seven days. Under **Active invites**, choose **Revoke** to invalidate a link or **Replace** to invalidate it and generate a new link with the same access.
 
 Open a project invite link in the browser. Sign in and choose **Accept invite**, or choose **Create account** if you’re new. Both paths open the project canvas. You can also open authorized canvases by selecting the project name in the workspace. [API invite instructions](../api/README.md)
 
-Choose your initial at the top right, then **Account**, to change your display name, theme or password. Changing the password signs out your other devices. You can also sign them out without a new password. **Developer** in the same menu manages personal tokens and SSH keys, shows when each was last used and has setup commands for the CLI and MCP. A new token stays on screen until you choose **Done**. An expired session is checked again before the app asks you to sign in.
+Choose the gear button at the top right for **Settings**. **Account** lets you change your display name, theme or password. Changing the password signs out your other devices. You can also sign them out without a new password. **Workspace members** lists everyone. Admins can change roles there, and deactivate or reactivate people. **Project members** shows who can open a project. Admins can switch View and Edit, remove people and add someone who is already in the workspace. **Developer** manages personal tokens and SSH keys, shows when each was last used and has setup commands for the CLI and MCP. A new token stays on screen until you choose **Done**. An expired session is checked again before the app asks you to sign in.
 
 ## Working with the project canvas
 

@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { AiPermissions } from './ai-access'
 import { CanvasAction } from './canvas-action'
-import { ProjectInviteForm } from './project-invite'
 import { WorkspaceDialog } from './workspace-dialog'
 import { ProjectPreview, type ProjectPreviewLayout } from './project-preview'
 
@@ -24,9 +23,9 @@ type ProjectList =
   | ({ status: 'ready' } & ProjectListData)
   | { status: 'error' }
 
-type ActiveDialog = { kind: 'create' } | { kind: 'invites' | 'policy'; project: Project }
+type ActiveDialog = { kind: 'create' } | { kind: 'policy'; project: Project }
 
-function ProjectActions({ project, onInvite, onPolicy }: { project: Project; onInvite: () => void; onPolicy: () => void }) {
+function ProjectActions({ project, onMembers, onPolicy }: { project: Project; onMembers: () => void; onPolicy: () => void }) {
   const [open, setOpen] = useState(false)
   const actions = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -60,8 +59,8 @@ function ProjectActions({ project, onInvite, onPolicy }: { project: Project; onI
         <div className="project-action-options" id={menuId} role="group" aria-label="Project actions">
           <button type="button" onClick={() => {
             closeMenu()
-            onInvite()
-          }}>Manage invitations</button>
+            onMembers()
+          }}>Members and invites</button>
           <button type="button" onClick={() => { closeMenu(); onPolicy() }}>AI permissions</button>
         </div>
       )}
@@ -69,7 +68,7 @@ function ProjectActions({ project, onInvite, onPolicy }: { project: Project; onI
   )
 }
 
-export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }) {
+export function Workspace({ onSessionExpired, onMembers }: { onSessionExpired: () => void; onMembers: (projectId: string) => void }) {
   const [list, setList] = useState<ProjectList>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [name, setName] = useState('')
@@ -173,7 +172,7 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
                       <ProjectPreview layout={project.preview} />
                       <span className="project-card-name">{project.name}</span>
                     </a>
-                    {canInvite && <ProjectActions project={project} onInvite={() => setDialog({ kind: 'invites', project })}
+                    {canInvite && <ProjectActions project={project} onMembers={() => onMembers(project.id)}
                       onPolicy={() => setDialog({ kind: 'policy', project })} />}
                   </li>
                 )
@@ -203,11 +202,6 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
               {creating ? 'Creating…' : 'Create project'}
             </button>
           </form>
-        </WorkspaceDialog>
-      )}
-      {dialog?.kind === 'invites' && (
-        <WorkspaceDialog title="Manage invitations" context={dialog.project.name} onClose={() => setDialog(null)}>
-          <ProjectInviteForm projectId={dialog.project.id} onSessionExpired={onSessionExpired} />
         </WorkspaceDialog>
       )}
     </section>

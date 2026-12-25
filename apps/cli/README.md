@@ -134,7 +134,7 @@ The [shared workflow](internal/agents/assets/instructions.md) lives at `.docenv/
 
 ## How do I sign in?
 
-Choose your initial at the top right, then **Developer** and **New token**, select the projects you need and copy the token once. Start with read access if you only want to try signing in.
+Choose the gear button at the top right, then **Developer** and **New token**, select the projects you need and copy the token once. Start with read access if you only want to try signing in.
 
 Run these commands from `apps/cli`. Use the web address you open in your browser. For local development the web app forwards `/api/whoami` to the backend.
 
@@ -149,7 +149,7 @@ Check the displayed destination before pasting your personal token into the hidd
 
 Yes. DocEnv uses [OpenSSH signing](https://man.openbsd.org/ssh-keygen.1) over the web API. No shell account or SSH port is needed. Use an Ed25519 key with a matching `.pub` file. A dedicated key makes it easier to revoke DocEnv access independently.
 
-1. Choose your initial at the top right, then **Developer** and **Add SSH key**.
+1. Choose the gear button at the top right, then **Developer** and **Add SSH key**.
 2. Paste the contents of the public `.pub` file. Keep the private file on your machine. Choose an expiry and grant read access to one project for a first trial.
 3. Choose **Register key**, then sign in using the web address configured as the server’s `APP_ORIGIN`.
 
