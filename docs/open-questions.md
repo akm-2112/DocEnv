@@ -4,7 +4,7 @@ Last updated: 2026-12-17.
 
 This is a discussion backlog, not a request to answer everything at once. Work through one topic at a time.
 
-See the [API documentation walkthrough](workflow-api-handoff.md) for a complete example, with confirmed behavior distinguished from open details. The walkthrough is not a release scope.
+See the [API documentation walkthrough](workflow-api-handoff.md) for a complete example of what works today, with the planned parts listed at the end.
 
 ## Design backlog
 

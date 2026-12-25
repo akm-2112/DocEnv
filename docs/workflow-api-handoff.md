@@ -1,90 +1,79 @@
-# Walkthrough: API documentation handoff
+# Hand off an API document to a teammate
 
-Date: 2026-11-21.
+This walkthrough follows one API document from a backend developer to a frontend developer, then through its first change. The document keeps the same link the whole time. Use it to learn the workflow or to test a DocEnv installation.
 
-Status: discussion walkthrough based on confirmed decisions. Open details are labeled below. This is not a first-release scope or a new implementation commitment.
+Every step works in the current app unless it is listed under [What is planned](#what-is-planned). The names are examples.
 
-Update on 2026-11-22: the user proposed a local-first alternative for step 2: the AI writes Markdown in a repository directory, then syncs completed content to the system. Completed-content visibility is preferred. The [2026-12-12 integration plan](ai-and-repository-sync.md) confirms both routes and distinguishes who owns each document.
+## Before you start
 
-Subsequent agreement on 2026-11-22: for the local-first route, the documentation task includes sending the completed content to the linked project without a second upload instruction. A request to draft locally only skips sending. Sending does not publish content company-wide or mark it reviewed. D071 confirms direct publishing alongside repository sync. D087–D093 cover update scope, history and policies.
+- Run a DocEnv server and create a project. See [self-hosting](self-hosting.md).
+- Give the frontend developer View access to the project.
+- Give the backend developer Edit access and a token with **Read and write**. Set the project’s **AI permissions** to **Direct**.
+- [Connect the code repository](../apps/cli/README.md#how-do-i-connect-my-repository) with `docenv init`. Choose the project, the `docs` folder and the `main` branch, and add the DocEnv skill if you use an AI agent.
 
-Failure-handling agreement: if sending fails, keep the local document, clearly report “saved locally, not synced,” and allow retry. The agent reports sync success only after system confirmation. Retry policy and handling uncertain results remain open.
+## 1. Write the document
 
-## Scenario and people
+The backend developer has finished the customer API and asks the agent to document it.
 
-A backend developer asks an AI agent to implement an API and document it for a frontend developer. The frontend developer reads the documentation, studies it, and discusses questions. Later, the API changes and the documentation must be updated.
+> Document the new customer API for the frontend team. Include the request, response, errors and examples.
 
-The API and document titles below are illustrative, not prescribed templates. This engineering scenario is one example within a company-wide product.
+The agent writes `docs/customer-api.md` in the repository, using the API template and the real code. The developer reads it, corrects it and commits it. Writing the file by hand works the same way.
 
-## 1. Establish the documentation destination
+An agent cannot create a document in DocEnv directly. A new document from an agent always starts as a Markdown file.
 
-The company has a workspace with a project called “Customer application.” A new project starts with a blank canvas and a Create document button. The backend developer links their working code project to this documentation project once. The agent can reuse that destination, with an explicit override when another destination is intended.
+## 2. Send it to DocEnv
 
-Agreed: this is a documentation-context link, not Git synchronization. The documentation need not live in the code repository.
+Preview first, then publish the committed file.
 
-Open: project creation details, permissions, agent authentication, and where the destination configuration lives.
+```sh
+docenv sync --dry-run
+docenv sync
+```
 
-## 2. Ask the agent to create documentation
+DocEnv creates the document, places its card in a free area of the canvas and prints its link. Send that link to the frontend developer once.
 
-After the API is implemented, the backend developer asks:
+If sync fails, the file stays in the repository and nothing else is lost. The agent should say “Saved locally, not synced” and give the reason. Fix the problem and run `docenv sync` again.
 
-> Document the new customer API for the frontend team, including the request, response, errors, and examples.
+## 3. Read it
 
-The agent writes documentation directly into the selected project in the system. It can supply Markdown, which the system presents as a formatted native document. There is no required intermediate step of writing `docs/api.md`, copying it to Google Docs, or manually sending an attachment.
+The frontend developer opens the link and signs in. They can also find the card on the canvas or search inside the project. The link alone does not give access. They must be a member of the project.
 
-Agreed: direct AI writing, Markdown-compatible content, and optional review. AI completion does not mean the document has been reviewed. History attributes the changes to the AI; precise attribution details are open.
+They can read the document but not change it. They ask questions in the team’s usual chat, because DocEnv has no comments yet.
 
-Follow-up confirmed: an AI-created document's card is placed automatically in an available area of the canvas and can be rearranged by people afterward. The agent does not need layout instructions.
+## 4. Change it when the API changes
 
-Current preference: show AI content after the completed content is saved/sent, rather than showing partial generation. Open: the integration protocol (MCP is a candidate), sync triggers, creation response, exact placement algorithm, and transaction boundaries for updates.
+The backend developer changes a response field and asks the agent to update the document. The agent edits the same file, the developer commits it, and they run the two sync commands again.
 
-## 3. Frontend developer finds and reads the document
+- The document keeps its link, canvas position, connections and history.
+- The change is saved as a new [revision](revision-history.md) that people can compare with the last one.
+- Drawings and images added in DocEnv stay. If their passage changed a lot, an editor may need to link them again.
+- Syncing a file that has not changed creates no revision.
 
-An authorized frontend developer enters the project and opens “Customer API” from a card with a small content preview, or finds it through workspace search narrowed to the project. Opening it brings the continuous document into focus within the project experience.
+The frontend developer opens the same link and sees the new version. DocEnv does not send a notification, so tell them when a change matters.
 
-The document can be read before review. If reviewed, the indicator refers to the reviewed version; subsequent changes are distinguishable as unreviewed. Read access and review status are separate.
+## If the document was written in DocEnv
 
-Agreed: project canvas, small card previews, scoped search, continuous documents, optional review, and access permissions.
+The text of a document from Git can only be changed in Git. A document written in DocEnv works differently.
 
-Open: notifications, direct document-link sharing behavior, and the exact search coverage. A notification or automatic message to the frontend developer has not been committed.
+- Editors change it together in the browser, and everyone sees the edits live.
+- An agent with write access can replace [one section at a time](ai-section-updates.md).
+- If someone edits the document after the agent read it, DocEnv refuses the update. The agent must read it again and combine both changes.
 
-## 4. Frontend developer studies and discusses it
+## Check that it worked
 
-The frontend developer enters Study mode. Their one personal study space for this document keeps the source version they started with. They highlight a response field, write a question, draw an example UI flow, and arrange relevant material without changing the original document.
+1. The link from step 2 still opens the document after the change.
+2. The new field is visible, and the earlier version is in the history.
+3. A second `docenv sync` with no new commit reports the file as unchanged.
 
-They can leave and reopen that same study space. To discuss the question, they share it with the backend developer. The recipient can view and comment but cannot edit, draw on, or rearrange the owner's study content under the current agreed scope.
+## What is planned
 
-Agreed: private-by-default study work, one saved space per user/document, a stable source version, explicit sharing, and initial view/comment access for recipients.
+None of these exist in the app today, and no release is promised. The agreements so far are in the [decision log](decisions.md).
 
-Follow-up confirmed: normal documents also support team comments outside Study mode, separately from shared-study comments. Private study notes, shared study comments, and normal-document comments are different contexts. Comment threads, permissions, sharing controls, and source-access rules remain open.
+| Planned | What it would add | Decisions |
+| --- | --- | --- |
+| Comments | Discuss a document beside its text | D036 |
+| Study mode | A private copy to highlight, question and draw on, which can be shared | D012–D017 |
+| Optional review | Show which version a person has reviewed | D025 |
+| Notifications | Tell people when a document changes | Not decided |
 
-## 5. Correct or improve the original
-
-If discussion reveals that the original document needs a correction, an authorized editor can change the normal document, with immediate shared updates. Study work can also be explicitly applied to the original later, but that workflow is intentionally deferred.
-
-Agreed: normal source editing and study work are separate. Sharing a study does not itself apply its content to the original. Document changes have history and optional review.
-
-Open: what “apply study work” includes, who can do it, whether review is needed, and how drawings or rearrangements become structured source changes. Not every annotation has an obvious source-document equivalent.
-
-## 6. Update documentation after an API change
-
-Later, the backend developer changes the API response and asks the agent to update the documentation. The agent identifies the existing “Customer API” document and changes relevant sections. It preserves document identity, links, history, and unrelated content such as a teammate's integration notes. If it cannot confidently identify the target, it asks the user.
-
-For the proposed local-first route, confirmed on 2026-11-22: the agent fetches the latest portal version before updating its local document and checks the version again when sending. If it changed, the agent reconciles newer edits before saving; if changes conflict, it asks the user rather than overwriting them. Implementation details remain open.
-
-The normal document reflects the update. An existing study space keeps its older source version until its owner chooses to bring in updates. The updated content is not automatically treated as reviewed.
-
-Agreed: update existing documents rather than duplicate them, preserve unrelated content, keep document history, and retain study versions until explicit refresh.
-
-Open: concurrent AI/human editing, section targeting, indicating that a study source is outdated, and reconciling study notes when the user brings in source updates. Automatic documentation updates on every code change have not been selected.
-
-## Gaps surfaced by this walkthrough
-
-1. Discussion location resolved: normal documents support comments separately from shared-study comments. Detailed commenting behavior remains open.
-2. AI creation placement resolved in principle: cards appear automatically in an available canvas area and can be rearranged. Completed-content visibility is preferred; exact placement, sync triggers, and update transaction boundaries remain open.
-3. Discovery and handoff: are search and canvas access sufficient initially, or are direct links/notifications needed?
-4. Concurrent updates: what happens if an agent and a person edit the same section?
-5. Study refresh and application: how do source updates and applying study work interact with version history and review?
-6. Agent setup: how are project context, access, and document identity supplied reliably?
-
-Discuss these individually. None is automatically assigned to the first release.
+The details still to decide are in the [open questions](open-questions.md).
