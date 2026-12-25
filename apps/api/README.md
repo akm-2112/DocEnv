@@ -43,6 +43,21 @@ Open the [web app](../web/README.md) and sign in with the admin account. Keep th
 
 Project images are stored in PostgreSQL. Editors upload a still PNG, JPEG, or WebP as the request body of `POST /projects/:projectId/images` with its image content type. The limit is 8 MiB and 25 megapixels. The returned `src` uses the web app’s API prefix. View and Edit members can read the image. Removing an image from a document retains the file for undo and other references.
 
+## Members
+
+These routes need a browser session and migration 028. Changes need a workspace admin.
+
+- `GET /workspace/members` lists people with `role`, `joinedAt` and `active`. Only admins also see deactivated people and each person's projects.
+- `PATCH /workspace/members/:userId` accepts one of `{"role":"admin"}`, `{"role":"member"}`, `{"active":false}` or `{"active":true,"projects":["…"]}`. Nobody can change their own row, so an active admin always remains.
+- Deactivating ends the person's sessions, revokes their tokens and SSH keys and blocks sign-in. Their work, name and project grants stay. Reactivating brings back only the listed projects, as a member. Credentials stay revoked.
+- Deactivating or demoting an admin also revokes the unused invite links they created.
+- `GET /projects/:projectId/members` lists who can open a project. Admins also get `others`, the workspace members who cannot.
+- `PUT /projects/:projectId/members/:userId` with `{"role":"view"}` or `{"role":"edit"}` adds a person or changes their access. `DELETE` removes them. Open tabs update or close at once.
+
+Workspace admins can read every project in the workspace. Each change is logged with an `event`, `actor` and `target`, without names or emails.
+
+`workspace_memberships` is a view of active members over `membership_records`. Query the view for access checks.
+
 ## Your account
 
 These routes need a browser session and only affect the signed-in user. Send `X-DocEnv-User` with the expected user ID to reject a change if another tab signed in as someone else.

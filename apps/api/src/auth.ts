@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth'
+import { APIError } from 'better-auth/api'
 import { fromNodeHeaders } from 'better-auth/node'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Pool } from 'pg'
@@ -20,6 +21,18 @@ export function registerAuth(app: FastifyInstance, database: Pool, config: AuthC
       disableSignUp: true,
       minPasswordLength: 12,
       maxPasswordLength: 128,
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Runs after the password is verified, so it reveals nothing to a stranger.
+          before: async ({ userId }) => {
+            const { rows: [member] } = await database.query(
+              'SELECT bool_and(deactivated_at IS NOT NULL) AS blocked FROM membership_records WHERE user_id = $1', [userId])
+            if (member?.blocked) throw new APIError('FORBIDDEN', { code: 'ACCOUNT_DEACTIVATED', message: 'This account is deactivated' })
+          },
+        },
+      },
     },
   })
 

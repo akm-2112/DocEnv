@@ -3,7 +3,7 @@ import type { ServerResponse } from 'node:http'
 export function createProjectEvents(eventName: 'canvas' | 'document') {
   type Event = 'canvas' | 'document' | 'presence' | 'visuals'
   const projects = new Map<string, Set<(event: Event, data: unknown) => void>>()
-  const streams = new Set<() => void>()
+  const streams = new Map<() => void, () => void>()
 
   function subscribe(projectId: string, response: ServerResponse, canRead: () => Promise<boolean>, presence?: unknown) {
     const key = projectId.toLowerCase()
@@ -11,6 +11,7 @@ export function createProjectEvents(eventName: 'canvas' | 'document') {
     projects.set(key, listeners)
     let closed = false
     let checking = false
+    let again = false
     const pending = new Map<Event, unknown>([[eventName, {}]])
     if (presence !== undefined) pending.set('presence', presence)
 
@@ -25,7 +26,12 @@ export function createProjectEvents(eventName: 'canvas' | 'document') {
     }
 
     async function flush() {
-      if (checking || closed) return
+      if (closed) return
+      // Access may have changed since the running check read it.
+      if (checking) {
+        again = true
+        return
+      }
       checking = true
       try {
         if (!await canRead()) {
@@ -41,6 +47,10 @@ export function createProjectEvents(eventName: 'canvas' | 'document') {
       } finally {
         checking = false
       }
+      if (again) {
+        again = false
+        void flush()
+      }
     }
 
     function invalidate(event: Event, data: unknown) {
@@ -50,7 +60,7 @@ export function createProjectEvents(eventName: 'canvas' | 'document') {
 
     const heartbeat = setInterval(() => void flush(), 20_000)
     listeners.add(invalidate)
-    streams.add(close)
+    streams.set(close, () => void flush())
     response.once('close', close)
     void flush()
   }
@@ -60,8 +70,12 @@ export function createProjectEvents(eventName: 'canvas' | 'document') {
     publish(projectId: string, event: Event = eventName, data: unknown = {}) {
       for (const listener of projects.get(projectId.toLowerCase()) ?? []) listener(event, data)
     },
+    // Close every stream whose reader has lost access, without waiting for a heartbeat.
+    recheck() {
+      for (const check of [...streams.values()]) check()
+    },
     close() {
-      for (const close of streams) close()
+      for (const close of [...streams.keys()]) close()
     },
   }
 }
