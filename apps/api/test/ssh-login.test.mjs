@@ -49,6 +49,7 @@ test('SSH proof binds a single login to the server, key, scopes and current perm
   const get = (path, status=200) => send('', 'GET', path, undefined, status, bearer)
   const identity = await get('/whoami')
   assert.equal(identity.name, 'Editor')
+  assert((await send(editor, 'GET', base)).tokens.find(item => item.id === grant.id).lastUsedAt)
   assert(Date.parse(identity.expiresAt) <= Date.now() + 3600000)
   assert.equal((await get(root)).aiAccess, 'write')
   await send(editor, 'PATCH', root + '/ai-policy', { policy: 'read-only' }, 204)

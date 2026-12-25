@@ -106,3 +106,42 @@ test('personal token scopes, current grants, policies and revocation', { skip: !
   await get(mixed, root, 401)
   await get(mixed, '/whoami', 401)
 })
+
+test('credentials record their last use without waiting for a writer', { skip: !process.env.TEST_DATABASE_URL }, async t => {
+  const { db, send, editor, project, root } = await fixture(t)
+  const base = '/personal-access-tokens'
+  const make = () => send(editor, 'POST', base, { name: 'Agent', projects: [{ projectId: project.id, scope: 'read' }] }, 201)
+  const [token, unused] = [await make(), await make()]
+  assert.equal(token.lastUsedAt, null)
+  const read = (status = 200, secret = token.secret) => send('', 'GET', root, undefined, status, 'Bearer ' + secret)
+  const used = async id => (await send(editor, 'GET', base)).tokens.find(item => item.id === id).lastUsedAt
+  const age = minutes => db.query("UPDATE personal_access_tokens SET last_used_at = now() - $2 * interval '1 minute' WHERE id = $1", [token.id, minutes])
+
+  await read()
+  assert(Date.now() - Date.parse(await used(token.id)) < 60_000)
+  assert.equal(await used(unused.id), null)
+  await age(3)
+  const recent = await used(token.id)
+  await read()
+  assert.equal(await used(token.id), recent)
+
+  await age(10)
+  const old = await used(token.id)
+  const writer = await db.connect()
+  try {
+    await writer.query('BEGIN')
+    await writer.query('SELECT 1 FROM personal_access_tokens WHERE id = $1 FOR SHARE', [token.id])
+    await read()
+    assert.equal(await used(token.id), old)
+  } finally {
+    await writer.query('ROLLBACK')
+    writer.release()
+  }
+  await Promise.all(Array.from({ length: 5 }, () => read()))
+  assert(Date.parse(await used(token.id)) > Date.parse(old))
+
+  await age(10)
+  await db.query('UPDATE personal_access_tokens SET expires_at = now() WHERE id = $1', [token.id])
+  await read(401)
+  assert(Date.now() - Date.parse(await used(token.id)) > 9 * 60_000)
+})

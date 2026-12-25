@@ -17,7 +17,7 @@ const tokenInput = z.object({
 const digest = (secret: string) => createHash('sha256').update(secret).digest()
 
 type Grant = { projectId: string; name: string; scope: 'read' | 'write'; policy: 'direct' | 'read-only' }
-type Principal = { expiresAt: Date; tokenId: string; userId: string; projects: Grant[] }
+type Principal = { expiresAt: Date; tokenId: string; userId: string; projects: Grant[]; recentlyUsed: boolean }
 
 // Never turn a bearer token into a browser session. Only opted-in handlers
 // use this identity. Writers recheck access under the document lock.
@@ -26,7 +26,8 @@ export async function personalAccess(database: Pool, request: FastifyRequest, re
   const match = /^Bearer (docenv_pat_[A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? '')
   if (match) {
     const { rows: [principal] } = await database.query<Principal>(
-      `SELECT t.id AS "tokenId", t.user_id AS "userId", least(t.expires_at, ssh.expires_at) AS "expiresAt", COALESCE((
+      `SELECT t.id AS "tokenId", t.user_id AS "userId", least(t.expires_at, ssh.expires_at) AS "expiresAt",
+         COALESCE(t.last_used_at > now() - interval '5 minutes', false) AS "recentlyUsed", COALESCE((
          SELECT json_agg(json_build_object('projectId', p.id, 'name', p.name,
            'scope', CASE WHEN s.scope = 'write' AND g.role = 'edit' THEN 'write' ELSE 'read' END,
            'policy', p.ai_policy) ORDER BY p.name, p.id)
@@ -40,7 +41,13 @@ export async function personalAccess(database: Pool, request: FastifyRequest, re
        WHERE (t.digest = $1 OR ssh.digest IS NOT NULL) AND t.revoked_at IS NULL AND t.expires_at > now()`,
       [digest(match[1])],
     )
-    if (principal) return principal
+    if (principal) {
+      // Skip a row that a section update holds. The next request records the use.
+      if (!principal.recentlyUsed) await database.query(
+        `UPDATE personal_access_tokens SET last_used_at = now()
+         WHERE id = (SELECT id FROM personal_access_tokens WHERE id = $1 FOR NO KEY UPDATE SKIP LOCKED)`, [principal.tokenId])
+      return principal
+    }
   }
   reply.header('WWW-Authenticate', 'Bearer').code(401).send({ message: 'Invalid or expired access token' })
   return null
@@ -72,7 +79,7 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
     const session = await requireSession(request, reply)
     if (!session) return reply
     const result = await database.query(
-      `SELECT t.id, t.name, t.ssh_key, t.created_at AS "createdAt", t.expires_at AS "expiresAt",
+      `SELECT t.id, t.name, t.ssh_key, t.created_at AS "createdAt", t.expires_at AS "expiresAt", t.last_used_at AS "lastUsedAt",
          t.expires_at <= now() AS expired, COALESCE((
            SELECT json_agg(json_build_object('projectId', s.project_id, 'scope', s.scope) ORDER BY s.project_id)
            FROM personal_token_projects s WHERE s.token_id = t.id
@@ -118,7 +125,7 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
     })
     if (token === undefined) return reply.code(409).send({ message: 'SSH key already registered. Revoke the existing entry first.' })
     if (!token) return reply.code(403).send({ message: 'A selected project or scope is unavailable.' })
-    return reply.code(201).send({ ...token, projects, expired: false, secret, fingerprint: key ? fingerprint(key) : undefined })
+    return reply.code(201).send({ ...token, lastUsedAt: null, projects, expired: false, secret, fingerprint: key ? fingerprint(key) : undefined })
   })
 
   app.delete<{ Params: { id: string } }>(base + '/:id', async (request, reply) => {
