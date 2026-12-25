@@ -75,4 +75,33 @@ On API container start, [the runner](../apps/api/src/migrations.ts) takes a Post
 
 Use the built-in database for a new instance. A manually populated database without a ledger is intentionally refused. Keep existing DBngin data on its current setup. Converting a legacy installation requires a separately tested migration plan. No automated adoption or downgrade is provided.
 
-For future upgrades, verify a restorable backup first, keep the previous code and secrets, stop old writers and rebuild with `docker compose up -d --build --wait`. Check readiness, roles, links and uploads. A failed application start after a committed migration does not revert the database. An older image can require restoration of the matching backup. One packaged upgrade with data, from `b259a92` to `1045dd1`, has been rehearsed.
+## Upgrade and roll back
+
+For future upgrades, verify a restorable backup first, keep the previous code and secrets, stop old writers and rebuild with `docker compose up -d --build --wait`. Check readiness, roles, links and uploads. Upgrades from `b259a92` have been rehearsed with data, including the failures below.
+
+If the upgrade fails, look for the reason in both logs.
+
+```sh
+docker compose logs --tail 20 api db
+```
+
+Put the previous code back, keep the same `.env` and start it.
+
+```sh
+docker compose up -d --build --wait
+```
+
+Database changes apply together or not at all, so this is enough when one of them failed or was interrupted. If the API log says `Migration history mismatch`, the database was already upgraded. Restore the backup you made before the upgrade. These commands keep the upgraded database under another name.
+
+```sh
+docker compose stop api web
+docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 -c 'ALTER DATABASE docenv RENAME TO docenv_failed' -c 'CREATE DATABASE docenv OWNER docenv'
+docker compose exec -T db pg_restore -U postgres -d docenv --exit-on-error < docenv.dump
+docker compose up -d --build --wait
+```
+
+Work done after the backup stays only in `docenv_failed`. Once you no longer need it, remove it. This cannot be undone.
+
+```sh
+docker compose exec -T db psql -U postgres -c 'DROP DATABASE docenv_failed'
+```
