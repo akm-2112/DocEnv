@@ -55,7 +55,9 @@ docker compose exec -T db pg_restore -U postgres -d docenv --exit-on-error < doc
 docker compose up -d --build --wait
 ```
 
-Check sign-in and a few documents before deleting the old copy.
+An "already exists" error means the database was not empty. The restore stops there and leaves its data alone.
+
+Check sign-in and a few documents before deleting the old copy. Work done after the backup is not in it. Run `docenv sync` again to bring Git documents up to date.
 
 ## Recover an administrator
 
