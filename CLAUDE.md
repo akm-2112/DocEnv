@@ -15,3 +15,9 @@ Start with [AGENTS.md](AGENTS.md) for the shared ownership table and Git rules, 
 2. For site changes follow the local site instructions in `apps/site/README.md`. Check affected links, examples, layouts and mobile behavior. Record what you verified and what remains untested.
 3. Update the public-facing handoff in [feature status](FEATURE_STATUS.md). Let Codex confirm changes to technical status. Stage only your own paths or hunks, inspect the staged diff and keep local commits separate.
 4. Obtain explicit maintainer approval before pushing, deploying, publishing a release or posting to social media. Preparing a draft grants no publication permission.
+
+<!-- docenv:start -->
+## DocEnv
+
+For documentation tasks, read .docenv/instructions.md and follow the relevant project template.
+<!-- docenv:end -->

@@ -31,3 +31,9 @@ Claude supplies brand assets and proposed application copy. Codex integrates the
 ## Prototype
 
 Run the prototype with `npm ci --prefix prototype` and `npm run dev --prefix prototype`. Use `npm run build --prefix prototype` to check the prototype bundle.
+
+<!-- docenv:start -->
+## DocEnv
+
+For documentation tasks, read .docenv/instructions.md and follow the relevant project template.
+<!-- docenv:end -->
