@@ -86,7 +86,8 @@ nav{margin-left:auto;font-weight:500;gap:32px;font-size:14px}
 #sections a:is(:hover,:focus-visible)::after { transform: scaleX(1); }
 #sections a:is(:hover,:focus-visible) span { color: var(--accent-text); }
 #theme{display:grid;place-items:center;border-left:1px solid var(--line);padding-left:25px}
-.hero{position:relative;height:calc(100svh - var(--header));min-height:590px;isolation:isolate}
+/* Leave room for the top of the product picture on the first screen. */
+.hero{position:relative;height:calc(100svh - var(--header) - 120px);min-height:540px;isolation:isolate}
 .hero:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:linear-gradient(var(--grid) 1px, transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:32px 32px;background-position:center}
 .frame{position:absolute;inset:4% 4vw 68px;border:1px solid var(--line)}
 .frame:before,.frame:after{content:"";position:absolute;height:15px;left:-8px;right:-8px;top:-8px;pointer-events:none;z-index:1;--cross:linear-gradient(var(--muted),var(--muted));background:var(--cross) left center/15px 1px,var(--cross) 7px center/1px 15px,var(--cross) right center/15px 1px,var(--cross) right 7px center/1px 15px;background-repeat:no-repeat}
@@ -106,9 +107,8 @@ p{font-size:clamp(16px,1.38vw,22px);line-height:1.5;color:var(--muted);letter-sp
 .actions{justify-content:center;gap:12px;margin-top:32px}
 .actions :is(button,a),#next{height:49px;padding:0 22px;gap:12px;border-radius:7px;border:1px solid var(--line);background:var(--paper);font-size:15px;font-weight:500;transition:transform .2s}
 .actions :is(button,a):hover,#next:hover{transform:translateY(-3px);border-color:var(--ink)}
-.actions #explore,#next{background:var(--ink);color:var(--paper);border-color:var(--ink)}
-#explore .icon{stroke:var(--hot-on-ink)}
-#tour .icon{width:16px}
+.actions #install,#next{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+#install .icon{stroke:var(--hot-on-ink)}
 .node{position:absolute;width:min(15vw,24vh,245px);transform:translate(-50%,-50%) scale(var(--zoom,1));transition:transform .35s}
 #docs,#agents{left:15%}
 #sync,#diagrams{left:85%}

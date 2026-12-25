@@ -33,7 +33,6 @@ function show(index) {
     $('#title').focus({preventScroll:true})
   }
 }
-$('#tour').onclick = () => show(0)
 $('#close').onclick = () => panel.close()
 panel.onclick = event => {
   // Keyboard activation has no pointer coordinates and must stay inside the dialog.

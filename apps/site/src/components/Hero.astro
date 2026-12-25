@@ -6,17 +6,17 @@ import Artwork from './Artwork.astro'
 <div id="map">
 <svg id="routes" aria-hidden="true"></svg>
 <section class="intro">
-  <div class="mono eyebrow"><span></span>Self-hosted documentation</div>
+  <div class="mono eyebrow"><span></span>Self-hosted docs workspace</div>
   <h1>Change the docs.<br>Keep the link<span>.</span></h1>
   <p class="messages">
-    <span aria-hidden="false">Update Markdown in Git and run one command.<br class="wide"> Your team and AI agents see the new version.</span>
+    <span aria-hidden="false">Write docs, link diagrams and sync Markdown from Git.<br class="wide"> One home on your own server for your team and AI agents.</span>
     <span id="docs-message" aria-hidden="true">Write together in real time.<br class="wide"> Share one link as the document evolves.</span>
     <span id="diagrams-message" aria-hidden="true">Link a diagram to a paragraph.<br class="wide"> See them side by side as you read.</span>
     <span id="agents-message" aria-hidden="true">Select a passage and give your AI agent<br class="wide"> the context it needs for a task.</span>
     <span id="sync-message" aria-hidden="true">Keep writing Markdown in Git.<br class="wide"> Sync changes to the same DocEnv page.</span>
   </p>
-  <div class="actions"><button id="explore">Explore the canvas <svg class="icon"><use href="#arrow"/></svg></button>
-  <button id="tour"><svg class="icon" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg>Take a tour</button></div>
+  <div class="actions"><a id="install" href="/docs/install/">Install DocEnv <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+  <button id="explore">Explore the canvas</button></div>
 </section>
 <a draggable="false" href="/docs/documents/" class="node" id="docs" aria-describedby="docs-message hint">
 <Artwork name="documents" /><span><b>01</b> Documents</span></a>
