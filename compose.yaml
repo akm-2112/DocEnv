@@ -13,7 +13,10 @@ services:
       timeout: 3s
       retries: 20
 
+  # Compose downloads the released images. Add --build to use this source code instead.
+  # Change both versions together for a release. The Git tag must match.
   api:
+    image: ${DOCENV_IMAGES:-ghcr.io/akm-2112}/docenv-api:0.1.0-beta.1
     build: ./apps/api
     environment:
       DATABASE_URL: postgresql://docenv@db:5432/docenv
@@ -33,6 +36,7 @@ services:
       retries: 12
 
   web:
+    image: ${DOCENV_IMAGES:-ghcr.io/akm-2112}/docenv-web:0.1.0-beta.1
     build: ./apps/web
     ports:
       - "127.0.0.1:${DOCENV_PORT:-8080}:80"

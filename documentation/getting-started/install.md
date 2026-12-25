@@ -8,7 +8,7 @@ order: 3
 ## Before you start
 
 > [!NOTE]
-> These steps are for private 0.1 testers with a source checkout. Try DocEnv with sample documents first.
+> These steps are for private 0.1 testers with a source checkout. Try DocEnv with sample documents first. The ready-built version is not published yet, so your first start builds DocEnv from source.
 
 You need Docker with Compose v2, OpenSSL and a terminal with a POSIX shell. The database, API and web app all run in containers.
 
@@ -16,11 +16,11 @@ You need Docker with Compose v2, OpenSSL and a terminal with a POSIX shell. The 
 
 | Item | What you need |
 | --- | --- |
-| Memory | 4 GB to install or upgrade |
+| Memory | 2 GB, or 4 GB to build from source |
 | Processor | 2 cores, x86-64 or ARM64 |
 | Disk | 5 GB free, plus room for your images and backups |
 
-Building the web app needs the memory. In our test the build failed with 2 GB and passed with 3 GB. Once running, DocEnv used about 300 MB with ten people writing in the same document.
+Docker downloads a ready-built DocEnv. If it cannot, it builds DocEnv from source, which needs more memory. In our test that build failed with 2 GB and passed with 3 GB. Once running, DocEnv used about 300 MB with ten people writing in the same document.
 
 > [!TIP]
 > On a Mac or Windows computer, Docker Desktop has its own memory limit. Check it in Docker Desktop’s settings under **Resources**.
@@ -31,12 +31,12 @@ Start Docker, then run these commands from the DocEnv folder.
 
 ```bash
 ./scripts/init-env.sh
-docker compose up -d --build --wait
+docker compose up -d --wait
 ```
 
 The first command creates three random secrets in a file named `.env`. Run it once. It stops if the file already exists.
 
-The second command builds the app, prepares the database and waits until everything is ready.
+The second command downloads the app, prepares the database and waits until everything is ready.
 
 > [!TIP]
 > If port 8080 is already in use, add `DOCENV_PORT=8090` on a new line in `.env`, replacing any existing `DOCENV_PORT` line. Use that port in the addresses below.

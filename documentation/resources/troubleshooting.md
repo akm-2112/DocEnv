@@ -28,7 +28,7 @@ Your `.env` is already there. Keep it and skip that command. It holds the passwo
 
 ### The build stops with “heap out of memory”
 
-The server or Docker Desktop has too little memory to build the web app. Give it [at least 4 GB](/docs/install/#server-requirements) and run the command again.
+Docker could not download the ready-built app, so it tried to build it with too little memory. Check the reason with `docker compose pull`. To build from source, you need [4 GB of memory](/docs/install/#server-requirements).
 
 ### The app doesn’t start
 

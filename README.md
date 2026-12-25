@@ -43,7 +43,7 @@ You need Docker with Compose v2 and OpenSSL. The CLI also needs Go 1.25 or newer
 
 ```sh
 ./scripts/init-env.sh                  # create the secrets once
-docker compose up -d --build --wait
+docker compose up -d --wait            # builds from source until the beta is published
 docker compose logs api | grep 'DocEnv setup:' | tail -1
 ```
 

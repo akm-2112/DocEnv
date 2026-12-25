@@ -1,4 +1,5 @@
-FROM node:22-bookworm-slim AS build
+# The built files are the same for every processor, so build them on this one.
+FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --no-fund --no-audit
