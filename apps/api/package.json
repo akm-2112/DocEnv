@@ -5,6 +5,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "migrate": "node dist/migrate.js",
+    "reset-password": "node dist/reset-password.js",
     "start": "node dist/server.js"
   },
   "dependencies": {

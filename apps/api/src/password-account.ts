@@ -23,3 +23,8 @@ export async function createPasswordAccount(client: PoolClient, details: {
   )
   return userId
 }
+
+export async function endAccess(client: PoolClient, userId: string) {
+  await client.query('UPDATE personal_access_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId])
+  await client.query('DELETE FROM session WHERE "userId" = $1', [userId])
+}

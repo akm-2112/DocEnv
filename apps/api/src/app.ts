@@ -25,6 +25,7 @@ import { connectionEnds, type CanvasConnection } from './canvas-connections.js'
 import { CanvasConflict, changeDrawings, drawingChanges } from './canvas-drawings.js'
 import { canvasMoves, canvasPosition, createCanvasCard, moveCanvasObjects, type CanvasObject } from './canvas-objects.js'
 import { createDocumentPresence, presenceBody, presenceClientId } from './document-presence.js'
+import { registerPasswordReset } from './password-reset.js'
 import { registerMembers } from './members.js'
 import { registerProjectImages } from './project-images.js'
 import { registerProjectInvites } from './project-invites.js'
@@ -768,6 +769,10 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   registerRepositorySync(app, database, authConfig.origin, notifyDocumentChange)
   registerSectionUpdates(app, database, authConfig.origin, notifyDocumentChange)
   registerDocumentRevisions(app, database, authConfig.origin, projectAccess, requireSession, notifyDocumentChange)
+  registerPasswordReset(app, database, authConfig.origin, requireAdminWorkspace, () => {
+    canvasEvents.recheck()
+    documentEvents.recheck()
+  })
   registerMembers(app, database, authConfig.origin, requireSession, readProjectRole, projectId => {
     if (projectId) canvasEvents.publish(projectId)
     canvasEvents.recheck()

@@ -58,6 +58,18 @@ Workspace admins can read every project in the workspace. Each change is logged 
 
 `workspace_memberships` is a view of active members over `membership_records`. Query the view for access checks.
 
+## Password recovery
+
+These routes need migration 029.
+
+- `POST /workspace/members/:userId/password-reset` returns a `url` and `expiresAt`. It needs an admin's browser session and works for active members who were never an admin.
+- `POST /password-resets/check` with `{"token":"…"}` returns the account's `name` and `email`.
+- `POST /password-resets/redeem` with a `token` and `password` (12–128 characters) sets the password and returns 204.
+
+A link works once and lasts 15 minutes. A new link replaces the old one. The database stores only the token digest. Using a link ends every session and revokes the person's tokens and SSH keys. It stops working if the person becomes an admin or is deactivated, or if its maker is no longer an admin.
+
+Recover an admin from the server. Set `DATABASE_URL` and `APP_ORIGIN` as for the API, then run `npm run -s reset-password -- you@example.com` in `apps/api` and open the printed link. Without an email it lists the workspace admins.
+
 ## Your account
 
 These routes need a browser session and only affect the signed-in user. Send `X-DocEnv-User` with the expected user ID to reject a change if another tab signed in as someone else.

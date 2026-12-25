@@ -50,7 +50,10 @@ export function registerAccount(
     }
     // The response body holds the new session token, so it stays on the server.
     const response = await callAuth(request, reply, '/auth/change-password', { ...input.data, revokeOtherSessions: true })
-    if (response.ok) return reply.code(204).send()
+    if (response.ok) {
+      await database.query('DELETE FROM password_resets WHERE user_id = $1', [session.user.id])
+      return reply.code(204).send()
+    }
     if (response.status === 429) return reply.code(429).send({ message: 'Too many attempts. Wait a few seconds and try again.' })
     const { code } = await response.json().catch(() => ({})) as { code?: string }
     if (code === 'INVALID_PASSWORD') return reply.code(400).send({ message: 'Your current password is incorrect' })

@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
-import type { Pool, PoolClient } from 'pg'
+import type { Pool } from 'pg'
 import { z } from 'zod'
+import { endAccess } from './password-account.js'
 import { transaction } from './revision-storage.js'
 
 const workspaceChange = z.union([
@@ -13,12 +14,6 @@ const access = z.strictObject({ role: z.enum(['view', 'edit']) })
 type Refusal = { status: 400 | 403 | 404 | 409; message: string }
 const missing: Refusal = { status: 404, message: 'This person is no longer available. Refresh and retry.' }
 const adminOnly: Refusal = { status: 403, message: 'Workspace admin access is required' }
-
-// Sessions and credentials end on both changes, so nothing created in between survives.
-async function endAccess(client: PoolClient, userId: string) {
-  await client.query('UPDATE personal_access_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId])
-  await client.query('DELETE FROM session WHERE "userId" = $1', [userId])
-}
 
 export function registerMembers(
   app: FastifyInstance, database: Pool, origin: string,
@@ -49,7 +44,7 @@ export function registerMembers(
     const canManage = member.role === 'admin'
     const { rows } = await database.query(
       `SELECT u.id, u.name, u.email, r.role, u."createdAt" AS "joinedAt", r.deactivated_at IS NULL AS active
-         ${canManage ? `, COALESCE((SELECT json_agg(json_build_object('id', p.id, 'name', p.name, 'role', g.role) ORDER BY p.name, p.id)
+         ${canManage ? `, r.deactivated_at IS NULL AND r.role = 'member' AND NOT r.was_admin AS "canReset", COALESCE((SELECT json_agg(json_build_object('id', p.id, 'name', p.name, 'role', g.role) ORDER BY p.name, p.id)
            FROM project_access_grants g JOIN projects p ON p.id = g.project_id
            WHERE g.user_id = r.user_id AND g.workspace_id = r.workspace_id), '[]') AS projects` : ''}
        FROM membership_records r JOIN "user" u ON u.id = r.user_id
@@ -74,6 +69,7 @@ export function registerMembers(
       const { rows: [known] } = await client.query('SELECT 1 FROM membership_records WHERE workspace_id = $1 AND user_id = $2', [actor.workspace_id, userId])
       if (!known) return missing
       // Agent writes lock the token first, then the membership. Keep that order.
+      // Access ends on both changes, so nothing created in between survives.
       if ('active' in change) await endAccess(client, userId)
       const { rows: locked } = await client.query<{ user_id: string; role: string; active: boolean }>(
         `SELECT user_id, role, deactivated_at IS NULL AS active FROM membership_records
@@ -87,7 +83,7 @@ export function registerMembers(
         'UPDATE project_invites SET revoked_at = now() WHERE issued_by = $1 AND redeemed_at IS NULL AND revoked_at IS NULL', [userId])
       if ('role' in change) {
         if (!target.active) return missing
-        await client.query('UPDATE membership_records SET role = $3 WHERE workspace_id = $1 AND user_id = $2', [actor.workspace_id, userId, change.role])
+        await client.query('UPDATE membership_records SET was_admin = was_admin OR role = \'admin\', role = $3 WHERE workspace_id = $1 AND user_id = $2', [actor.workspace_id, userId, change.role])
         return
       }
       if (target.active === change.active) throw { status: 409, message: 'Someone already made this change' } satisfies Refusal
@@ -95,7 +91,7 @@ export function registerMembers(
         'DELETE FROM project_access_grants WHERE workspace_id = $1 AND user_id = $2 AND project_id <> ALL($3::uuid[])', [actor.workspace_id, userId, change.projects])
       // Come back as a member. An admin role is assigned again on purpose.
       await client.query(
-        `UPDATE membership_records SET deactivated_at = CASE WHEN $3 THEN NULL ELSE now() END, role = CASE WHEN $3 THEN 'member' ELSE role END
+        `UPDATE membership_records SET was_admin = was_admin OR role = 'admin', deactivated_at = CASE WHEN $3 THEN NULL ELSE now() END, role = CASE WHEN $3 THEN 'member' ELSE role END
          WHERE workspace_id = $1 AND user_id = $2`, [actor.workspace_id, userId, change.active])
     }).catch((error: unknown) => {
       if (error === adminOnly || error === missing || (error as Refusal)?.status === 409) return error as Refusal
