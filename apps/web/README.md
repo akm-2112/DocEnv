@@ -17,7 +17,7 @@ As a workspace admin, choose **Invite** on a project, select **View** or **Edit*
 
 Open a project invite link in the browser. Sign in and choose **Accept invite**, or choose **Create account** if you’re new. Both paths open the project canvas. You can also open authorized canvases by selecting the project name in the workspace. [API invite instructions](../api/README.md)
 
-Choose your initial at the top right, then **Account**, to change your display name, theme or password. Changing the password signs out your other devices. You can also sign them out without a new password. An expired session is checked again before the app asks you to sign in.
+Choose your initial at the top right, then **Account**, to change your display name, theme or password. Changing the password signs out your other devices. You can also sign them out without a new password. **Developer** in the same menu manages personal tokens and SSH keys, shows when each was last used and has setup commands for the CLI and MCP. A new token stays on screen until you choose **Done**. An expired session is checked again before the app asks you to sign in.
 
 ## Working with the project canvas
 

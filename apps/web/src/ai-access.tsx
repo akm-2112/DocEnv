@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { CanvasAction } from './canvas-action'
+import { DeveloperSetup } from './developer-setup'
 
 type Props = {
   busy: boolean
@@ -13,35 +14,43 @@ type Token = {
   projects: { projectId: string; scope: 'read' | 'write' }[]
   expiresAt: string
   expired: boolean
+  lastUsedAt: string | null
   fingerprint?: string
 }
 type Policy = { policy: string; documents: { id: string; title: string; policy: string }[] }
 
-function useSettings<T>(url: string, onSessionExpired: () => void) {
+function useSettings<T>(url: string, onSessionExpired: () => void, userId?: string) {
   const [data, setData] = useState<T>()
   const [error, setError] = useState('')
   useEffect(() => {
     const request = new AbortController()
     async function load() {
-      const response = await fetch(url, { signal: request.signal })
+      const response = await fetch(url, { signal: request.signal, headers: userId ? { 'X-DocEnv-User': userId } : {} })
       if (response.status === 401) return onSessionExpired()
       if (!response.ok) throw new Error()
       const settings = await response.json()
       if (!request.signal.aborted) setData(settings)
     }
-    load().catch(() => { if (!request.signal.aborted) setError('Couldn’t load settings. Reopen this dialog to retry.') })
+    load().catch(() => { if (!request.signal.aborted) setError('Couldn’t load settings. Close this window and open it again.') })
     return () => request.abort()
-  }, [url, onSessionExpired])
+  }, [url, userId, onSessionExpired])
   return { data, setData, error, setError }
 }
 
 const endpoint = '/api/personal-access-tokens'
 
-export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Props & { projects: Project[] }) {
-  const { data, setData, error, setError } = useSettings<{ tokens: Token[] }>(endpoint, onSessionExpired)
+const day = (value: string) => new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' })
+
+export function DeveloperPage({ userId, busy, setBusy, secret, setSecret, onSessionExpired }: Props & {
+  userId: string
+  secret: string
+  setSecret: (secret: string) => void
+}) {
+  const { data, setData, error, setError } = useSettings<{ tokens: Token[] }>(endpoint, onSessionExpired, userId)
+  const { data: list, error: listError } = useSettings<{ projects: Project[] }>('/api/projects', onSessionExpired, userId)
+  const projects = list?.projects ?? []
   const [creating, setCreating] = useState<'token' | 'ssh' | null>(null)
   const ssh = creating === 'ssh'
-  const [secret, setSecret] = useState('')
   const [copied, setCopied] = useState(false)
   const [scopes, setScopes] = useState<Record<string, string>>({})
   const selected = projects.filter(project => scopes[project.id])
@@ -58,7 +67,7 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
     setError('')
     try {
       const response = await fetch(endpoint, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-DocEnv-User': userId },
         body: JSON.stringify({
           publicKey: ssh ? 'ssh-ed25519 ' + key.split(/\s+/)[1] : undefined,
           name: form.get('name'), days: Number(form.get('days')),
@@ -83,7 +92,7 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
     setBusy(true)
     setError('')
     try {
-      const response = await fetch(endpoint + '/' + token.id, { method: 'DELETE' })
+      const response = await fetch(endpoint + '/' + token.id, { method: 'DELETE', headers: { 'X-DocEnv-User': userId } })
       if (response.status === 401) return onSessionExpired()
       if (!response.ok && response.status !== 404) throw new Error()
       setData({ tokens: data.tokens.filter(item => item.id !== token.id) })
@@ -92,14 +101,14 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
     } finally { setBusy(false) }
   }
 
-  if (!data) return <p role="status">{error || 'Loading credentials…'}</p>
+  if (!data || !list) return <p role="status">{error || listError || 'Loading credentials…'}</p>
   return <div className="ai-settings">
     {secret ? <>
       <strong>Copy your token now</strong>
       <p>This is the only time it will be shown. Store it in a credential manager and keep it out of Git.</p>
       <input aria-label="New personal access token" readOnly value={secret} onFocus={event => event.target.select()} />
       <footer>
-        <button onClick={async () => {
+        <button type="button" onClick={async () => {
           try { await navigator.clipboard.writeText(secret); setCopied(true); setError('') }
           catch { setError('Select the token and copy it manually.') }
         }}>{copied ? 'Copied' : 'Copy token'}</button>
@@ -111,8 +120,8 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
         <input name="publicKey" placeholder="ssh-ed25519 AAAA…" required maxLength={1024} autoComplete="off" disabled={busy} />
         <small>Paste only the contents of your Ed25519 .pub file. Each login lasts up to one hour.</small>
       </label>}
-      <label>Expires in<select name="days" defaultValue="30" disabled={busy}>
-        {[7, 30, 90, 365].map(days => <option key={days} value={days}>{days} days</option>)}
+      <label>Expires in<select name="days" defaultValue="90" disabled={busy}>
+        {[7, 30, 90, 180, 365].map(days => <option key={days} value={days}>{days} days</option>)}
       </select></label>
       <div>
         <strong>Project access</strong>
@@ -139,7 +148,7 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
         {data.tokens.map(token => <div className="ai-row" key={token.id}>
           <span><strong>{token.name}</strong>
             {token.fingerprint && <small>SSH · {token.fingerprint}</small>}
-            <small>{token.expired ? 'Expired' : 'Expires'} {new Date(token.expiresAt).toLocaleDateString()}</small>
+            <small>{token.expired ? 'Expired' : 'Expires'} {day(token.expiresAt)} · {token.lastUsedAt ? `Last used ${day(token.lastUsedAt)}` : 'Never used'}</small>
             {token.projects.map(item => <small key={item.projectId}>
               {projects.find(p => p.id === item.projectId)?.name ?? 'Unavailable project'} · {item.scope === 'write' ? 'Read and write' : 'Read only'}
             </small>)}
@@ -153,8 +162,10 @@ export function PersonalTokens({ projects, busy, setBusy, onSessionExpired }: Pr
         <button className="primary-action" disabled={!projects.length || busy}
           onClick={() => { setCreating('token'); setScopes({}); setError('') }}>New token</button>
       </footer>
+      {!projects.length && <p>You need access to a project first.</p>}
     </>}
     {error && <p role="alert">{error}</p>}
+    {!secret && !creating && <DeveloperSetup />}
   </div>
 }
 

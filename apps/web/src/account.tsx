@@ -1,7 +1,6 @@
 import './account.css'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AppearanceChoices } from './appearance'
-import { WorkspaceDialog } from './workspace-dialog'
 
 type Account = { name: string; email: string; joinedAt: string; admin: boolean; otherSessions: number }
 type Result = { ok: boolean; text: string } | null
@@ -18,11 +17,11 @@ function Status({ result }: { result: Result }) {
   return <p ref={line} className="account-status" role="status" data-failed={result && !result.ok ? '' : undefined}>{result?.text}</p>
 }
 
-export function AccountDialog({ userId, onRenamed, onPasswordChange, onClose, onSessionExpired }: {
+export function AccountPage({ userId, onRenamed, onPasswordChange, onBusy, onSessionExpired }: {
   userId: string
   onRenamed: (name: string) => void
   onPasswordChange: (change: Promise<Response | void>) => void
-  onClose: () => void
+  onBusy: (busy: boolean) => void
   onSessionExpired: () => void
 }) {
   const [account, setAccount] = useState<Account | null>(null)
@@ -56,6 +55,7 @@ export function AccountDialog({ userId, onRenamed, onPasswordChange, onClose, on
 
   async function act(kind: NonNullable<typeof busy>, show: (result: Result) => void, work: () => Promise<Response>, done: string, fallback: string) {
     setBusy(kind)
+    onBusy(true)
     show(null)
     try {
       const response = await work()
@@ -71,6 +71,7 @@ export function AccountDialog({ userId, onRenamed, onPasswordChange, onClose, on
       show({ ok: false, text: fallback })
     } finally {
       setBusy(null)
+      onBusy(false)
     }
     return false
   }
@@ -107,49 +108,45 @@ export function AccountDialog({ userId, onRenamed, onPasswordChange, onClose, on
   }
 
   const others = account?.otherSessions ?? 0
-  return <div onKeyDown={event => event.stopPropagation()}>
-    <WorkspaceDialog title="Account" busy={busy === 'password'} onClose={onClose}>
-      {!account ? failed
-        ? <p role="alert">Couldn’t load your account. <button type="button" onClick={() => setAttempt(value => value + 1)}>Try again</button></p>
-        : <p role="status">Loading…</p>
-      : <div className="account-page">
-        <section className="account-person">
-          <span className="account-initials" aria-hidden="true">{initials(account.name)}</span>
-          <div>
-            <strong>{account.name}</strong>
-            <span>{account.email}</span>
-            <span>{account.admin ? 'Workspace admin' : 'Member'} since {new Date(account.joinedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
-          </div>
-        </section>
-        <form onSubmit={rename}>
-          <label htmlFor="account-name">Display name</label>
-          <div className="account-row">
-            <input id="account-name" value={name} onChange={event => { setName(event.target.value); setRenamed(null) }} autoComplete="name" maxLength={120} required />
-            <button type="submit" disabled={busy !== null || !name.trim() || name.trim() === account.name}>{busy === 'name' ? 'Saving…' : 'Save'}</button>
-          </div>
-          <Status result={renamed} />
-        </form>
-        <section>
-          <h3>Appearance</h3>
-          <AppearanceChoices />
-        </section>
-        <form onSubmit={changePassword} onChange={() => setChanged(null)}>
-          <h3>Change password</h3>
-          <input type="text" name="username" autoComplete="username" value={account.email} readOnly hidden />
-          <label>Current password<input type="password" name="current" autoComplete="current-password" maxLength={128} required /></label>
-          <label>New password<input type="password" name="new" autoComplete="new-password" minLength={12} maxLength={128} aria-describedby="account-password-hint" required /></label>
-          <label>Repeat new password<input type="password" name="confirm" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
-          <p id="account-password-hint">Use at least 12 characters. This signs out your other devices. Personal tokens and SSH keys keep working.</p>
-          <Status result={changed} />
-          <button type="submit" disabled={busy !== null}>{busy === 'password' ? 'Changing…' : 'Change password'}</button>
-        </form>
-        <section>
-          <h3>Other devices</h3>
-          <p>{others ? `You’re also signed in on ${others} other ${others === 1 ? 'device or browser' : 'devices or browsers'}.` : 'You’re only signed in here.'}</p>
-          {others > 0 && <button type="button" disabled={busy !== null} onClick={() => void endSessions()}>{busy === 'sessions' ? 'Signing out…' : 'Sign out other devices'}</button>}
-          <Status result={ended} />
-        </section>
-      </div>}
-    </WorkspaceDialog>
+  if (!account) return failed
+    ? <p role="alert">Couldn’t load your account. <button type="button" onClick={() => setAttempt(value => value + 1)}>Try again</button></p>
+    : <p role="status">Loading…</p>
+  return <div className="account-page">
+    <section className="account-person">
+      <span className="account-initials" aria-hidden="true">{initials(account.name)}</span>
+      <div>
+        <strong>{account.name}</strong>
+        <span>{account.email}</span>
+        <span>{account.admin ? 'Workspace admin' : 'Member'} since {new Date(account.joinedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
+      </div>
+    </section>
+    <form onSubmit={rename}>
+      <label htmlFor="account-name">Display name</label>
+      <div className="account-row">
+        <input id="account-name" value={name} onChange={event => { setName(event.target.value); setRenamed(null) }} autoComplete="name" maxLength={120} required />
+        <button type="submit" disabled={busy !== null || !name.trim() || name.trim() === account.name}>{busy === 'name' ? 'Saving…' : 'Save'}</button>
+      </div>
+      <Status result={renamed} />
+    </form>
+    <section>
+      <h3>Appearance</h3>
+      <AppearanceChoices />
+    </section>
+    <form onSubmit={changePassword} onChange={() => setChanged(null)}>
+      <h3>Change password</h3>
+      <input type="text" name="username" autoComplete="username" value={account.email} readOnly hidden />
+      <label>Current password<input type="password" name="current" autoComplete="current-password" maxLength={128} required /></label>
+      <label>New password<input type="password" name="new" autoComplete="new-password" minLength={12} maxLength={128} aria-describedby="account-password-hint" required /></label>
+      <label>Repeat new password<input type="password" name="confirm" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
+      <p id="account-password-hint">Use at least 12 characters. This signs out your other devices. Personal tokens and SSH keys keep working.</p>
+      <Status result={changed} />
+      <button type="submit" disabled={busy !== null}>{busy === 'password' ? 'Changing…' : 'Change password'}</button>
+    </form>
+    <section>
+      <h3>Other devices</h3>
+      <p>{others ? `You’re also signed in on ${others} other ${others === 1 ? 'device or browser' : 'devices or browsers'}.` : 'You’re only signed in here.'}</p>
+      {others > 0 && <button type="button" disabled={busy !== null} onClick={() => void endSessions()}>{busy === 'sessions' ? 'Signing out…' : 'Sign out other devices'}</button>}
+      <Status result={ended} />
+    </section>
   </div>
 }

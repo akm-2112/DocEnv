@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
-import { PersonalTokens, AiPermissions } from './ai-access'
+import { AiPermissions } from './ai-access'
 import { CanvasAction } from './canvas-action'
 import { ProjectInviteForm } from './project-invite'
 import { WorkspaceDialog } from './workspace-dialog'
@@ -24,7 +24,7 @@ type ProjectList =
   | ({ status: 'ready' } & ProjectListData)
   | { status: 'error' }
 
-type ActiveDialog = { kind: 'create' | 'tokens' } | { kind: 'invites' | 'policy'; project: Project }
+type ActiveDialog = { kind: 'create' } | { kind: 'invites' | 'policy'; project: Project }
 
 function ProjectActions({ project, onInvite, onPolicy }: { project: Project; onInvite: () => void; onPolicy: () => void }) {
   const [open, setOpen] = useState(false)
@@ -149,8 +149,6 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
     <section aria-labelledby="projects-heading">
       <header className="workspace-projects-heading">
         <h1 id="projects-heading">Projects</h1>
-        {list.status === 'ready' && <CanvasAction icon="key" label="Tokens and SSH keys" aria-haspopup="dialog"
-          onClick={() => setDialog({ kind: 'tokens' })} />}
         {list.status === 'ready' && list.canCreateProject && (
           <button className="primary-action" type="button" aria-haspopup="dialog" onClick={openCreate}>Create project</button>
         )}
@@ -182,11 +180,6 @@ export function Workspace({ onSessionExpired }: { onSessionExpired: () => void }
               })}
             </ul>
           )
-      )}
-      {dialog?.kind === 'tokens' && list.status === 'ready' && (
-        <WorkspaceDialog title="Tokens and SSH keys" busy={busy} onClose={() => setDialog(null)}>
-          <PersonalTokens projects={list.projects} busy={busy} setBusy={setBusy} onSessionExpired={onSessionExpired} />
-        </WorkspaceDialog>
       )}
       {dialog?.kind === 'policy' && (
         <WorkspaceDialog title="AI permissions" context={dialog.project.name} busy={busy} onClose={() => setDialog(null)}>

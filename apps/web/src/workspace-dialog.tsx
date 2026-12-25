@@ -1,10 +1,11 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { CanvasAction } from './canvas-action'
 
-export function WorkspaceDialog({ title, context, busy = false, onClose, children }: {
+export function WorkspaceDialog({ title, context, busy = false, className = '', onClose, children }: {
   title: string
   context?: string
   busy?: boolean
+  className?: string
   onClose: () => void
   children: ReactNode
 }) {
@@ -20,7 +21,7 @@ export function WorkspaceDialog({ title, context, busy = false, onClose, childre
   }, [])
 
   return (
-    <dialog className="workspace-dialog" ref={dialog} aria-labelledby={headingId}
+    <dialog className={`workspace-dialog ${className}`} ref={dialog} aria-labelledby={headingId}
       aria-describedby={context ? contextId : undefined} onClose={onClose}
       onCancel={(event) => { if (busy) event.preventDefault() }}>
       <header className="workspace-dialog-heading">
