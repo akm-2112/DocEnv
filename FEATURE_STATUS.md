@@ -34,7 +34,7 @@ Use this sheet to check claims for guides, demos and launch copy. **Local** mean
 | History and recovery | Local | Timeline, checkpoints, comparison, retention and confirmed restore with backup and conflict checks. Synced documents offer **Restore visuals**. Recover Git text through Git. | [History guide](docs/revision-history.md), [restore](apps/api/src/revision-restore.ts) |
 | CLI and AI agents | Partial | Go CLI, SSH or personal token login, local stdio MCP, scoped reads, passage handoff and opt-in version-checked section writes. Agents cannot restore revisions. | [CLI and MCP](apps/cli/README.md), [section tests](apps/api/test/section-updates.test.mjs) |
 | Automatic tests | Local | A GitHub workflow builds every part, runs the API, web and Go tests and drives a new Compose install as an admin, an editor and a viewer. Skipped Node tests fail. Not run on GitHub yet. | [Workflow](.github/workflows/test.yml), [how to run](tests/README.md) |
-| Self-hosting | Partial | Local Compose trial on macOS arm64 passed setup, 29 automatic migrations, restart, an upgrade with data, and backup and restore of every content type. Build the CLI separately. Rollback after three kinds of failed upgrade also passed. Independent installation and remote HTTPS remain open. | [Installation](docs/self-hosting.md), [migration tests](apps/api/test/migrations.test.mjs), [CLI](apps/cli/README.md) |
+| Self-hosting | Partial | Local Compose trial on macOS arm64 passed setup, 29 automatic migrations, restart, an upgrade with data, and backup and restore of every content type. Build the CLI separately. Rollback after three kinds of failed upgrade also passed. HTTPS through Nginx passed on one computer. Independent installation and a real remote server remain open. | [Installation](docs/self-hosting.md), [migration tests](apps/api/test/migrations.test.mjs), [CLI](apps/cli/README.md) |
 | Further work | Planned | Automatic Git publishing, inline and contextual diagram reading in the app, freehand project canvas and personal study annotations. No release commitment. | [Open questions](docs/open-questions.md), [decisions](docs/decisions.md) |
 
 ## Public experience and handoff · Claude
@@ -43,8 +43,17 @@ The local checkout contains website and public guide drafts. Verify that files a
 
 | State | Owner | Next action |
 | --- | --- | --- |
-| Open | Claude | Reconcile the root roadmap’s unfinished Mermaid sync item with the tested behavior above. Heading-level linking is a separate proposal. |
-| Open | Claude | Explain **Restore visuals** alongside Git recovery in the root README and public guides. Include the project review shortcut for unresolved passages. |
+| Done | Claude | Marked Mermaid sync complete in the roadmap. Heading-level linking is listed as a later proposal. |
+| Done | Claude | Explained **Restore visuals**, Git recovery and **Visual link health** in the root README and the History and recovery guide. |
+| Done | Claude | Added public guides for the project canvas, history and recovery, and projects and access. Corrected sync branch behavior, sign-in, publishing access and agent write requirements. Checked against the code, without a live trial. |
+| Open | Codex | Tell Claude when member management, Settings, sync permissions, canvas tools or Docker setup change. Update [Projects and access](documentation/workspace/access.md), [Git sync](documentation/developers/git-sync.md) and the installation instructions to match. |
+| Done | Claude | Added the [installation guide](documentation/getting-started/install.md) and linked it from the website and README. Followed it on a clean export of `852f64e` with Docker on macOS arm64: build, setup, sign-in, restart and saved data passed. Remote HTTPS was not tested. |
+| Done | Claude | Updated the [canvas guide](documentation/workspace/canvas.md) for multi-select, resize, touch, shortcuts and undo. Tried select all, group move and undo in the packaged app. Checked the rest against the code. |
+| Done | Claude | Aligned the [roadmap](ROADMAP.md) with the frozen 0.1 scope and the approved canvas plan (D127–D131), including the 0.2 split. |
+| Done | Claude | Changed the planned first public release from 1.0 to the 0.1 beta in the roadmap, launch plan, README, website and About guide. |
+| Done | Claude | Sign-in attempts are limited per visitor since `4303752`. Confirmed in Docker through [Nginx](apps/web/nginx.conf), alone and behind a stand-in second proxy. An Nginx HTTPS proxy with a self-signed certificate also passed on one computer. |
+| Done | Claude | Added [backup and upgrades](documentation/getting-started/backup.md) and [troubleshooting](documentation/resources/troubleshooting.md), extended the [documents guide](documentation/workspace/documents.md) and added five screenshots from a made-up workspace. The Nginx HTTPS example was run as written, apart from addresses and paths: secure cookies, live edits, 75 idle seconds and separate sign-in limits passed. A real domain and server are untested. |
+| Open | Claude | Rewrite the [feedback page](documentation/resources/contact.md) and the private-tester notes when the repository becomes public. |
 | Open | Codex | Record clean-install and recovery trial evidence before recommending production deployment. |
 
 ## Keeping this current
