@@ -47,19 +47,20 @@ func newSync() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			var failed error
 			mode := "Dry run"
 			if !dry {
 				mode = "Sync"
-				err = plan.Publish(cmd.Context(), root, sources, func(ctx context.Context, p docsync.Publication) (docsync.Receipt, error) {
+				failed = plan.Publish(cmd.Context(), root, sources, func(ctx context.Context, p docsync.Publication) (docsync.Receipt, error) {
 					return docs.Publish(ctx, c.RepositoryID, p)
 				})
 			}
-			if err != nil || quiet {
-				return err
+			if quiet {
+				return failed
 			}
 			out := cmd.OutOrStdout()
 			if asJSON {
-				return json.NewEncoder(out).Encode(plan)
+				return errors.Join(json.NewEncoder(out).Encode(plan), failed)
 			}
 			source := "working tree"
 			if !working {
@@ -72,6 +73,7 @@ func newSync() *cobra.Command {
 			if !plan.IncludeReadme {
 				fmt.Fprintln(out, "Root README.md is outside the selection.")
 			}
+			problems := 0
 			for _, file := range plan.Files {
 				fmt.Fprintf(out, "  %-10s %q\n", file.Status, file.Path)
 				if file.DocumentID != "" {
@@ -79,6 +81,10 @@ func newSync() *cobra.Command {
 				}
 				for _, to := range file.PossibleMoves {
 					fmt.Fprintf(out, "               possible move to %q\n", to)
+				}
+				if file.Problem != "" {
+					problems++
+					fmt.Fprintf(out, "               ! %s\n", file.Problem)
 				}
 			}
 			fmt.Fprintf(out, "%d files", len(plan.Files))
@@ -88,8 +94,13 @@ func newSync() *cobra.Command {
 			if dry {
 				fmt.Fprint(out, " · Nothing published.")
 			}
-			_, err = fmt.Fprintln(out)
-			return err
+			fmt.Fprintln(out)
+			if dry && problems == 1 {
+				fmt.Fprintln(out, "1 file would probably be rejected. Fix the line marked with ! or exclude the file in .docenvignore.")
+			} else if dry && problems > 1 {
+				fmt.Fprintf(out, "%d files would probably be rejected. Fix the lines marked with ! or exclude the files in .docenvignore.\n", problems)
+			}
+			return failed
 		}}
 	cmd.Flags().BoolVar(&dry, "dry-run", false, "Preview changes without publishing")
 	cmd.Flags().BoolVar(&working, "working-tree", false, "Use files on disk, including untracked Markdown, instead of HEAD")

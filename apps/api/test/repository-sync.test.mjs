@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { repositoryMarkdown } from '../dist/repository-markdown.js'
 import { fixture } from './fixture.mjs'
 
 test('repository ownership, revision atomicity and pending publications', { skip: !process.env.TEST_DATABASE_URL }, async t => {
@@ -61,4 +63,9 @@ test('unique section anchors survive repository updates', async () => {
   const old = JSON.parse(first.content)
   const next = repositoryMarkdown('guide.md', '# Guide\n\n## New\n\n## Setup\n\nChanged', old)
   assert.equal(JSON.parse(next.content).content[2].attrs.sectionId, old.content[1].attrs.sectionId)
+})
+
+test('the CLI preview warns about the same Markdown the server rejects', () => {
+  const cases = JSON.parse(readFileSync(new URL('../../cli/internal/docsync/testdata/markdown.json', import.meta.url), 'utf8'))
+  for (const { name, markdown, line } of cases) assert.equal(!!repositoryMarkdown('a.md', markdown), line === 0, name)
 })

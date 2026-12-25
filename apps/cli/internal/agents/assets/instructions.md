@@ -35,7 +35,7 @@ Read the whole document only when you need it. Check the parent heading when two
 6. Check every command, name and example against the real code or source. Never invent one. Tell the user what you could not check.
 7. Use the Check steps below before you finish.
 
-DocEnv accepts headings, lists, tables, links, code blocks and Mermaid. Do not use HTML, images, task lists or front matter in a document you will sync. The first level-one heading becomes the title.
+DocEnv accepts headings, lists, tables, links, code blocks and Mermaid. Do not use HTML, images, checkbox lists, email links or front matter in a document you will sync. The first level-one heading becomes the title.
 
 ## Check
 
@@ -46,7 +46,7 @@ Compare the document with `.docenv/standard.md`, its template and any team versi
 Being asked to document something includes sending it to DocEnv, unless the user wants a local draft.
 
 1. Sync publishes committed files. Follow the repository's own rules about commits and approval. If you may not commit, stop and say what is left to do.
-2. Run `docenv sync --dry-run`. Continue only if it lists the files you were asked to publish. If it lists other changes, a missing file, a possible move or a conflict, show them and ask.
+2. Run `docenv sync --dry-run`. Continue only if it lists the files you were asked to publish. If it lists other changes, a missing file, a possible move or a conflict, show them and ask. A line marked `!` means the file would probably be rejected. Fix it if it is yours, or tell the user.
 3. Run `docenv sync` and give the user the document link it prints.
 
 Say it is synced only after the command succeeds. If it fails or you stop early, say **“Saved locally, not synced”** and give the reason.

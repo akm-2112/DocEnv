@@ -44,13 +44,29 @@ docenv sync
 
 Open the returned link. A later sync of the same mapped file updates that document and records a revision. To correct a mistake, change the Markdown, commit and sync again.
 
-Each file is published separately. If one fails, the others stay published. Fix the reported file and run the command again.
+Each file is published separately. If DocEnv rejects one, sync publishes the others and lists the rejected file with the reason. Fix it, commit and run the command again.
 
 ## Check your Markdown
 
-Sync supports headings, lists, links, tables, code blocks and Mermaid. The first level-one heading becomes the title. A file containing embedded HTML, images or task lists is rejected, and its last published version stays in place.
+Sync supports headings, lists, links, tables, code blocks and Mermaid. The first level-one heading becomes the title. DocEnv rejects a file that contains any of these, and its last published version stays in place.
 
-Put a Mermaid block directly after a paragraph to link the two. Add images and drawings from the **Diagrams** panel in DocEnv.
+| Not supported | Use this instead |
+| --- | --- |
+| Checkbox lists | Normal bullets |
+| HTML, including comments and `<br>` | Markdown, or backticks around code and `<names>` |
+| Images | Add them from the **Diagrams** panel in DocEnv |
+| Email addresses and `mailto:` links | Backticks around the address |
+
+The preview checks this on your computer and marks the line to fix.
+
+```console
+  create     "docs/checklist.md"
+               ! line 3: checkbox lists are not supported. Use normal bullets
+```
+
+To leave a file out of sync, add its path to a `.docenvignore` file at the repository root.
+
+Put a Mermaid block directly after a paragraph to link the two.
 
 ## Review unexpected changes
 

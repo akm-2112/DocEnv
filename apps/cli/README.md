@@ -218,7 +218,7 @@ Sign in with project read access and run these commands from `apps/cli` in the i
 
 The first command pins the current commit, even if you staged a change. The second hashes files on disk, including untracked files. Both read the local project settings. If you deferred sync, the preview assumes `docs/` without saving that choice. Use `sync.includeReadme` to opt into the root README.
 
-The CLI selects regular `.md` files and applies root and nested `.gitignore` rules plus the root `.docenvignore` from the selected snapshot. It requests only source metadata from DocEnv and compares SHA-256 hashes of the original bytes locally. No Markdown is sent. The preview does not check rendering or permission to publish.
+The CLI selects regular `.md` files and applies root and nested `.gitignore` rules plus the root `.docenvignore` from the selected snapshot. It requests only source metadata from DocEnv and compares SHA-256 hashes of the original bytes locally. No Markdown is sent. A [local check](internal/docsync/check.go) marks files the server would probably reject, such as those with checkbox lists, HTML, images or email links. In JSON the reason is in `problem`. The server makes the final decision. The preview does not check permission to publish.
 
 | Result | Meaning |
 | --- | --- |
@@ -240,7 +240,7 @@ Set `sync.directory` and `sync.branch` in the local project configuration. Publi
 
 Manual sync reads the checked-out commit on any branch. Use `--working-tree` on **both commands** to share local edits including untracked Markdown. Those edits stay protected until Git catches up. A conflict leaves the publication intact and returns an error. Use `--json` for paths, document IDs and new revision IDs.
 
-Each changed file gets its own transaction. If a file fails, earlier successes remain published. Fix the reported path and rerun. An unchanged file needs no upload or revision. Removing or excluding a file keeps its last version available. Review possible moves before publishing because new paths create new documents.
+Each changed file gets its own transaction. If the server refuses a file, sync marks it `failed`, continues with the rest and exits with code 1. A lost connection or an invalid login stops the sync, and the remaining files are marked `not sent`. Fix the problem and rerun. An unchanged file needs no upload or revision. Removing or excluding a file keeps its last version available. Review possible moves before publishing because new paths create new documents.
 
 The first level-one heading supplies the title, with the filename as fallback. The importer supports headings, lists, links, tables and fenced code. Embedded HTML, images and task lists are rejected. Links styled as inline code keep the link. Edit the original file and sync again to update the title, text or Mermaid diagrams.
 

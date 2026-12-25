@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/akm-2112/DocEnv/apps/cli/internal/docsync"
 )
 
 type Identity struct {
@@ -88,15 +90,15 @@ func request(req *http.Request, limit int64, result any) error {
 	if req.Method == http.MethodPut && strings.HasSuffix(req.URL.Path, "/sources") {
 		switch res.StatusCode {
 		case 409:
-			return errors.New("repository state changed or protected. Preview again")
+			return docsync.FileError("this document changed or is protected. Preview again")
 		case 403:
-			return errors.New("sync denied. Check project Edit access, write scope and policy")
+			return docsync.FileError("sync denied. Check project Edit access, write scope and policy")
 		case 422:
-			return errors.New("unsupported or invalid Markdown")
+			return docsync.RejectedMarkdown
 		case 400:
 			return errors.New("invalid repository publication")
 		case 413:
-			return errors.New("publication exceeds server request limit")
+			return docsync.FileError("the file is larger than the server allows")
 		}
 	} else if req.Method == http.MethodPut {
 		switch res.StatusCode {

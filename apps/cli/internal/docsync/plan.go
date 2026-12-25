@@ -3,6 +3,7 @@ package docsync
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 
@@ -22,6 +23,7 @@ type Change struct {
 	Path          string   `json:"path"`
 	Status        string   `json:"status"`
 	SHA256        string   `json:"sha256,omitempty"`
+	Problem       string   `json:"problem,omitempty"`
 	PossibleMoves []string `json:"possibleMoves,omitempty"`
 }
 
@@ -33,6 +35,11 @@ type Plan struct {
 	IncludeReadme     bool           `json:"includeReadme"`
 	Files             []Change       `json:"files"`
 	Counts            map[string]int `json:"counts"`
+}
+
+// sends reports whether publishing this change uploads the file.
+func (c Change) sends() bool {
+	return slices.Contains([]string{"create", "update", "resume", "confirm"}, c.Status)
 }
 
 var digest = regexp.MustCompile("^[0-9a-f]{64}$")
@@ -84,6 +91,13 @@ func Preview(ctx context.Context, root string, cfg *config.Sync, working bool, s
 	for i, f := range plan.Files {
 		if f.Status == "missing" {
 			plan.Files[i].PossibleMoves = creates[existing[f.Path].PublishedHash]
+		}
+		if f.sends() {
+			data, err := plan.read(ctx, root, f)
+			if err != nil {
+				return Plan{}, fmt.Errorf("%q: %w", f.Path, err)
+			}
+			plan.Files[i].Problem = problem(data)
 		}
 	}
 	return plan, nil

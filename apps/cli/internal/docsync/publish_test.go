@@ -43,7 +43,7 @@ func TestPublish(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, path), []byte("changed"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.Publish(t.Context(), root, sources, send); err == nil || len(sent) != 2 {
-		t.Fatal("published changed bytes")
+	if err := p.Publish(t.Context(), root, sources, send); err == nil || len(sent) != 3 || sent[2].Path != "old.md" {
+		t.Fatal("published changed bytes or skipped another file")
 	}
 }
