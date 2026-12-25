@@ -15,7 +15,7 @@ Which field links to the receipt after checkout? Cite the document and section y
 
 ## Add the DocEnv skill
 
-A skill teaches your agent how to work with DocEnv and which [writing standard](/docs/writing-standard/) to follow. In a [connected repository](/docs/developers/#map-a-repository), preview the files, then add them.
+A skill teaches your agent how to work with DocEnv and which [writing standard](/docs/writing-standard/) to follow. `docenv init` offers it when you [connect a repository](/docs/developers/#map-a-repository). If you skipped it, preview the files, then add them.
 
 ```bash
 docenv agents install codex claude --dry-run

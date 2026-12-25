@@ -17,6 +17,7 @@ import (
 	"github.com/akm-2112/DocEnv/apps/cli/internal/output"
 	"github.com/akm-2112/DocEnv/apps/cli/internal/repository"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 type setup struct {
@@ -136,6 +137,20 @@ func (s setup) run(cmd *cobra.Command) error {
 			return err
 		}
 	}
+	skipped := false
+	if !s.asJSON && len(s.agents) == 0 && !piped(cmd.InOrStdin()) {
+		s.agents, err = p.chooseAgents(root)
+		if err != nil {
+			return err
+		}
+		skipped = len(s.agents) == 0
+		if !skipped {
+			changes, err = agents.Plan(root, s.agents)
+			if err != nil {
+				return err
+			}
+		}
+	}
 	preview, err := c.Preview()
 	if err != nil {
 		return err
@@ -191,7 +206,58 @@ func (s setup) run(cmd *cobra.Command) error {
 	if err == nil && len(changes) > 0 {
 		return installAgents(root, out, changes)
 	}
+	if err == nil && skipped {
+		_, err = fmt.Fprintln(out, "Add the skill later with docenv agents install codex claude.")
+	}
 	return err
+}
+
+// Scripts that pipe answers use --agents instead of an extra question.
+func piped(in io.Reader) bool {
+	file, ok := in.(*os.File)
+	return ok && !term.IsTerminal(int(file.Fd()))
+}
+
+func (p prompt) chooseAgents(root string) ([]string, error) {
+	choices := []struct {
+		label  string
+		agents []string
+	}{
+		{"Claude Code and Codex", []string{"claude", "codex"}},
+		{"Claude Code only", []string{"claude"}},
+		{"Codex only", []string{"codex"}},
+		{"Writing standard and templates only", []string{"templates"}},
+		{"Skip", nil},
+	}
+	_, claude := os.Lstat(filepath.Join(root, "CLAUDE.md"))
+	_, codex := os.Lstat(filepath.Join(root, "AGENTS.md"))
+	recommended := 1
+	if claude == nil && codex != nil {
+		recommended = 2
+	} else if codex == nil && claude != nil {
+		recommended = 3
+	}
+	fmt.Fprintln(p.out, "\nAdd the DocEnv skill and writing standard?")
+	for i, choice := range choices {
+		note := ""
+		if i+1 == recommended {
+			note = " (recommended)"
+		}
+		fmt.Fprintf(p.out, "  %d. %s%s\n", i+1, choice.label, note)
+	}
+	for {
+		line, err := p.ask(fmt.Sprintf("Select a number [%d]: ", recommended))
+		if err != nil {
+			return nil, err
+		}
+		if line == "" {
+			return choices[recommended-1].agents, nil
+		}
+		if n, err := strconv.Atoi(line); err == nil && n >= 1 && n <= len(choices) {
+			return choices[n-1].agents, nil
+		}
+		fmt.Fprintf(p.out, "Enter a number from 1 to %d.\n", len(choices))
+	}
 }
 
 func yes(answer string) bool {

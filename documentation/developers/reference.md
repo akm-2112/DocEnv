@@ -28,7 +28,7 @@ Run these inside a Git repository.
 
 | Command | What it does |
 | --- | --- |
-| `docenv init` | Choose a project and save the settings file |
+| `docenv init` | Choose a project, save the settings file and optionally add the agent skill |
 | `docenv status` | Show the local settings without contacting the server |
 | `docenv sync` | Publish Markdown from the current commit |
 | `docenv agents install <name>` | Add the [writing standard](/docs/writing-standard/), templates and [agent skill](/docs/ai-agents/#add-the-docenv-skill): `codex`, `claude`, `generic` or `templates` |
@@ -40,7 +40,7 @@ Run these inside a Git repository.
 | `--working-tree` | For `sync`. Use the files on disk, including files Git does not track yet. |
 | `--server` | For `init`. The DocEnv address. |
 | `--project` | For `init`. The project ID. |
-| `--agents` | For `init`. Also add agent instructions, such as `codex,claude`. |
+| `--agents` | For `init`. Add agent instructions without being asked, such as `codex,claude`. |
 
 ## Document commands
 

@@ -119,7 +119,7 @@ On a configured checkout, try the preview from `apps/cli`. This works offline.
 ./bin/docenv agents install codex claude
 ```
 
-Review the proposed contents and type `y` to apply. Press Enter to cancel. For a new repository, combine the same choices with setup through `docenv init --agents codex,claude`. Omitting the flag keeps the usual mapping-only setup. Both commands support `--json` for a preview without prompts or writes.
+Review the proposed contents and type `y` to apply. Press Enter to cancel. For a new repository, combine the same choices with setup through `docenv init --agents codex,claude`. Without the flag, `init` asks which files to add and recommends a choice from the `AGENTS.md` or `CLAUDE.md` it finds. It skips the question for `--json` and piped input, so scripts add files only with `--agents`. New files are listed by name. Use `--dry-run` to read their full text. Both commands support `--json` for a preview without prompts or writes.
 
 | Choice | Files installed alongside the [writing standard](internal/agents/assets/standard.md) and templates |
 | --- | --- |

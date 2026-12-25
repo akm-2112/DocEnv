@@ -83,13 +83,13 @@ func TestInit(t *testing.T) {
 		t.Fatal("bad JSON preview")
 	}
 	invoke(false, "1\n\n", "--server", api.URL)
-	invoke(true, "1\n\n\n", "--server", api.URL)
-	invoke(true, "1\n\n", "--server", api.URL, "--dry-run")
-	invoke(false, "2\n../outside\nmain\nn\ny\n", "--server", api.URL)
+	invoke(true, "1\n\n5\n\n", "--server", api.URL)
+	invoke(true, "1\n\n5\n", "--server", api.URL, "--dry-run")
+	invoke(false, "2\n../outside\nmain\nn\n5\ny\n", "--server", api.URL)
 	if _, err := os.Stat(filepath.Join(root, ".docenv")); !os.IsNotExist(err) {
 		t.Fatal("created files without confirmation")
 	}
-	output := invoke(true, api.URL+"\n0\nx\n2\ndocs/\nrelease\ny\ny\n")
+	output := invoke(true, api.URL+"\n0\nx\n2\ndocs/\nrelease\ny\n5\ny\n")
 	path := filepath.Join(root, config.Path)
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -101,6 +101,78 @@ func TestInit(t *testing.T) {
 	c, err := config.Load(root)
 	if err != nil || c.ProjectID != "two" || c.Sync == nil || c.Sync.Directory != "docs" || c.Sync.Branch != "release" || !c.Sync.IncludeReadme {
 		t.Fatal("incorrect settings")
+	}
+	if !strings.Contains(output, "docenv agents install") {
+		t.Fatal("skipping did not explain how to add the skill later")
+	}
+	skill := map[string]string{"claude": ".claude/skills/docenv/SKILL.md", "codex": ".agents/skills/docenv/SKILL.md", "standard": ".docenv/standard.md"}
+	for _, c := range []struct{ existing, answer, want string }{
+		{"", "", "claude codex standard"},
+		{"CLAUDE.md", "", "claude standard"},
+		{"AGENTS.md", "", "codex standard"},
+		{"CLAUDE.md AGENTS.md", "", "claude codex standard"},
+		{"AGENTS.md", "x\n9\n2", "claude standard"},
+		{"", "3", "codex standard"},
+		{"", "4", "standard"},
+		{"", "5", ""},
+	} {
+		repo := t.TempDir()
+		if err := exec.Command("git", "init", "-q", repo).Run(); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chdir(repo); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range strings.Fields(c.existing) {
+			if err := os.WriteFile(name, []byte("Team rules"), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Enter at the last question must leave the repository as it was.
+		invoke(true, "1\n\n"+c.answer+"\n\n", "--server", api.URL)
+		if _, err := os.Stat(".docenv"); !os.IsNotExist(err) {
+			t.Fatal("added files without confirmation")
+		}
+		invoke(true, "1\n\n"+c.answer+"\ny\n", "--server", api.URL)
+		for name, file := range skill {
+			_, err := os.Stat(file)
+			if (err == nil) != strings.Contains(c.want, name) {
+				t.Fatalf("existing %q, answer %q: unexpected result for %s", c.existing, c.answer, name)
+			}
+		}
+		for _, name := range strings.Fields(c.existing) {
+			if data, err := os.ReadFile(name); err != nil || !bytes.HasPrefix(data, []byte("Team rules")) {
+				t.Fatal("lost team rules")
+			}
+		}
+	}
+	// A script that pipes answers written before the question existed still works.
+	repo := t.TempDir()
+	if err := exec.Command("git", "init", "-q", repo).Run(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(repo); err != nil {
+		t.Fatal(err)
+	}
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	fmt.Fprint(writer, "1\n\ny\n")
+	writer.Close()
+	cmd := command.NewRoot("dev")
+	cmd.SetArgs([]string{"init", "--server", api.URL})
+	cmd.SetIn(reader)
+	cmd.SetOut(new(bytes.Buffer))
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(".docenv/standard.md"); !os.IsNotExist(err) {
+		t.Fatal("a piped script installed extra files")
+	}
+	if err := os.Chdir(nested); err != nil {
+		t.Fatal(err)
 	}
 	api.Close()
 	invoke(true, "")

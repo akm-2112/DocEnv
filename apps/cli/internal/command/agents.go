@@ -44,8 +44,17 @@ func newAgents() *cobra.Command {
 
 func (p prompt) review(changes []agents.Change, dryRun, creatingConfig bool) (bool, error) {
 	changed := creatingConfig
+	listed := false
+	fmt.Fprintln(p.out)
 	for _, c := range changes {
-		if _, err := fmt.Fprintf(p.out, "\n%s  %s\n%s\n", c.Action, c.Path, c.Proposed); err != nil {
+		// New files are long. Name them here and show the text in a dry run.
+		text := ""
+		if dryRun || c.Action == "append" || c.Action == "conflict" {
+			text = "\n" + c.Proposed + "\n"
+		} else if c.Action == "create" {
+			listed = true
+		}
+		if _, err := fmt.Fprintf(p.out, "%-9s  %s%s\n", c.Action, c.Path, text); err != nil {
 			return false, err
 		}
 		if c.Action != "unchanged" {
@@ -54,6 +63,9 @@ func (p prompt) review(changes []agents.Change, dryRun, creatingConfig bool) (bo
 	}
 	if dryRun || !changed {
 		return false, nil
+	}
+	if listed {
+		fmt.Fprintln(p.out, "To read the new files first, cancel and add --dry-run.")
 	}
 	for _, c := range changes {
 		if c.Action != "conflict" {

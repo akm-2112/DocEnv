@@ -39,7 +39,9 @@ docenv status
 docenv whoami
 ```
 
-The mapping lives in `.docenv/config.json`. It contains no credentials. For a shared server, commit this file so teammates use the same mapping.
+Setup also asks whether to add the [DocEnv skill](/docs/ai-agents/#add-the-docenv-skill) and [writing standard](/docs/writing-standard/) for your agent. Press Enter for the recommended choice or pick **Skip**. Nothing is saved until you confirm at the end.
+
+The mapping lives in `.docenv/config.json`. It contains no credentials. For a shared server, commit this file and any skill files so teammates get the same setup.
 
 ## Connect an agent
 
