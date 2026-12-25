@@ -69,6 +69,11 @@ function useMembers<T>(url: string | null, { userId, setBusy, onSessionExpired }
   return { data, change, status, pending }
 }
 
+function projectNames(projects: { name: string }[]) {
+  const more = projects.length - 3
+  return (projects.slice(0, 3).map(project => project.name).join(', ') || 'No projects') + (more > 0 ? ` and ${more} more` : '')
+}
+
 function PersonRow({ person, you, note, children }: { person: Person; you: boolean; note?: string; children?: ReactNode }) {
   return <li className="member-row">
     <span className="member-initials" aria-hidden="true">{initials(person.name)}</span>
@@ -125,7 +130,7 @@ export function WorkspaceMembers({ onInvite, ...props }: PageProps & { onInvite:
     {status}
     <ul className="member-list" aria-label="Members">
       {active.map(member => <PersonRow key={member.id} person={member} you={member.id === userId}
-        note={!member.projects ? undefined : member.projects.length ? member.projects.map(project => project.name).join(', ') : 'No projects'}>
+        note={member.projects && projectNames(member.projects)}>
         {data.canManage && member.id !== userId ? <>
           <select aria-label={'Role for ' + member.name} disabled={busy} value={member.role} onChange={event => setRole(member, event.target.value)}>
             <option value="member">Member</option><option value="admin">Admin</option>
