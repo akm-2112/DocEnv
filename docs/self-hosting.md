@@ -20,7 +20,7 @@ Open the latest setup link privately on this machine. It contains a one-time tok
 
 Only Nginx publishes a port, bound to loopback. Change `DOCENV_PORT` in `.env` before startup if 8080 is occupied. The default origin follows that port. Use the exact configured hostname for sign-in and the [separately built CLI](../apps/cli/README.md). For a remote server, terminate TLS at a trusted proxy, set `APP_ORIGIN` to the external HTTPS origin without a path and forward the entire site including setup, API and event streams. Disable event buffering, allow idle times above 20 seconds and support 8 MiB uploads. Verify this configuration independently before external use.
 
-Sign-in attempts are limited per visitor. Compose counts Nginx as one proxy. When you add a TLS proxy in front, set `DOCENV_PROXY_HOPS=2` in `.env` and make that proxy append the visitor's address to `X-Forwarded-For`. Otherwise every visitor shares one limit. Do not raise the number without the extra proxy, because visitors could then fake their address. The Nginx setting still needs a packaged run.
+Sign-in attempts are limited per visitor. Compose counts Nginx as one proxy. When you add a TLS proxy in front, set `DOCENV_PROXY_HOPS=2` in `.env` and make that proxy append the visitor's address to `X-Forwarded-For`. Otherwise every visitor shares one limit. Do not raise the number without the extra proxy, because visitors could then fake their address.
 
 ## Verify and restart
 
@@ -35,6 +35,28 @@ docker compose logs api | grep 'migrations applied'
 
 Health checks the process. Readiness queries the repository table after migrations. For a restart trial, save a document and its URL before stopping, then reopen that URL after startup. The project-scoped data volume survives normal shutdown. Keep the Compose project name stable. Removing volumes deletes the database. A volume alone is not a backup.
 
+## Back up and restore
+
+Stop the app so the backup is complete, save the database, then start the app again.
+
+```sh
+docker compose stop api web
+(umask 077; docker compose exec -T db pg_dump -U postgres -Fc docenv > docenv.dump)
+docker compose up -d --wait
+```
+
+The file holds every document, image, account and password hash. Keep it private and off this machine. Back up `.env` separately. Without the same `AUTH_SECRET`, everyone has to sign in again.
+
+Restore into an empty installation only, using the same or a newer version. Put the saved `.env` in place first and do not open the setup link.
+
+```sh
+docker compose up -d --wait db
+docker compose exec -T db pg_restore -U postgres -d docenv --exit-on-error < docenv.dump
+docker compose up -d --build --wait
+```
+
+Check sign-in and a few documents before deleting the old copy.
+
 ## Recover an administrator
 
 A forgotten admin password can only be reset on the server. Use the admin's email.
@@ -43,7 +65,7 @@ A forgotten admin password can only be reset on the server. Use the admin's emai
 docker compose exec api npm run -s reset-password -- you@example.com
 ```
 
-Open the printed link within 15 minutes and choose a new password. The link works once. It ends every session and revokes that account's tokens and SSH keys. Treat the output as a secret. Admins can create links for other members under **Settings → Workspace members**. The command was tested outside Docker. Its packaged run is still to be verified.
+Open the printed link within 15 minutes and choose a new password. The link works once. It ends every session and revokes that account's tokens and SSH keys. Treat the output as a secret. Admins can create links for other members under **Settings → Workspace members**.
 
 ## Migration contract
 
@@ -51,4 +73,4 @@ On API container start, [the runner](../apps/api/src/migrations.ts) takes a Post
 
 Use the built-in database for a new instance. A manually populated database without a ledger is intentionally refused. Keep existing DBngin data on its current setup. Converting a legacy installation requires a separately tested migration plan. No automated adoption or downgrade is provided.
 
-For future upgrades, verify a restorable backup first, keep the previous code and secrets, stop old writers and rebuild with `docker compose up -d --build --wait`. Check readiness, roles, links and uploads. A failed application start after a committed migration does not revert the database. An older image can require restoration of the matching backup. Packaged backup and upgrade rehearsal remain beta gates.
+For future upgrades, verify a restorable backup first, keep the previous code and secrets, stop old writers and rebuild with `docker compose up -d --build --wait`. Check readiness, roles, links and uploads. A failed application start after a committed migration does not revert the database. An older image can require restoration of the matching backup. One packaged upgrade with data, from `b259a92` to `1045dd1`, has been rehearsed.
