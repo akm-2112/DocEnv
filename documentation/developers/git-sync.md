@@ -2,7 +2,7 @@
 title: Git sync
 description: "Publish committed Markdown to the project canvas. Teammates can read it in DocEnv while the repository remains the source."
 group: Developers
-order: 13
+order: 14
 ---
 
 ## Before you start

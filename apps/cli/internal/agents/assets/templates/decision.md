@@ -1,19 +1,25 @@
-# Decision title
+# We will do this specific thing
 
-Owner, date and status
+**Status:** Proposed, accepted or replaced. **Date:** YYYY-MM-DD. **Decided by:** names.
 
-## Context
+Give the decision in one or two sentences.
 
-Describe the problem and constraints.
+## Why we needed to decide
 
-## Decision and rationale
+Describe the problem, the limits and what would happen if we did nothing.
 
-Record what was chosen, why, and the tradeoffs.
+## Why we chose this
 
-## Alternatives
+Give the reasons that mattered most and what we give up.
 
-Explain which options were considered and why they were set aside.
+## Other options
 
-## Consequences and references
+| Option | Why we did not choose it |
+| --- | --- |
+| Name of the option | The reason |
 
-Link affected documents and any earlier or superseding decision.
+## What changes now
+
+- Link the documents, code or work this affects.
+- Say what would make us look at this decision again.
+- Link the earlier decision if this one replaces it.

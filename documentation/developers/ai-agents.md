@@ -2,7 +2,7 @@
 title: AI agents
 description: "Give your coding agent a specific passage or let it find relevant project knowledge through the Model Context Protocol (MCP)."
 group: Developers
-order: 14
+order: 15
 ---
 
 ## Start with read access
@@ -12,6 +12,32 @@ order: 14
 ```text
 Which field links to the receipt after checkout? Cite the document and section you used. Leave the document unchanged.
 ```
+
+## Add the DocEnv skill
+
+A skill teaches your agent how to work with DocEnv and which [writing standard](/docs/writing-standard/) to follow. In a [connected repository](/docs/developers/#map-a-repository), preview the files, then add them.
+
+```bash
+docenv agents install codex claude --dry-run
+docenv agents install codex claude
+```
+
+Name only the agent you use if you don’t need both. Your own text in `AGENTS.md` and `CLAUDE.md` stays. Commit the new files so your team gets them too.
+
+Then call the skill and say what you want.
+
+| Agent | Example |
+| --- | --- |
+| Claude Code | `/docenv write a guide for signing in` |
+| Codex | `$docenv write a guide for signing in` |
+
+You can also ask in your own words, such as “document this feature”. More things to try after the name:
+
+- `check docs/refunds.md against our standard`
+- `find which field links to the receipt`
+- `sync`
+
+The agent writes a Markdown file, shows what will be published and sends it with [Git sync](/docs/git-sync/). Say “local draft only” to keep it on your computer. Read what the agent wrote before you rely on it.
 
 ## Send a passage
 

@@ -121,14 +121,14 @@ On a configured checkout, try the preview from `apps/cli`. This works offline.
 
 Review the proposed contents and type `y` to apply. Press Enter to cancel. For a new repository, combine the same choices with setup through `docenv init --agents codex,claude`. Omitting the flag keeps the usual mapping-only setup. Both commands support `--json` for a preview without prompts or writes.
 
-| Choice | Files installed alongside the starter templates |
+| Choice | Files installed alongside the [writing standard](internal/agents/assets/standard.md) and templates |
 | --- | --- |
-| `templates` | Templates only |
+| `templates` | The standard and templates only |
 | `generic` | Shared instructions and a marked block in `AGENTS.md` |
 | `codex` | Generic files plus `.agents/skills/docenv/SKILL.md` |
 | `claude` | Shared instructions, a marked block in `CLAUDE.md` and `.claude/skills/docenv/SKILL.md` |
 
-The [shared workflow](internal/agents/assets/instructions.md) lives at `.docenv/instructions.md`. Both skills use it. Selecting Codex and generic together creates one block. The [template index](internal/agents/assets/templates/index.md) points to an API endpoint, a guide and a decision template. These are bundled in the executable. For team-specific additions, create a matching file such as `.docenv/overrides/api.md`. The workflow tells agents to append it, or use it alone if its front matter sets `mode: replace`. The CLI leaves overrides untouched.
+The [shared workflow](internal/agents/assets/instructions.md) lives at `.docenv/instructions.md`. Both skills use it. Selecting Codex and generic together creates one block. The [template index](internal/agents/assets/templates/index.md) points to overview, guide, API, decision and meeting templates. These are bundled in the executable. For team-specific additions, create a matching file such as `.docenv/overrides/api.md` or `.docenv/overrides/standard.md`. The workflow tells agents to append it, or use it alone if its front matter sets `mode: replace`. The CLI leaves overrides untouched.
 
 **What if my team already has instructions?** Setup appends a marked block and preserves surrounding text. Rerun install to check for changes. A differing managed block or standalone file appears as a conflict. Replacing it requires separate confirmation. Declining cancels the whole plan. Malformed markers and symbolic links stop setup. File writes are individually atomic. If interrupted, check Git status and rerun the preview. Omitting a previously selected integration leaves its files in place.
 

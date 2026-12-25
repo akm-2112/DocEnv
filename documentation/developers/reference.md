@@ -2,7 +2,7 @@
 title: CLI and MCP reference
 description: "Every docenv command, the repository settings file and the tools an AI agent can use."
 group: Developers
-order: 15
+order: 16
 ---
 
 New to the CLI? Start with [Developer setup](/docs/developers/). Add `--help` to any command to see its options in the terminal.
@@ -31,7 +31,7 @@ Run these inside a Git repository.
 | `docenv init` | Choose a project and save the settings file |
 | `docenv status` | Show the local settings without contacting the server |
 | `docenv sync` | Publish Markdown from the current commit |
-| `docenv agents install <name>` | Add templates and agent instructions: `codex`, `claude`, `generic` or `templates` |
+| `docenv agents install <name>` | Add the [writing standard](/docs/writing-standard/), templates and [agent skill](/docs/ai-agents/#add-the-docenv-skill): `codex`, `claude`, `generic` or `templates` |
 | `docenv version` | Show the installed version |
 
 | Option | Meaning |

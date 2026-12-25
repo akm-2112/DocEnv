@@ -2,7 +2,7 @@
 title: Troubleshooting
 description: "Find the message you see and what to do about it."
 group: Resources
-order: 17
+order: 18
 ---
 
 ## Installing

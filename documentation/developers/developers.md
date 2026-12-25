@@ -2,7 +2,7 @@
 title: Developer setup
 description: "Use the Go CLI to connect a Git repository and the local MCP server to bring project documentation into your editor."
 group: Developers
-order: 12
+order: 13
 ---
 
 ## Build the CLI

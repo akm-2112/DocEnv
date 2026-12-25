@@ -63,6 +63,9 @@ func Plan(root string, choices []string) ([]Change, error) {
 		changes = append(changes, c)
 		return nil
 	}
+	if err := add(".docenv/standard.md", "standard.md"); err != nil {
+		return nil, err
+	}
 	files, err := assets.ReadDir("assets/templates")
 	if err != nil {
 		return nil, err

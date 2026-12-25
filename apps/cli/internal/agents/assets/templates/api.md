@@ -1,29 +1,36 @@
 # METHOD /path
 
-Describe the operation, who calls it and what changes.
+Say what this endpoint does, who calls it and what it changes.
 
-## Authentication and permissions
+## Access
 
-Specify credentials, required scopes and access restrictions. Use placeholders for secrets.
+Say how to sign the request and which permission is needed. Use placeholders for secrets.
 
 ## Request
 
-Document the content type, path and query parameters, headers, and body fields.
-
-| Field | Location | Type | Required | Constraints and default |
+| Field | Where | Type | Required | Rules and default |
 | --- | --- | --- | --- | --- |
+| name | body | string | Yes | 1 to 100 characters |
 
-## Example request
+```http
+METHOD /path
+Content-Type: application/json
 
-Include the method, path, headers and a realistic sanitized payload.
+{ "name": "Sample" }
+```
 
-## Success response
+## Success
 
-Give the HTTP status, content type, an example response and field meanings. Explain nullable values and pagination when relevant.
+Give the status and an example. Explain fields that can be empty, and paging if there is any.
+
+```json
+{ "id": "sample-1", "name": "Sample" }
+```
 
 ## Errors
 
-| Status | Error code | Cause | Client action |
+| Status | Code | Why it happens | What the caller should do |
 | --- | --- | --- | --- |
+| 400 | invalid_name | The name is missing or too long | Fix the name and send it again |
 
-Include an example error response. Describe retry and idempotency behavior if supported.
+Say whether it is safe to send the same request twice.

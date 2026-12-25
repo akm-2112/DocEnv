@@ -50,6 +50,8 @@ When two editors work together, live cursors show who is writing where. Undo app
 
 ## Move Markdown in and out
 
+Starting from an empty page? Copy a [template](/docs/writing-standard/#templates).
+
 Choose the three dots in the toolbar, then **Import Markdown** or **Export Markdown**.
 
 Importing adds the file to the end of the document, so it never replaces your team’s work. Mermaid blocks go to the **Diagrams** panel. Files with embedded HTML or task lists are refused. A file can be up to 256 KB.
