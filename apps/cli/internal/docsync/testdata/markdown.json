@@ -40,6 +40,21 @@
     "line": 0
   },
   {
+    "name": "email",
+    "markdown": "# Title\n\nWrite to team.one+docs@example.com now.",
+    "line": 0
+  },
+  {
+    "name": "email in brackets",
+    "markdown": "<a@example.com>",
+    "line": 0
+  },
+  {
+    "name": "email link",
+    "markdown": "[x](mailto:a@example.com?subject=Hello%20there)",
+    "line": 0
+  },
+  {
     "name": "checkbox",
     "markdown": "# Title\n\n- one\n- [ ] two\n",
     "line": 4
@@ -95,16 +110,6 @@
     "line": 1
   },
   {
-    "name": "email",
-    "markdown": "# Title\n\nWrite to a@example.com now",
-    "line": 3
-  },
-  {
-    "name": "email link",
-    "markdown": "[x](mailto:a@example.com)",
-    "line": 1
-  },
-  {
     "name": "other link",
     "markdown": "[x](tel:123)",
     "line": 1
@@ -128,5 +133,30 @@
     "name": "empty file",
     "markdown": "  \n",
     "line": -1
+  },
+  {
+    "name": "script link",
+    "markdown": "[x](javascript:alert(1))",
+    "line": 1
+  },
+  {
+    "name": "disguised script link",
+    "markdown": "[x](JavaScript:a@example.com)",
+    "line": 1
+  },
+  {
+    "name": "data link",
+    "markdown": "[x](data:text/html,a)",
+    "line": 1
+  },
+  {
+    "name": "empty email link",
+    "markdown": "[x](mailto:)",
+    "line": 1
+  },
+  {
+    "name": "file link",
+    "markdown": "[x](file:///etc/hosts)",
+    "line": 1
   }
 ]

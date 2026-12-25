@@ -25,6 +25,11 @@ function isWebUrl(value: unknown, base?: string) {
   }
 }
 
+// Email links open the reader's mail app. Keep other schemes blocked.
+function isDocumentLink(value: unknown) {
+  return isWebUrl(value, 'https://docenv.invalid') || (typeof value === 'string' && /^mailto:[^\s@]+@[^\s@]+$/i.test(value))
+}
+
 export function serializeDocumentContent(input: unknown): string | null {
   try {
     const document = documentSchema.nodeFromJSON(input)
@@ -35,7 +40,7 @@ export function serializeDocumentContent(input: unknown): string | null {
       if (node.text && unsupportedCharacters.test(node.text)) throw new Error('Invalid document text')
       if (node.type.name === 'image' && !isWebUrl(node.attrs.src) && !projectImage.test(node.attrs.src)) throw new Error('Invalid image URL')
       for (const mark of node.marks) {
-        if (mark.type.name === 'link' && !isWebUrl(mark.attrs.href, 'https://docenv.invalid')) {
+        if (mark.type.name === 'link' && !isDocumentLink(mark.attrs.href)) {
           throw new Error('Invalid link URL')
         }
       }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -47,15 +48,12 @@ func problem(source []byte) string {
 				return report(position(n), "checkbox lists are not supported. Use normal bullets")
 			}
 		case *ast.Link:
-			if !webLink(string(n.Destination)) {
-				return report(position(n), "only web and relative links are supported")
+			if !documentLink(string(n.Destination)) {
+				return report(position(n), "only web, email and relative links are supported")
 			}
 		case *ast.AutoLink:
-			if n.AutoLinkType == ast.AutoLinkEmail {
-				return report(position(n), "email links are not supported. Put the address in backticks")
-			}
-			if !webLink(string(n.URL(source))) {
-				return report(position(n), "only web and relative links are supported")
+			if n.AutoLinkType != ast.AutoLinkEmail && !documentLink(string(n.URL(source))) {
+				return report(position(n), "only web, email and relative links are supported")
 			}
 		case *ast.FencedCodeBlock:
 			language := strings.ToLower(string(n.Language(source)))
@@ -78,7 +76,12 @@ func problem(source []byte) string {
 	return found
 }
 
-func webLink(destination string) bool {
+var emailLink = regexp.MustCompile(`(?i)^mailto:[^\s@]+@[^\s@]+$`)
+
+func documentLink(destination string) bool {
+	if emailLink.MatchString(destination) {
+		return true
+	}
 	if strings.TrimSpace(destination) == "" {
 		return false
 	}

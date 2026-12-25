@@ -22,11 +22,13 @@ export function DocumentInsert({ editor, kind, onClose }: { editor: Editor; kind
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editor.isEditable) return
-    const url = urlValue.trim()
+    const entered = urlValue.trim()
+    const email = kind === 'link' && /^[^\s@/:?#]+@[^\s@/:?#]+\.[^\s@/:?#]+$/.test(entered)
+    const url = email ? 'mailto:' + entered : entered
     const label = labelValue.trim()
     const valid = kind === 'image' ? isWebUrl(url) : isDocumentLink(url)
     if (!valid) {
-      setMessage(kind === 'image' ? 'Enter an absolute HTTP or HTTPS image URL.' : 'Enter a web URL or a relative path.')
+      setMessage(kind === 'image' ? 'Enter an absolute HTTP or HTTPS image URL.' : 'Enter a web URL, an email address or a relative path.')
       return
     }
 
@@ -40,7 +42,7 @@ export function DocumentInsert({ editor, kind, onClose }: { editor: Editor; kind
       if (editingLink) chain.extendMarkRange('link')
       changed = chain.setLink({ href: url }).run()
     } else {
-      changed = editor.chain().focus().insertContent({ type: 'text', text: label || url, marks: [{ type: 'link', attrs: { href: url } }] }).run()
+      changed = editor.chain().focus().insertContent({ type: 'text', text: label || entered, marks: [{ type: 'link', attrs: { href: url } }] }).run()
     }
     if (changed) close()
     else setMessage('This item couldn’t be inserted at the current selection.')

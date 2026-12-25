@@ -218,7 +218,7 @@ Sign in with project read access and run these commands from `apps/cli` in the i
 
 The first command pins the current commit, even if you staged a change. The second hashes files on disk, including untracked files. Both read the local project settings. If you deferred sync, the preview assumes `docs/` without saving that choice. Use `sync.includeReadme` to opt into the root README.
 
-The CLI selects regular `.md` files and applies root and nested `.gitignore` rules plus the root `.docenvignore` from the selected snapshot. It requests only source metadata from DocEnv and compares SHA-256 hashes of the original bytes locally. No Markdown is sent. A [local check](internal/docsync/check.go) marks files the server would probably reject, such as those with checkbox lists, HTML, images or email links. In JSON the reason is in `problem`. The server makes the final decision. The preview does not check permission to publish.
+The CLI selects regular `.md` files and applies root and nested `.gitignore` rules plus the root `.docenvignore` from the selected snapshot. It requests only source metadata from DocEnv and compares SHA-256 hashes of the original bytes locally. No Markdown is sent. A [local check](internal/docsync/check.go) marks files the server would probably reject, such as those with checkbox lists, HTML or images. In JSON the reason is in `problem`. The server makes the final decision. The preview does not check permission to publish.
 
 | Result | Meaning |
 | --- | --- |

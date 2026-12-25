@@ -35,7 +35,7 @@ Read the whole document only when you need it. Check the parent heading when two
 6. Check every command, name and example against the real code or source. Never invent one. Tell the user what you could not check.
 7. Use the Check steps below before you finish.
 
-DocEnv accepts headings, lists, tables, links, code blocks and Mermaid. Do not use HTML, images, checkbox lists, email links or front matter in a document you will sync. The first level-one heading becomes the title.
+DocEnv accepts headings, lists, tables, links, code blocks and Mermaid. Do not use HTML, images, checkbox lists or front matter in a document you will sync. The first level-one heading becomes the title.
 
 ## Check
 

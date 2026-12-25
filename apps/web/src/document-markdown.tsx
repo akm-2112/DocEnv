@@ -19,7 +19,7 @@ export function isImageSource(value: unknown) {
 }
 
 export function isDocumentLink(value: unknown) {
-  return isWebUrl(value, linkBase)
+  return isWebUrl(value, linkBase) || (typeof value === 'string' && /^mailto:[^\s@]+@[^\s@]+$/i.test(value))
 }
 
 function importMarkdown(editor: Editor, source: string, diagramCount: number) {
@@ -37,7 +37,7 @@ function importMarkdown(editor: Editor, source: string, diagramCount: number) {
       throw new Error('Markdown task lists aren’t supported yet.')
     }
     if (token.type === 'link' && !isDocumentLink(token.href)) {
-      throw new Error('Use a web URL or a relative path for Markdown links.')
+      throw new Error('Use a web URL, an email address or a relative path for Markdown links.')
     }
     if (token.type === 'image' && !isImageSource(token.href)) {
       throw new Error('Use an uploaded project image or an absolute HTTP or HTTPS URL for Markdown images.')

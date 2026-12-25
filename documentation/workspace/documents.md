@@ -33,7 +33,7 @@ Choose the three dots, then **Insert table**. It starts with three columns and a
 
 ## Add links and images
 
-Select some text and choose **Link** to turn it into a link. Use a full web address, or a path such as `/docs/setup`.
+Select some text and choose **Link** to turn it into a link. Use a full web address, an email address or a path such as `/docs/setup`.
 
 To add an image, paste it, drop it on the page or choose **Image**. You can use PNG, JPEG or WebP files up to 8 MiB each. Add **Alternative text** in the image menu so people who can’t see the picture know what it shows.
 

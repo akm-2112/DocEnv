@@ -55,7 +55,7 @@ Sync supports headings, lists, links, tables, code blocks and Mermaid. The first
 | Checkbox lists | Normal bullets |
 | HTML, including comments and `<br>` | Markdown, or backticks around code and `<names>` |
 | Images | Add them from the **Diagrams** panel in DocEnv |
-| Email addresses and `mailto:` links | Backticks around the address |
+| Links that are not web, email or relative, such as `tel:` | Plain text |
 
 The preview checks this on your computer and marks the line to fix.
 
