@@ -2,7 +2,7 @@
 title: AI agents
 description: "Give your coding agent a specific passage or let it find relevant project knowledge through the Model Context Protocol (MCP)."
 group: Developers
-order: 11
+order: 13
 ---
 
 ## Start with read access
@@ -35,4 +35,4 @@ Agents start with read access. An agent can update a section only when all of th
 
 Agents cannot change a document synced from Git through DocEnv. Ask them to edit the Markdown file, then [sync it](/docs/git-sync/).
 
-[Configure MCP](/docs/developers/) or [follow the example lookup](/#ai-agents).
+[Configure MCP](/docs/developers/), [see every agent tool](/docs/reference/#agent-tools) or [follow the example lookup](/#ai-agents).

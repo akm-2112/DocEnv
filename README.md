@@ -56,7 +56,7 @@ This setup is for evaluation with sample documents. [Back it up](documentation/g
 
 ## Learn more
 
-- **Using DocEnv:** [Start here](documentation/getting-started/start.md), [installation](documentation/getting-started/install.md), [backup and upgrades](documentation/getting-started/backup.md), [project canvas](documentation/workspace/canvas.md), [projects and access](documentation/workspace/access.md), [history and recovery](documentation/workspace/history.md), [Git sync](documentation/developers/git-sync.md), [AI agents](documentation/developers/ai-agents.md) and [troubleshooting](documentation/resources/troubleshooting.md)
+- **Using DocEnv:** [Start here](documentation/getting-started/start.md), [is it for you?](documentation/getting-started/fit.md), [installation](documentation/getting-started/install.md), [server settings](documentation/getting-started/settings.md), [backup and upgrades](documentation/getting-started/backup.md), [project canvas](documentation/workspace/canvas.md), [projects and access](documentation/workspace/access.md), [history and recovery](documentation/workspace/history.md), [Git sync](documentation/developers/git-sync.md), [AI agents](documentation/developers/ai-agents.md), [CLI and MCP reference](documentation/developers/reference.md) and [troubleshooting](documentation/resources/troubleshooting.md)
 - **Where it is going:** [Roadmap](ROADMAP.md) and [product vision](docs/product-vision.md)
 - **How it is built:** [Decision log](docs/decisions.md), [Git sync and AI design](docs/ai-and-repository-sync.md), [CLI and MCP](docs/cli-and-mcp.md), [revision history](docs/revision-history.md) and [open questions](docs/open-questions.md)
 

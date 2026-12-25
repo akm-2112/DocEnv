@@ -2,7 +2,7 @@
 title: Cookbook
 description: "Three ways to hand off a checkout API, explain a failed payment and verify a change with an agent."
 group: Resources
-order: 12
+order: 15
 ---
 
 ## Hand off an API to the frontend team

@@ -101,6 +101,11 @@
 .reading-page table { width: 100%; border-collapse: collapse; margin: 20px 0 26px; font-size: 16px; line-height: 1.6; }
 .reading-page :is(th,td) { padding: 11px 18px 11px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: break-word; }
 .reading-page :is(th,td):last-child { padding-right: 0; }
+/* On a phone, keep names such as --working-tree on one line and wrap longer ones. */
+@media(max-width:530px) {
+  .reading-page :is(th,td):first-child { min-width: 9.2em; }
+  .reading-page td code { overflow-wrap: anywhere; }
+}
 .reading-page th { color: var(--muted); font-size: 14px; }
 .reading-page nav { border-top: 1px solid var(--line); padding-top: 28px; margin-top: 56px; }
 .reading-page nav a { text-decoration: none; }

@@ -2,7 +2,7 @@
 title: Troubleshooting
 description: "Find the message you see and what to do about it."
 group: Resources
-order: 13
+order: 16
 ---
 
 ## Installing
@@ -24,7 +24,11 @@ Add `DOCENV_PORT=8090` to `.env`, or any free port, and run `docker compose up -
 
 ### `init-env.sh` says the file exists
 
-Your `.env` is already there. Keep it and skip that command. It holds the passwords your database was created with, so a new file would lock the app out.
+Your `.env` is already there. Keep it and skip that command. It holds the passwords your database was created with, so a new file would lock the app out. See [Server settings](/docs/settings/#secrets).
+
+### The build stops with “heap out of memory”
+
+The server or Docker Desktop has too little memory to build the web app. Give it [at least 4 GB](/docs/install/#server-requirements) and run the command again.
 
 ### The app doesn’t start
 

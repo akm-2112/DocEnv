@@ -2,7 +2,7 @@
 title: Projects and access
 description: "Invite teammates to a project, choose what they can do and change or remove their access."
 group: Workspace
-order: 8
+order: 10
 ---
 
 ## Choose an access level

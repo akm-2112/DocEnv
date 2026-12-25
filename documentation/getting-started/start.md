@@ -29,4 +29,6 @@ Start with a project overview. Draw connections to the documents a new teammate 
 
 ## Run it on your own server
 
+Not sure yet? Read [Is DocEnv for you?](/docs/fit/)
+
 Private testers can [install DocEnv with Docker Compose](/docs/install/), [set up backups](/docs/backup/) and then [configure the CLI](/docs/developers/). If something goes wrong, see [Troubleshooting](/docs/troubleshooting/). See [what runs on your server](/#self-hosting).

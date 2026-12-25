@@ -2,7 +2,7 @@
 title: Developer setup
 description: "Use the Go CLI to connect a Git repository and the local MCP server to bring project documentation into your editor."
 group: Developers
-order: 9
+order: 11
 ---
 
 ## Build the CLI
@@ -65,4 +65,4 @@ The client starts the process over standard input and output.
 > [!DANGER]
 > Keep access tokens out of shared configuration files. A committed token can give anyone with repository access the same permissions as the agent.
 
-[Try a read-only question](/docs/ai-agents/) or [preview a Markdown sync](/docs/git-sync/).
+See every command and agent tool in the [CLI and MCP reference](/docs/reference/), [try a read-only question](/docs/ai-agents/) or [preview a Markdown sync](/docs/git-sync/).

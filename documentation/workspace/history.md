@@ -2,7 +2,7 @@
 title: History and recovery
 description: "See how a document changed, compare it with the current version and bring earlier work back."
 group: Workspace
-order: 7
+order: 9
 ---
 
 ## Read the timeline

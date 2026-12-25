@@ -2,7 +2,7 @@
 title: Diagrams
 description: "Link an explanation to a diagram so readers can follow a payment from checkout to an order or a retry."
 group: Workspace
-order: 6
+order: 8
 ---
 
 ## Draw or describe the flow

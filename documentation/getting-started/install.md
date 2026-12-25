@@ -2,7 +2,7 @@
 title: Installation
 description: "Run DocEnv on your own computer with Docker Compose, create the first admin account and keep your data safe."
 group: Getting started
-order: 2
+order: 3
 ---
 
 ## Before you start
@@ -11,6 +11,19 @@ order: 2
 > These steps are for private 0.1 testers with a source checkout. Try DocEnv with sample documents first.
 
 You need Docker with Compose v2, OpenSSL and a terminal with a POSIX shell. The database, API and web app all run in containers.
+
+### Server requirements
+
+| Item | What you need |
+| --- | --- |
+| Memory | 4 GB to install or upgrade |
+| Processor | 2 cores, x86-64 or ARM64 |
+| Disk | 5 GB free, plus room for your images and backups |
+
+Building the web app needs the memory. In our test the build failed with 2 GB and passed with 3 GB. Once running, DocEnv used about 300 MB with ten people writing in the same document.
+
+> [!TIP]
+> On a Mac or Windows computer, Docker Desktop has its own memory limit. Check it in Docker Desktop’s settings under **Resources**.
 
 ## Start DocEnv
 
@@ -76,6 +89,8 @@ Add these lines to `.env`, with your own address. The second one tells DocEnv th
 APP_ORIGIN=https://docs.example.com
 DOCENV_PROXY_HOPS=2
 ```
+
+See [Server settings](/docs/settings/) for every option.
 
 This is a working Nginx example. Change the address and the certificate paths.
 

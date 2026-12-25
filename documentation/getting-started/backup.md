@@ -2,7 +2,7 @@
 title: Backup and upgrades
 description: "Save a copy of your workspace, bring it back when something goes wrong and move safely to a new version."
 group: Getting started
-order: 3
+order: 5
 ---
 
 Run these commands on the server, from the DocEnv folder.

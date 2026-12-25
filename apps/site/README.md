@@ -36,7 +36,8 @@ search index from these files. Internal project decisions stay in docs/. See the
 Keep pictures in documentation/images and link them with a relative path, such as
 `![What it shows](../images/canvas.webp)`, so they also work on GitHub. Take them from
 a made-up workspace at 1200 × 675, save WebP at 1600 pixels wide and describe the
-picture in the brackets.
+picture in the brackets. The landing page uses canvas.webp and canvas-dark.webp, so
+replace both together.
 
 ## Contextual diagrams
 
