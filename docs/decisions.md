@@ -137,6 +137,8 @@ On 2026-11-22, D038–D042 record the local-first documentation workflow, and D0
 | D129 | Use frames as explorer groups with an optional flat list in both canvas and editor. | Preserve document identity and access when moving or removing frames. No separate folders. |
 | D130 | Ship committed HTTP/SSE changes, atomic operations, conflict protection and personal session undo/redo in 0.1. | Move live canvas presence, previews, temporary locks, following, minimap and advanced alignment to 0.2. Document collaboration remains on Yjs. |
 | D131 | Choose mobile-friendly editing (B) and canvas-first delivery (A). | Follow the [seven phases](project-canvas.md#implementation-order--option-a). Finish document deletion with Trash. Keep 0.2 refinements out of the beta. |
+| D132 | For 0.1, keep AI access and Git sync independent. AI access is Disabled, Read only or Direct, and new projects start as Read only. Git sync is enabled for every project. | Supersedes the default in D093 and applies D125 to 0.1. Existing project policies stay unchanged. AI policies and document overrides never block a sync or its preview. Defer the Integrations page, sync switch, CI credentials and per-repository authorization. |
+| D133 | Give personal tokens and SSH keys three permissions, granted per project: `docs:read`, `docs:write` and `sync:publish`. Publishing requires Edit membership and `sync:publish`. | Migrate once. Existing write credentials gain `sync:publish` only for projects that are Direct at that time. Read credentials and Read only projects gain nothing. Later AI policy changes never alter publishing permission. |
 
 ## Revision architecture
 
