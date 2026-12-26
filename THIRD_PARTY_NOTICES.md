@@ -2,7 +2,7 @@
 
 DocEnv uses the open source projects below. Each one keeps its own copyright and license. These projects do not sponsor or endorse DocEnv.
 
-This list covers the main libraries and the fonts. The packages they depend on have their own licenses, which are included when you install them. Review the complete list before distributing a packaged build.
+This list covers the main libraries and the fonts. The web app build adds the license texts of every bundled library at `/licenses/libraries.txt`, and the notices for Excalidraw and its fonts at `/licenses/notices.txt`. The API image keeps the license files of its packages.
 
 ## Excalidraw
 
@@ -49,7 +49,7 @@ Copyright (c) 2020 Excalidraw. [MIT License](#mit-license).
 
 ## Fonts copied from Excalidraw
 
-The web app build copies these fonts from the Excalidraw package.
+The web app build copies these fonts from the Excalidraw package. It leaves out Liberation Sans, which has a GPL license and is not offered in the editor.
 
 | Font | Copyright | License |
 | --- | --- | --- |
@@ -61,7 +61,6 @@ The web app build copies these fonts from the Excalidraw package.
 | Nunito | Copyright 2014 The Nunito Project Authors | OFL-1.1 |
 | Xiaolai | Copyright (c) 2020 LXGW | OFL-1.1 |
 | Comic Shanns | Copyright (c) 2018 Shannon Miwa, 2023 Jesus Gonzalez, 2023 Rodrigo Batista de Moraes, 2024 Fini Jastrow, 2024 Kyle Beechly | [MIT](#mit-license) |
-| Liberation Sans 1.05 | Digitized data (c) 2007 Ascender Corporation | [GPL-2.0 with font exceptions](https://github.com/liberationfonts/liberation-1.7-fonts/blob/master/License.txt) |
 
 ## Website fonts
 

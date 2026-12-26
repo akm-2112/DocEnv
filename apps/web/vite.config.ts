@@ -6,11 +6,14 @@ import { viteStaticCopy } from 'vite-plugin-static-copy'
 export default defineConfig({
   plugins: [react(), viteStaticCopy({
     targets: [{
-      src: fileURLToPath(new URL('./node_modules/@excalidraw/excalidraw/dist/prod/fonts', import.meta.url)),
+      // Liberation Sans has a GPL license, and the editor never offers it.
+      src: fileURLToPath(new URL('./node_modules/@excalidraw/excalidraw/dist/prod/fonts', import.meta.url)) + '/!(Liberation)',
       dest: 'excalidraw',
       rename: { stripBase: 5 },
     }],
   })],
+  // The license texts of every bundled library. public/licenses has the rest.
+  build: { license: { fileName: 'licenses/libraries.txt' } },
   server: {
     host: '127.0.0.1',
     port: 5173,

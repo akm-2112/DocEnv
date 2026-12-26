@@ -16,7 +16,7 @@ The first test of the product is whether a team can complete that handoff a seco
 - [x] Review all branches, tags, Git history, GitHub Actions logs and artifacts, issues, screenshots and sample data for private details. No credentials were found on 2026-12-26.
 - [ ] Decide whether public clones should keep the tracked `.docenv/config.json`. It holds a local address and two IDs, and no credentials.
 - [x] Confirm the copyright holder and add the MIT [LICENSE](LICENSE) file.
-- [ ] Ship license texts with the web image, and decide whether to keep the Liberation Sans font. See the [review findings](FEATURE_STATUS.md#release-review--claude).
+- [x] Ship license texts with the web image and leave out the Liberation Sans font.
 - [x] Write the [contributing](CONTRIBUTING.md) and [security](SECURITY.md) guides and draft the [release notes](RELEASE_NOTES.md).
 - [x] List the licenses of the packages DocEnv ships. This was an inventory, not legal advice.
 - [ ] Verify a clean installation, restore a backup on a fresh database, and document known limitations, supported systems and upgrade steps.
