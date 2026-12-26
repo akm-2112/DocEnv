@@ -2,6 +2,8 @@ module github.com/akm-2112/DocEnv/apps/cli
 
 go 1.25.0
 
+toolchain go1.27.5
+
 require (
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 	github.com/spf13/cobra v1.10.2
