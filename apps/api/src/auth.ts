@@ -46,7 +46,13 @@ export function registerAuth(app: FastifyInstance, database: Pool, config: AuthC
   })
 
   app.get('/auth/get-session', forwardAuth)
-  app.post('/auth/sign-in/email', forwardAuth)
+  app.post('/auth/sign-in/email', async (request, reply) => {
+    // Name the configured address, so a visitor at localhost or an old domain can fix it.
+    if (request.headers.origin && request.headers.origin !== config.origin) {
+      return reply.code(403).header('Cache-Control', 'no-store').send({ code: 'WRONG_ADDRESS', address: config.origin })
+    }
+    return forwardAuth(request, reply)
+  })
   app.post('/auth/sign-out', forwardAuth)
 
   // Pass the reply its headers and cookies. The caller decides what body to send.

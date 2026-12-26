@@ -66,6 +66,16 @@ test('a password change needs the current one and ends every other session', opt
   assert.equal((await db.query('SELECT count(*) FROM account WHERE password IS NOT NULL')).rows[0].count, '2')
 })
 
+test('signing in at another address names the right one', options, async t => {
+  const { app, credentials } = await fixture(t)
+  const signIn = origin => app.inject({ method: 'POST', url: '/auth/sign-in/email', headers: { origin }, payload: credentials })
+  const wrong = await signIn('http://other.example.test')
+  assert.equal(wrong.statusCode, 403)
+  assert.equal(wrong.json().code, 'WRONG_ADDRESS')
+  assert.equal(wrong.cookies.length, 0)
+  assert.equal((await signIn(wrong.json().address)).statusCode, 200)
+})
+
 test('signing out other devices keeps this one', options, async t => {
   const { send, login, editor, viewer, credentials } = await fixture(t)
   const [phone, laptop] = [await login(credentials), await login(credentials)]

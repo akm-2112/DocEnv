@@ -45,7 +45,8 @@ export function SessionGate() {
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
   const [invite, setInvite] = useState(readInvite)
-  const [creatingAccount, setCreatingAccount] = useState(false)
+  // Most people who open an invite are new here.
+  const [creatingAccount, setCreatingAccount] = useState(invite?.status === 'pending')
   const [reset, setReset] = useState(readReset)
   const [email, setEmail] = useState('')
   const projectId = /^\/projects\/([^/]+)\/?$/.exec(window.location.pathname)?.[1]
@@ -121,7 +122,12 @@ export function SessionGate() {
       })
       if (response.ok) retrySession()
       else if (response.status === 401) setMessage('Email or password is incorrect.')
-      else if (response.status === 403 && (await response.json().catch(() => null))?.code === 'ACCOUNT_DEACTIVATED') setMessage('This account is deactivated. Ask a workspace admin for access.')
+      else if (response.status === 403) {
+        const refused: { code?: string; address?: string } | null = await response.json().catch(() => null)
+        if (refused?.code === 'ACCOUNT_DEACTIVATED') setMessage('This account is deactivated. Ask a workspace admin for access.')
+        else if (refused?.code === 'WRONG_ADDRESS') setMessage(`Sign-in doesn’t work at this address. Open ${refused.address} instead.`)
+        else setMessage('Couldn’t sign in. Try again.')
+      }
       else if (response.status === 429) setMessage('Too many attempts. Wait a few seconds and try again.')
       else setMessage('Couldn’t sign in. Try again.')
     } catch {
@@ -217,6 +223,7 @@ export function SessionGate() {
       if (response.ok) {
         await markInviteAccepted(response)
       } else if (response.status === 401) {
+        setCreatingAccount(false)
         clearSession()
       } else if (response.status === 400) {
         setInvite({ status: 'invalid' })
@@ -294,12 +301,13 @@ export function SessionGate() {
         {session.status === 'signed-out' && invite?.status === 'pending' && creatingAccount && (
           <form className="state sign-in" onSubmit={createAccount}>
             <h1>Create your account</h1>
+            <p>You’re invited to a project. Create an account to join it.</p>
             <label>Name<input name="name" autoComplete="name" maxLength={120} required /></label>
             <label>Email<input name="email" type="email" autoComplete="username" maxLength={254} required /></label>
             <label>Password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
             <p>Use 12–128 characters.</p>
             <button type="submit" disabled={pending}>{pending ? 'Creating…' : 'Create account and join'}</button>{' '}
-            <button type="button" disabled={pending} onClick={() => showAccountForm(false)}>Sign in instead</button>
+            <button type="button" disabled={pending} onClick={() => showAccountForm(false)}>I already have an account</button>
           </form>
         )}
         {reset === null && session.status === 'signed-out' && !unusableInvite && !creatingAccount && (

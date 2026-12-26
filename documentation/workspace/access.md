@@ -21,7 +21,7 @@ A workspace admin creates the invitation.
 1. On the Projects page, open the project’s actions menu and choose **Members and invites**.
 1. Under **Invite someone new**, choose View or Edit, then **Generate invite link**.
 1. Copy the link and send it to your teammate. DocEnv does not send email.
-1. Your teammate opens it. Someone new to the workspace chooses **Create account** on that page.
+1. Your teammate opens it and creates an account, or chooses **I already have an account** to sign in.
 
 Each link works once and expires after seven days. Use **Revoke** to cancel an unused link, or **Replace** to cancel it and create a new one.
 

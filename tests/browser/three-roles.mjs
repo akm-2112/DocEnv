@@ -65,7 +65,6 @@ try {
   await step('an editor and a viewer join from invite links', async () => {
     for (const [page, name, role] of [[editor, 'Mya', 'edit'], [viewer, 'Zaw', 'view']]) {
       await page.goto((await api(admin, 'POST', project + '/invites', 201, { role })).url)
-      await page.getByRole('button', { name: 'Create account' }).click()
       await page.getByLabel('Name').fill(name)
       await page.getByLabel('Email').fill(name.toLowerCase() + '@example.test')
       await page.getByLabel('Password').fill(password)
