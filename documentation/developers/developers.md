@@ -39,14 +39,8 @@ docenv status
 docenv whoami
 ```
 
-> [!IMPORTANT]
-> When setup asks for the sync folder, type its name, such as `docs`. Pressing Enter skips it, and `docenv sync` can’t publish until you set one.
-
-Already skipped it? Add this to `.docenv/config.json`, with a comma after the entry before it.
-
-```json
-"sync": { "directory": "docs", "branch": "main", "includeReadme": false }
-```
+> [!TIP]
+> If your repository has a `docs` folder, press Enter to sync it, or type `skip`. To set a skipped folder later, run `docenv init` again.
 
 Setup also asks whether to add the [DocEnv skill](ai-agents.md#add-the-docenv-skill) and [writing standard](../workspace/writing-standard.md) for your agent. Press Enter for the recommended choice or pick **Skip**. Nothing is saved until you confirm at the end.
 

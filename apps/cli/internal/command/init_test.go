@@ -83,8 +83,10 @@ func TestInit(t *testing.T) {
 		t.Fatal("bad JSON preview")
 	}
 	invoke(false, "1\n\n", "--server", api.URL)
-	invoke(true, "1\n\n5\n\n", "--server", api.URL)
-	invoke(true, "1\n\n5\n", "--server", api.URL, "--dry-run")
+	invoke(true, "1\nskip\n5\n\n", "--server", api.URL)
+	if out := invoke(true, "1\n\n\n\n5\n", "--server", api.URL, "--dry-run"); !strings.Contains(out, `"directory": "docs"`) || !strings.Contains(out, `"branch": "main"`) {
+		t.Fatal("Enter did not select the docs folder")
+	}
 	invoke(false, "2\n../outside\nmain\nn\n5\ny\n", "--server", api.URL)
 	if _, err := os.Stat(filepath.Join(root, ".docenv")); !os.IsNotExist(err) {
 		t.Fatal("created files without confirmation")
@@ -170,6 +172,34 @@ func TestInit(t *testing.T) {
 	}
 	if _, err := os.Stat(".docenv/standard.md"); !os.IsNotExist(err) {
 		t.Fatal("a piped script installed extra files")
+	}
+	// Setup without a sync folder can be finished by running it again.
+	deferred, err := os.ReadFile(config.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir("docs", 0755); err != nil {
+		t.Fatal(err)
+	}
+	for _, input := range []string{"skip\n", "\n\n\nn\n"} {
+		invoke(true, input)
+	}
+	invoke(true, "\n\n\n", "--dry-run")
+	invoke(true, "", "--json")
+	if now, err := os.ReadFile(config.Path); err != nil || !bytes.Equal(now, deferred) {
+		t.Fatal("changed settings without confirmation")
+	}
+	before, err := config.Load(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	invoke(true, "\n\n\ny\n")
+	finished, err := config.Load(".")
+	if err != nil || finished.Sync == nil || finished.Sync.Directory != "docs" || finished.RepositoryID != before.RepositoryID {
+		t.Fatal("did not add sync settings")
+	}
+	if err := finished.Replace(".", *before); err == nil {
+		t.Fatal("replaced settings that changed during review")
 	}
 	if err := os.Chdir(nested); err != nil {
 		t.Fatal(err)

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 )
 
 // New assigns an opaque repository ID once. Sharing the resulting file via
@@ -51,24 +52,59 @@ func (c Config) Create(root string) error {
 	if !info.IsDir() {
 		return errors.New("expected a local .docenv directory")
 	}
-	tmp, err := os.CreateTemp(dir, ".init-*")
+	tmp, err := stage(dir, data)
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
-	_, writeErr := tmp.Write(data)
-	closeErr := tmp.Close()
-	if writeErr != nil {
-		return writeErr
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	if err := os.Link(tmp.Name(), filepath.Join(root, Path)); err != nil {
+	defer os.Remove(tmp)
+	if err := os.Link(tmp, filepath.Join(root, Path)); err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return errors.New("configuration already exists. Run docenv status to inspect it")
 		}
 		return err
 	}
 	return nil
+}
+
+// Replace updates the file only if it still holds the reviewed settings.
+func (c Config) Replace(root string, reviewed Config) error {
+	data, err := c.Preview()
+	if err != nil {
+		return err
+	}
+	file := filepath.Join(root, Path)
+	info, err := os.Lstat(file)
+	if err != nil {
+		return err
+	}
+	tmp, err := stage(filepath.Dir(file), data)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp)
+	if err := os.Chmod(tmp, info.Mode().Perm()); err != nil {
+		return err
+	}
+	current, err := Load(root)
+	if err != nil {
+		return err
+	}
+	if current == nil || !reflect.DeepEqual(*current, reviewed) {
+		return errors.New("configuration changed during review. Run docenv init again")
+	}
+	return os.Rename(tmp, file)
+}
+
+// stage writes the complete file beside its destination.
+func stage(dir string, data []byte) (string, error) {
+	tmp, err := os.CreateTemp(dir, ".init-*")
+	if err != nil {
+		return "", err
+	}
+	_, writeErr := tmp.Write(data)
+	if err := errors.Join(writeErr, tmp.Close()); err != nil {
+		os.Remove(tmp.Name())
+		return "", err
+	}
+	return tmp.Name(), nil
 }

@@ -59,7 +59,7 @@ Agents start with read access. An agent can update a section only when all of th
 > [!IMPORTANT]
 > The agent changes one section at a time. If anyone edited the document since the agent read it, DocEnv rejects the update and the agent must read it again. Each successful update creates a [revision](../workspace/history.md) you can compare and restore.
 
-To keep agents out of a project completely, a workspace admin can set **AI permissions** to **Disabled**. This also stops people from reading documents through the CLI, which then shows an HTTP 403 error. [Git sync](git-sync.md) and editing in the browser still work.
+To keep agents out of a project completely, a workspace admin can set **AI permissions** to **Disabled**. This also stops people from reading documents through the CLI, which then says that AI access is off. [Git sync](git-sync.md) and editing in the browser still work.
 
 Agents cannot change a document synced from Git through DocEnv. Ask them to edit the Markdown file, then [sync it](git-sync.md).
 

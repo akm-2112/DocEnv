@@ -82,6 +82,9 @@ func (s setup) run(cmd *cobra.Command) error {
 		if len(changes) > 0 {
 			return s.existingAgents(root, p, changes)
 		}
+		if existing.Sync == nil && !s.asJSON && !piped(cmd.InOrStdin()) {
+			return s.addSync(root, p, *existing)
+		}
 		if !s.asJSON {
 			fmt.Fprintln(out, "Already configured. No files changed.")
 		}
@@ -293,13 +296,56 @@ func (p prompt) chooseProject(projects []auth.Project, id string) (auth.Project,
 	}
 }
 
-func (p prompt) syncSettings(root string) (*config.Sync, error) {
-	if info, err := os.Lstat(filepath.Join(root, "docs")); err == nil && info.IsDir() {
-		fmt.Fprintln(p.out, "Found docs/. Enter docs to select it.")
+// Setup can be finished later, so a repository connected without a sync folder
+// gets the question again.
+func (s setup) addSync(root string, p prompt, current config.Config) error {
+	fmt.Fprintln(p.out, "Already configured, but no sync folder is set.")
+	sync, err := p.syncSettings(root)
+	if err != nil {
+		return err
 	}
-	dir, err := p.ask("Sync folder relative to the repository [Enter to defer]: ")
-	if err != nil || dir == "" {
+	if sync == nil {
+		_, err = fmt.Fprintln(p.out, "No files changed.")
+		return err
+	}
+	updated := current
+	updated.Sync = sync
+	preview, err := updated.Preview()
+	if err != nil {
+		return err
+	}
+	if _, err := fmt.Fprintf(p.out, "\nPreview of %s\n%s\nNo documents will be uploaded.\n", config.Path, preview); err != nil || s.dryRun {
+		return err
+	}
+	answer, err := p.ask("Update " + config.Path + "? [y/N] ")
+	if err != nil {
+		return err
+	}
+	if !yes(answer) {
+		_, err = fmt.Fprintln(p.out, "Cancelled. No files changed.")
+		return err
+	}
+	if err := updated.Replace(root, current); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(p.out, "Updated %s. Run docenv sync --dry-run to preview.\n", config.Path)
+	return err
+}
+
+func (p prompt) syncSettings(root string) (*config.Sync, error) {
+	label, found := "Sync folder relative to the repository [Enter to defer]: ", ""
+	if info, err := os.Lstat(filepath.Join(root, "docs")); err == nil && info.IsDir() {
+		label, found = "Sync folder relative to the repository, or skip [docs]: ", "docs"
+	}
+	dir, err := p.ask(label)
+	if err != nil {
 		return nil, err
+	}
+	if dir == "" {
+		dir = found
+	}
+	if dir == "" || strings.EqualFold(dir, "skip") {
+		return nil, nil
 	}
 	branch, err := p.ask("Sync branch [main]: ")
 	if err != nil {

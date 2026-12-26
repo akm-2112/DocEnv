@@ -115,6 +115,11 @@ func request(req *http.Request, limit int64, result any) error {
 		}
 	}
 	switch res.StatusCode {
+	case http.StatusForbidden:
+		if strings.Contains(req.URL.Path, "/api/projects/") && !strings.Contains(req.URL.Path, "/repositories/") {
+			return errors.New("AI access is off for this project or credential. Ask a workspace admin to check AI permissions, and check your token’s AI access")
+		}
+		return errors.New("DocEnv refused this request. Check your access and the web URL")
 	case http.StatusConflict:
 		return errors.New("document changed. Stop and ask for a fresh passage handoff")
 	case http.StatusUnauthorized:

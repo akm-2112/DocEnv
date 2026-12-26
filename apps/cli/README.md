@@ -38,7 +38,7 @@ Run the built executable from anywhere inside the Git worktree you want to conne
 Omit `--server` to enter the web URL interactively. Setup reuses your saved login. If you have no login for that server, a terminal prompts for a personal token with typing hidden. If a saved token has expired or been revoked, run `login --server <url>` to replace it.
 
 1. Pick a numbered project. Each row shows the project name, token access and ID. Two projects can have the same name.
-2. Press Enter to defer sync, or enter a folder such as `docs`. If you choose a folder, confirm the branch (default `main`) and whether to include the root README (default No). The preview uses these settings. Setup never uploads documents.
+2. Choose the sync folder. If the repository has a `docs` folder, Enter selects it and `skip` defers sync. Otherwise Enter defers it, and running `init` again asks once more. If you choose a folder, confirm the branch (default `main`) and whether to include the root README (default No). The preview uses these settings. Setup never uploads documents.
 3. Review the exact JSON for `.docenv/config.json`. A dry run ends here. To save, run `./bin/docenv init` and type `y` at the final prompt. Pressing Enter cancels. If you supplied a new login, confirmation also saves it to the OS credential store.
 4. Run `./bin/docenv status` for local settings and `./bin/docenv whoami` for the current server identity. Neither command needs a URL once the mapping exists.
 

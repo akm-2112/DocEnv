@@ -75,6 +75,8 @@ func TestDocuments(t *testing.T) {
 			fmt.Fprint(w, `{"documentId":"d","liveVersion":"7","section":{"id":"s","title":"Two","parentId":"h","level":3},"body":[{"type":"paragraph","content":[{"type":"text","text":"Only this"}]}],"openStart":0,"openEnd":0}`)
 		case "GET " + base + "/documents/d/content":
 			fmt.Fprintf(w, `{"version":3,"content":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"\u001bHello %s","marks":[{"type":"bold"}]}]}]}}`, token)
+		case "GET " + base + "/documents/disabled/content":
+			http.Error(w, token, 403)
 		case "GET " + base + "/documents/missing/content":
 			http.Error(w, token, 404)
 		default:
@@ -135,6 +137,7 @@ func TestDocuments(t *testing.T) {
 		{"read d --outline --json", `"liveVersion":"7"`, false},
 		{"read d --section s", "Only this", false},
 		{"read d --section s --json", `"parentId":"h"`, false},
+		{"read disabled", "AI access is off", true},
 		{"read missing", "outside your access", true},
 		{"read ../d", "invalid document", true},
 		{"read d --section ../s", "invalid section", true},
