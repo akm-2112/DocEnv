@@ -46,7 +46,7 @@ For a drawing or a flowchart, see [Diagrams](/docs/diagrams/).
 When two editors work together, live cursors show who is writing where. Undo applies to your own edits.
 
 > [!WARNING]
-> Wait for the document to finish saving before you close or reload the tab. Unsaved edits live only in that tab.
+> Wait for the document to finish saving before you close or reload the tab. Unsaved edits live only in that tab. Your browser asks before you leave with unsaved work.
 
 ## Move Markdown in and out
 

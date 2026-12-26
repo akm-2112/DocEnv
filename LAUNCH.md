@@ -14,17 +14,21 @@ The first test of the product is whether a team can complete that handoff a seco
 - [ ] Record a 60-second demo using fictional data. Start with an API response, change one field in Markdown, commit, run `docenv sync --dry-run` then `docenv sync`, refresh the same document URL and show revision history. Show a native editable guide separately.
 - [ ] Discuss the founder’s landing page ideas before deciding on design, interactions or hosting. Plan a verified install link, repository link and demo with fictional data. Keep the public website independent of private DocEnv installations.
 - [ ] Review all branches, tags, Git history, GitHub Actions logs and artifacts, issues, screenshots and sample data for private details. Check the tracked local mapping at `.docenv/config.json`. Prepare a neutral example for public clones. Rotate any exposed credentials and address history before publication.
-- [ ] Confirm the rights holder, add the MIT LICENSE file, review dependency licenses, and supply CONTRIBUTING and SECURITY guides with a private reporting channel.
+- [ ] Confirm the copyright holder and add the MIT LICENSE file.
+- [ ] Ship license texts with the web image, and decide whether to keep the Liberation Sans font. See the [review findings](FEATURE_STATUS.md#release-review--claude).
+- [x] Write the [contributing](CONTRIBUTING.md) and [security](SECURITY.md) guides and draft the [release notes](RELEASE_NOTES.md).
+- [x] List the licenses of the packages DocEnv ships. This was an inventory, not legal advice.
 - [ ] Verify a clean installation, restore a backup on a fresh database, and document known limitations, supported systems and upgrade steps.
 
 ## When the maintainer approves public release
 
 1. Review the final default branch and all public-facing materials. Follow [GitHub's visibility instructions](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility) in repository Settings → General → Danger Zone → Change visibility. Check the repository as a signed-out visitor.
-2. [Publish the images](docs/self-hosting.md#publish-the-images) and make both packages public. Then remove the “not published yet” notes from the README, [installation](documentation/getting-started/install.md) and [backup](documentation/getting-started/backup.md) guides.
-3. Publish the tested 0.1 beta, marked as a pre-release on GitHub, with its tag, release notes and verified installation instructions. Deploy the landing page. Link GitHub Issues from the troubleshooting guide. Link the README and GitHub About section to the site and the site back to the working quickstart.
-4. Share a demo with software houses and developer communities you know. Ask for installation feedback. Publish a short founder story on LinkedIn and a technical walkthrough on DEV or a personal blog.
-5. Once strangers can run it, consider [Show HN](https://news.ycombinator.com/showhn.html) with a direct link to the runnable project. Check each community's posting rules before sharing. Answer questions and publish fixes.
-6. Track successful installs, first document shares, second syncs and teams still using it after a week through voluntary feedback. Publish a short changelog addressing the most common blockers.
+2. Turn on private vulnerability reporting in repository Settings, under the security settings. [SECURITY.md](SECURITY.md) depends on it.
+3. [Publish the images](docs/self-hosting.md#publish-the-images) and make both packages public. Then remove the “not published yet” notes from the README, [installation](documentation/getting-started/install.md) and [backup](documentation/getting-started/backup.md) guides.
+4. Publish the tested 0.1 beta, marked as a pre-release on GitHub, with its tag, the finished [release notes](RELEASE_NOTES.md) and verified installation instructions. Deploy the landing page. Link GitHub Issues from the troubleshooting guide. Link the README and GitHub About section to the site and the site back to the working quickstart.
+5. Share a demo with software houses and developer communities you know. Ask for installation feedback. Publish a short founder story on LinkedIn and a technical walkthrough on DEV or a personal blog.
+6. Once strangers can run it, consider [Show HN](https://news.ycombinator.com/showhn.html) with a direct link to the runnable project. Check each community's posting rules before sharing. Answer questions and publish fixes.
+7. Track successful installs, first document shares, second syncs and teams still using it after a week through voluntary feedback. Publish a short changelog addressing the most common blockers.
 
 ## Draft announcement for launch day
 

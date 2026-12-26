@@ -24,7 +24,7 @@ Use the **Undo** and **Redo** buttons to step through your own moves, resizes an
 
 Choose **Rectangle**, **Ellipse** or **Text**, then click the canvas or drag to set the size. Hold Shift for a square or a circle.
 
-Double-click a shape to add a label. Press Escape or click away to save it. Select a shape to change its color, fill, line, text size and alignment, or press Delete to remove it.
+Double-click a shape to add a label. Press Escape or click away to save it. A shape grows taller to fit its label. Select a shape to change its color, fill, line, text size and alignment, or press Delete to remove it.
 
 When items overlap, select one and choose **Arrange** to bring it forward or send it back. A filled shape drawn around other items starts behind them.
 

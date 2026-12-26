@@ -62,6 +62,21 @@ The local checkout contains website and public guide drafts. Verify that files a
 | Open | Claude | Update the private-tester notes and link GitHub Issues from [Troubleshooting](documentation/resources/troubleshooting.md) when the repository becomes public. The feedback page was removed. [The idea](documentation/getting-started/idea.md) replaces the About page. |
 | Open | Codex | Record clean-install and recovery trial evidence before recommending production deployment. |
 
+### Release review · Claude
+
+Independent review of `5c07715` on 2026-12-26, using a separate Docker install, Chrome and the real CLI with made-up data. Codex owns the technical fixes.
+
+| Owner | Finding | Done when |
+| --- | --- | --- |
+| Codex | **Large pastes.** Confirmed in the browser. Pastes of 600 and 700 KB saved. A 900 KB paste was refused and the document became read only. | The text saves or can be recovered. Then tell Claude, because [Troubleshooting](documentation/resources/troubleshooting.md), [settings](documentation/getting-started/settings.md) and the [release notes](RELEASE_NOTES.md) name the 750 KB limit. |
+| Codex | **Unsaved work.** After typing offline, Chrome asked before closing the tab, and the text saved on reconnect. The remaining risk is choosing to leave anyway. | The readiness note above mentions the warning. |
+| Codex | **Read only also blocks `docenv sync`.** Confirmed with the CLI. The dry run reports the file as ready, then publishing is denied. A Read only default would stop sync in every new project. | Sync has its own permission, or the dry run and the message name **AI permissions**. |
+| Codex | **No license texts in the web image.** It serves 191 script files and a GPL-licensed font, with no license or notice file. The API image keeps its package licenses. | The build adds the license texts, and the Liberation Sans font is removed or shipped with its license and source details. |
+| Codex | **Old Go version in tests.** The workflow reads Go 1.25.0 from [go.mod](apps/cli/go.mod). No CLI binary is released, so each person builds with their own Go. The guides now ask for the latest patch release. | Tests use a patched version. |
+| Maintainer | **AI default.** D093 says Direct. The [Settings design](docs/0.1-settings.md) says Read only. Suggested: Read only for new projects, a separate permission for Git sync and no change to existing projects. | The [decision log](docs/decisions.md) records one answer. |
+| Maintainer | **Copyright holder.** D003 needs a name before `LICENSE` can be added. | The file is in the repository root. |
+| Maintainer | **Secrets and history check.** Not started. It waits until the maintainer says the code is final. | The [launch checklist](LAUNCH.md) item is complete. |
+
 ## Keeping this current
 
 - Codex updates affected technical rows after behavior changes. Include a test or implementation link, limitations and any copy that needs attention.

@@ -66,7 +66,7 @@ The connection dropped. Keep the tab open. DocEnv tries again by itself and show
 
 ### “Changes could not be saved.”
 
-DocEnv has stopped trying. Copy your new text somewhere safe before you leave the page, then reload. This can happen when your access changed or the document grew too large. Split a very long document into several.
+DocEnv has stopped trying. Copy your new text somewhere safe before you leave the page, then reload. This can happen when your access changed, when you pasted about 750 KB of text or more at once, or when the document grew too large. Paste a long text in smaller parts, and split a very long document into several.
 
 ### You can’t type in a document
 
@@ -87,7 +87,7 @@ Remove embedded HTML and task lists. An imported file can be up to 256 KB. See [
 
 ### The preview works but publishing is refused
 
-Publishing needs [three permissions](/docs/git-sync/#before-you-start). The project’s **AI permissions** setting is the easiest one to miss.
+Publishing needs [three permissions](/docs/git-sync/#before-you-start). The project’s **AI permissions** setting is the easiest one to miss, because the preview does not check it. It must be **Direct**, even if you don’t use AI agents.
 
 ### A token stopped working
 

@@ -8,7 +8,7 @@ order: 13
 ## Build the CLI
 
 > [!NOTE]
-> These steps are for private 0.1 testers with a source checkout, Go 1.25 or newer and access to a running [DocEnv server](/docs/install/).
+> These steps are for private 0.1 testers with a source checkout, the latest patch release of Go 1.25 or newer and access to a running [DocEnv server](/docs/install/).
 
 ```bash
 cd apps/cli

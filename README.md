@@ -39,7 +39,7 @@ You run DocEnv on your own server, with your documents in PostgreSQL.
 
 ## Try it locally
 
-You need Docker with Compose v2 and OpenSSL. The CLI also needs Go 1.25 or newer.
+You need Docker with Compose v2 and OpenSSL. The CLI also needs the latest patch release of Go 1.25 or newer.
 
 ```sh
 ./scripts/init-env.sh                  # create the secrets once
@@ -72,9 +72,9 @@ This setup is for evaluation with sample documents. [Back it up](documentation/g
 | `docs` | Product decisions and design notes |
 | `prototype` | The original canvas and editor experiment |
 
-## License
+## License, security and contributing
 
-DocEnv will be released under the MIT license. The `LICENSE` file will be added before the 0.1 beta. Documents you create or upload remain separate from the software license.
+DocEnv will be released under the MIT license. The `LICENSE` file will be added before the 0.1 beta. Report a security problem [privately](SECURITY.md), and read [how to contribute](CONTRIBUTING.md) before you open a pull request. Documents you create or upload remain separate from the software license.
 
 ## Built with
 

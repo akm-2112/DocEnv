@@ -26,7 +26,26 @@ Copyright (c) 2020 Excalidraw. [MIT License](#mit-license).
 | [Zod](https://github.com/colinhacks/zod) | Copyright (c) 2025 Colin McDonnell | MIT |
 | [sharp](https://github.com/lovell/sharp) | Lovell Fuller and contributors | Apache-2.0 |
 
-The Go CLI dependencies are listed in [go.mod](apps/cli/go.mod).
+## Libraries with other licenses
+
+| Project | Where DocEnv uses it | License |
+| --- | --- | --- |
+| [ELK for JavaScript](https://github.com/kieler/elkjs) | Diagram layout in the web app | EPL-2.0 or GPL-3.0-or-later |
+| [DOMPurify](https://github.com/cure53/DOMPurify) | Cleaning diagram output in the web app | MPL-2.0 or Apache-2.0 |
+| [pako](https://github.com/nodeca/pako) | Compression in the web app | MIT and Zlib |
+| [libvips](https://github.com/lovell/sharp-libvips) and the libraries it includes | Image processing in the API | LGPL-3.0-or-later and others |
+
+## Command line tool
+
+| Project | Copyright | License |
+| --- | --- | --- |
+| [Cobra](https://github.com/spf13/cobra) | The Cobra authors | Apache-2.0 |
+| [pflag](https://github.com/spf13/pflag) | Copyright (c) 2012 Alex Ogier, Copyright (c) 2012 The Go Authors | BSD-3-Clause |
+| [goldmark](https://github.com/yuin/goldmark) | Copyright (c) 2019 Yusuke Inuzuka | MIT |
+| [go-keyring](https://github.com/zalando/go-keyring) | Copyright (c) 2016 Zalando SE | MIT |
+| [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk) | The MCP Go SDK authors | [Apache-2.0 and MIT](https://github.com/modelcontextprotocol/go-sdk/blob/main/LICENSE) |
+
+[go.mod](apps/cli/go.mod) lists every module, including the Go project’s own libraries.
 
 ## Fonts copied from Excalidraw
 

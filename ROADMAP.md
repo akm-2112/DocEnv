@@ -35,11 +35,13 @@ The scope is frozen. A new feature joins 0.1 only if a team cannot install, use 
 - [x] Change or remove a teammate’s access, and deactivate an account.
 - [x] Recover an account after a forgotten password.
 - [x] Delete documents to Trash and restore them.
-- [ ] Turn AI access off for a project, and record basic administrative events in the server logs.
+- [ ] Choose Disabled, Read only or Direct AI access for each project.
+- [x] Record role, access and password recovery events in the server logs.
 
 ### Safe to install and use
 
 - [x] Provide manual backup and restore commands. Rehearse an upgrade and a recovery.
+- [ ] Save large pastes, or help people recover them.
 - [ ] Test remote HTTPS and an installation by another team.
 - [ ] Run the two-person trial on a clean installation. Verify permissions, token revocation, reconnect, history, synced ownership, conflict handling and recovery.
 - [x] Run the tests automatically on every change.

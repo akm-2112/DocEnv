@@ -49,6 +49,7 @@ These are part of DocEnv 0.1 and have no setting.
 | Token or SSH key | 30 days unless you choose otherwise, up to 365 |
 | Document and project names | 120 characters |
 | Uploaded image | 8 MiB |
+| Text pasted at once | About 750 KB |
 | Mermaid diagram | 16,000 characters, 50 for each synced file |
 | Search results | The first 50 matches |
 | Trash | Deleted forever after 30 days |
