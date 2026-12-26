@@ -10,18 +10,23 @@ import (
 	"github.com/akm-2112/DocEnv/apps/cli/internal/docsync"
 )
 
-func (d Documents) Sources(ctx context.Context, repositoryID string) ([]docsync.Source, error) {
+type RepositoryPreview struct {
+	Sources    []docsync.Source
+	CanPublish bool
+}
+
+func (d Documents) Sources(ctx context.Context, repositoryID string) (RepositoryPreview, error) {
 	if !identifier.MatchString(repositoryID) {
-		return nil, errors.New("invalid repository ID")
+		return RepositoryPreview{}, errors.New("invalid repository ID")
 	}
-	var result struct{ Sources []docsync.Source }
+	var result RepositoryPreview
 	if err := d.server.get(ctx, d.token, d.path+"/repositories/"+repositoryID+"/sources", 16<<20, &result); err != nil {
-		return nil, err
+		return RepositoryPreview{}, err
 	}
 	if result.Sources == nil {
-		return nil, errors.New("missing repository source metadata")
+		return RepositoryPreview{}, errors.New("missing repository source metadata")
 	}
-	return result.Sources, nil
+	return result, nil
 }
 
 func (d Documents) Publish(ctx context.Context, repositoryID string, p docsync.Publication) (docsync.Receipt, error) {

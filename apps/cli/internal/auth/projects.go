@@ -27,7 +27,7 @@ func (s Server) Projects(ctx context.Context, token string) ([]Project, error) {
 	seen := map[string]bool{}
 	for _, p := range result.Projects {
 		if strings.TrimSpace(p.Name) == "" || p.ID == "" || seen[p.ID] ||
-			(p.Access != "read" && p.Access != "write") ||
+			(p.Access != "read" && p.Access != "write" && p.Access != "disabled") ||
 			strings.IndexFunc(p.Name+p.ID, unicode.IsControl) >= 0 ||
 			strings.Contains(p.Name+p.ID, token) {
 			return nil, errors.New("invalid project in DocEnv response")

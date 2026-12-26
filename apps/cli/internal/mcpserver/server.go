@@ -71,7 +71,7 @@ func (w workspace) projects(ctx context.Context, _ struct{}) (any, error) {
 	}
 	visible := []auth.Project{}
 	for _, p := range projects {
-		if w.allowed(p.ID) {
+		if w.allowed(p.ID) && p.Access != "disabled" {
 			if p.ID != w.primary {
 				p.Access = "read"
 			}

@@ -164,7 +164,7 @@ func (s setup) run(cmd *cobra.Command) error {
 			Files      []agents.Change `json:"files,omitempty"`
 		}{root, false, c, selected, changes})
 	}
-	if _, err := fmt.Fprintf(out, "\nProject: %s (%s)\nPreview of %s\n%s\nNo documents will be uploaded.\n", selected.Name, selected.Access, config.Path, preview); err != nil {
+	if _, err := fmt.Fprintf(out, "\nProject: %s (AI %s)\nPreview of %s\n%s\nNo documents will be uploaded.\n", selected.Name, selected.Access, config.Path, preview); err != nil {
 		return err
 	}
 	if len(changes) > 0 {
@@ -278,7 +278,7 @@ func (p prompt) chooseProject(projects []auth.Project, id string) (auth.Project,
 	}
 	fmt.Fprintln(p.out, "\nAvailable projects")
 	for i, project := range projects {
-		fmt.Fprintf(p.out, "  %d. %s  [%s]  %s\n", i+1, project.Name, project.Access, project.ID)
+		fmt.Fprintf(p.out, "  %d. %s  [AI %s]  %s\n", i+1, project.Name, project.Access, project.ID)
 	}
 	for {
 		line, err := p.ask("Select project number: ")

@@ -39,19 +39,22 @@ func newSync() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			sources, err := docs.Sources(cmd.Context(), c.RepositoryID)
+			preview, err := docs.Sources(cmd.Context(), c.RepositoryID)
 			if err != nil {
 				return err
 			}
-			plan, err := docsync.Preview(cmd.Context(), root, c.Sync, working, sources)
+			plan, err := docsync.Preview(cmd.Context(), root, c.Sync, working, preview.Sources)
 			if err != nil {
 				return err
 			}
 			var failed error
 			mode := "Dry run"
+			if !dry && !preview.CanPublish {
+				return errors.New("preview only: publishing requires project Edit access and sync:publish on this credential")
+			}
 			if !dry {
 				mode = "Sync"
-				failed = plan.Publish(cmd.Context(), root, sources, func(ctx context.Context, p docsync.Publication) (docsync.Receipt, error) {
+				failed = plan.Publish(cmd.Context(), root, preview.Sources, func(ctx context.Context, p docsync.Publication) (docsync.Receipt, error) {
 					return docs.Publish(ctx, c.RepositoryID, p)
 				})
 			}
@@ -60,13 +63,23 @@ func newSync() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if asJSON {
-				return errors.Join(json.NewEncoder(out).Encode(plan), failed)
+				return errors.Join(json.NewEncoder(out).Encode(struct {
+					docsync.Plan
+					CanPublish bool `json:"canPublish"`
+				}{plan, preview.CanPublish}), failed)
 			}
 			source := "working tree"
 			if !working {
 				source = "HEAD " + plan.Commit
 			}
 			fmt.Fprintf(out, "%s · %s · %q\n", mode, source, plan.Directory+"/")
+			if dry {
+				if preview.CanPublish {
+					fmt.Fprintln(out, "Publish permission granted.")
+				} else {
+					fmt.Fprintln(out, "Preview only. Publishing requires Edit access and sync:publish.")
+				}
+			}
 			if plan.InferredDirectory {
 				fmt.Fprintln(out, "Sync is unconfigured. Using docs/ for this preview only.")
 			}

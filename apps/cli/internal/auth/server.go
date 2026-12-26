@@ -92,7 +92,7 @@ func request(req *http.Request, limit int64, result any) error {
 		case 409:
 			return docsync.FileError("this document changed or is protected. Preview again")
 		case 403:
-			return docsync.FileError("sync denied. Check project Edit access, write scope and policy")
+			return docsync.FileError("sync denied. Check project Edit access and sync:publish")
 		case 422:
 			return docsync.RejectedMarkdown
 		case 400:
