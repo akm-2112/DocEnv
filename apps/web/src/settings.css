@@ -19,3 +19,9 @@
   .settings-layout { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   .settings-layout > nav { flex-direction: row; overflow-x: auto; padding: 0.5rem 0.75rem; border-inline-end: 0; border-bottom: 1px solid var(--border-subtle); }
 }
+
+.ai-settings .credential-row { flex-wrap: wrap; }
+.credential-row > div { display: grid; gap: .4rem; }
+.credential-row select { max-width: 100%; }
+.credential-row > div label { display: flex; align-items: center; gap: .4rem; }
+.credential-row label input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; }

@@ -41,6 +41,7 @@ function HandoffDialog({ selection, title, url, onClose }: {
     const controller = new AbortController()
     async function load() {
       const response = await fetch(url + '/passage?from=' + from + '&to=' + to, { signal: controller.signal })
+      if (response.status === 403) return setError('Agent handoff is unavailable. Check the project AI policy and your access.')
       if (!response.ok) throw new Error()
       const data: Passage = await response.json()
       if (data.text !== text || data.from !== from || data.to !== to) throw new Error()

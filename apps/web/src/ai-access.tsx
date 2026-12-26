@@ -11,7 +11,7 @@ type Project = { id: string; name: string; canEdit: boolean }
 type Token = {
   id: string
   name: string
-  projects: { projectId: string; scope: 'read' | 'write' }[]
+  projects: { projectId: string; scope: 'none' | 'read' | 'write'; publish: boolean }[]
   expiresAt: string
   expired: boolean
   lastUsedAt: string | null
@@ -53,6 +53,7 @@ export function DeveloperPage({ userId, busy, setBusy, secret, setSecret, onSess
   const ssh = creating === 'ssh'
   const [copied, setCopied] = useState(false)
   const [scopes, setScopes] = useState<Record<string, string>>({})
+  const [publish, setPublish] = useState<Record<string, boolean>>({})
   const selected = projects.filter(project => scopes[project.id])
 
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -71,7 +72,7 @@ export function DeveloperPage({ userId, busy, setBusy, secret, setSecret, onSess
         body: JSON.stringify({
           publicKey: ssh ? 'ssh-ed25519 ' + key.split(/\s+/)[1] : undefined,
           name: form.get('name'), days: Number(form.get('days')),
-          projects: selected.map(({ id }) => ({ projectId: id, scope: scopes[id] })),
+          projects: selected.map(({ id }) => ({ projectId: id, scope: scopes[id], publish: !!publish[id] })),
         }),
       })
       if (response.status === 401) return onSessionExpired()
@@ -125,16 +126,28 @@ export function DeveloperPage({ userId, busy, setBusy, secret, setSecret, onSess
       </select></label>
       <div>
         <strong>Project access</strong>
-        <p>Choose at least one project. Write access lets agents update sections directly where the AI policy allows it.</p>
+        <p>Each selected project allows Git preview. Choose agent access separately from publishing. Publishing applies to all repositories in the project.</p>
         <div className="ai-list">
-          {projects.map(project => <label className="ai-row" key={project.id}>
+          {projects.map(project => <div className="ai-row credential-row" key={project.id}>
             <span>{project.name}</span>
-            <select disabled={busy} value={scopes[project.id] || ''} onChange={event => setScopes({ ...scopes, [project.id]: event.target.value })}>
-              <option value="">No access</option>
-              <option value="read">Read only</option>
-              {project.canEdit && <option value="write">Read and write</option>}
-            </select>
-          </label>)}
+            <div>
+              <select aria-label={'Access for ' + project.name} disabled={busy} value={scopes[project.id] || ''} onChange={event => {
+                const scope = event.target.value
+                setScopes({ ...scopes, [project.id]: scope })
+                if (!scope) setPublish({ ...publish, [project.id]: false })
+              }}>
+                <option value="">No access</option>
+                <option value="none">Git only</option>
+                <option value="read">AI read</option>
+                {project.canEdit && <option value="write">AI read and write</option>}
+              </select>
+              {project.canEdit && scopes[project.id] && <label>
+                <input type="checkbox" aria-label={'Publish for ' + project.name} disabled={busy}
+                  checked={!!publish[project.id]} onChange={event => setPublish({ ...publish, [project.id]: event.target.checked })} />
+                Publish from Git
+              </label>}
+            </div>
+          </div>)}
         </div>
       </div>
       <footer>
@@ -150,7 +163,7 @@ export function DeveloperPage({ userId, busy, setBusy, secret, setSecret, onSess
             {token.fingerprint && <small>SSH · {token.fingerprint}</small>}
             <small>{token.expired ? 'Expired' : 'Expires'} {day(token.expiresAt)} · {token.lastUsedAt ? `Last used ${day(token.lastUsedAt)}` : 'Never used'}</small>
             {token.projects.map(item => <small key={item.projectId}>
-              {projects.find(p => p.id === item.projectId)?.name ?? 'Unavailable project'} · {item.scope === 'write' ? 'Read and write' : 'Read only'}
+              {projects.find(p => p.id === item.projectId)?.name ?? 'Unavailable project'} · {item.scope === 'write' ? 'AI read and write' : item.scope === 'read' ? 'AI read' : 'No AI access'} · {item.publish ? 'Git publish' : 'Git preview only'}
             </small>)}
           </span>
           <CanvasAction icon="trash" label={'Revoke ' + token.name} disabled={busy} onClick={() => revoke(token)} />
@@ -158,9 +171,9 @@ export function DeveloperPage({ userId, busy, setBusy, secret, setSecret, onSess
       </div>
       <footer>
         <button disabled={!projects.length || busy}
-          onClick={() => { setCreating('ssh'); setScopes({}); setError('') }}>Add SSH key</button>
+          onClick={() => { setCreating('ssh'); setScopes({}); setPublish({}); setError('') }}>Add SSH key</button>
         <button className="primary-action" disabled={!projects.length || busy}
-          onClick={() => { setCreating('token'); setScopes({}); setError('') }}>New token</button>
+          onClick={() => { setCreating('token'); setScopes({}); setPublish({}); setError('') }}>New token</button>
       </footer>
       {!projects.length && <p>You need access to a project first.</p>}
     </>}
@@ -193,10 +206,10 @@ export function AiPermissions({ projectId, busy, setBusy, onSessionExpired }: Pr
   }
   if (!data) return <p role="status">{error || 'Loading permissions…'}</p>
   return <div className="ai-settings">
-    <p>Direct allows section updates when both the person and token have write access. Read-only blocks AI updates. Human editing stays unchanged.</p>
+    <p>Disabled blocks agent reads and writes. Read only allows reads and passage handoff. Direct also permits authorized section updates. These settings do not affect Git sync or human editing.</p>
     <label className="ai-row"><strong>Project policy</strong>
       <select disabled={busy} value={data.policy} onChange={event => change(event.target.value)}>
-        <option value="direct">Direct</option><option value="read-only">Read only</option>
+        <option value="disabled">Disabled</option><option value="read-only">Read only</option><option value="direct">Direct</option>
       </select>
     </label>
     <strong>Document overrides</strong>
