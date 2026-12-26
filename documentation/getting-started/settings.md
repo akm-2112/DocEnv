@@ -46,7 +46,7 @@ These are part of DocEnv 0.1 and have no setting.
 | Password | 12 to 128 characters |
 | Invitation link | 7 days, one use |
 | Password reset link | 15 minutes, one use |
-| Token or SSH key | 30 days unless you choose otherwise, up to 365 |
+| Token or SSH key | 90 days unless you choose otherwise, up to 365 |
 | Document and project names | 120 characters |
 | Uploaded image | 8 MiB |
 | One document | About 2 MB, not counting uploaded images |

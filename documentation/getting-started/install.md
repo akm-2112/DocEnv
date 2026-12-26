@@ -27,21 +27,26 @@ Docker downloads a ready-built DocEnv. If it cannot, it builds DocEnv from sourc
 
 ## Start DocEnv
 
-Start Docker, then download DocEnv and start it.
+Start Docker, then download DocEnv and create its settings.
 
 ```bash
 git clone https://github.com/akm-2112/DocEnv.git
 cd DocEnv
 ./scripts/init-env.sh
-docker compose up -d --wait
 ```
 
-The `init-env.sh` script creates three random secrets in a file named `.env`. Run it once. It stops if the file already exists.
-
-The last command downloads the app, prepares the database and waits until everything is ready.
+The script saves three random secrets in a file named `.env`. It prints nothing when it works. Run it only once. A second run stops with an error and leaves your secrets as they are.
 
 > [!TIP]
 > If port 8080 is already in use, add `DOCENV_PORT=8090` on a new line in `.env`, replacing any existing `DOCENV_PORT` line. Use that port in the addresses below.
+
+Start DocEnv.
+
+```bash
+docker compose up -d --wait
+```
+
+This prepares the app and the database, and waits until everything is ready. Until the beta is published, you see “denied” messages first. That is normal. Docker then builds DocEnv from source, which can take several minutes.
 
 ## Create the admin account
 
@@ -53,7 +58,7 @@ docker compose logs api | grep 'DocEnv setup:' | tail -1
 
 1. Open the link on the same computer.
 1. Name your workspace and create the first admin account. The password needs at least 12 characters.
-1. Sign in at `http://127.0.0.1:8080`.
+1. Open `http://127.0.0.1:8080` and sign in. Use this exact address, because `localhost` does not work.
 
 > [!DANGER]
 > Anyone with the setup link can create the admin account until you finish this step. Do not share the link or the logs that contain it.

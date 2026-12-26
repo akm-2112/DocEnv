@@ -70,12 +70,29 @@ Independent review of `5c07715` on 2026-12-26, using a separate Docker install, 
 | --- | --- | --- |
 | Codex | **Large pastes verified on 1758739.** A 900 KB paste saved. A rejected larger edit remained downloadable. Limits apply to encoded JSON (3 MiB) and merged Yjs state (2 MiB). | Done. The guides, release notes and roadmap now describe the 2 MB limit and **Download draft**. |
 | Codex | **Unsaved work verified.** Chrome warned for offline writing, a failed title and a rejected save. Body edits retried on reconnect. Title retry is manual. | Keep the tab open or download the writing before leaving. Markdown excludes drawings and image files. |
-| Claude | **Sync and AI are independent.** Preview needs a project grant. Publishing needs Edit and Publish from Git. Existing write credentials gain publish only on Direct projects at upgrade. | Update [Git sync](documentation/developers/git-sync.md), [access](documentation/workspace/access.md) and [AI agents](documentation/developers/ai-agents.md) for [D132–D134](docs/project-publish-grants.md). |
+| Done | **Sync and AI are independent.** Guides updated for [D132–D134](docs/project-publish-grants.md). A separate clean install confirmed every row of the access table with the CLI and MCP server. | Verified on `75717f5`. |
 | Codex | **No license texts in the web image.** It serves 191 script files and a GPL-licensed font, with no license or notice file. The API image keeps its package licenses. | The build adds the license texts, and the Liberation Sans font is removed or shipped with its license and source details. |
 | Codex | **Old Go version in tests.** The workflow reads Go 1.25.0 from [go.mod](apps/cli/go.mod). No CLI binary is released, so each person builds with their own Go. The guides now ask for the latest patch release. | Tests use a patched version. |
 | Done | **AI default.** The maintainer chose Read only for new projects and separate Git sync permission. Implemented in migration 030 and verified with token and SSH clients. | [D132–D134](docs/decisions.md) record the rules. |
 | Done | **Copyright holder.** The maintainer confirmed the name and ownership. | [LICENSE](LICENSE) is in the repository root. |
-| Maintainer | **Secrets and history check.** Not started. It waits until the maintainer says the code is final. | The [launch checklist](LAUNCH.md) item is complete. |
+| Done | **Secrets and history check.** Every branch, commit and old pull request was scanned before the repository became public. No credentials were found. | Secret scanning and push protection are on. |
+
+### Clean install test
+
+On 2026-12-26 a separate session installed public commit `75717f5` by following only the public guides on macOS ARM64. Nothing blocked the install. Backup and restore matched in all 21 tables. The guide problems are fixed. These app problems remain for Codex.
+
+| Priority | Problem | Suggested fix |
+| --- | --- | --- |
+| Before a pilot | `docenv init` finds `docs/`, but Enter skips it. Sync then can’t publish, and a second `init` only says “Already configured”. | Make the found folder the default. Let `init` add missing sync settings. |
+| Before a pilot | With AI Disabled, the CLI and MCP say “HTTP 403. Check the web URL”. | Say that AI access is off for this project or credential. |
+| Before a pilot | An invitation opens a sign-in form, so a new person must notice **Create account**. | Show **Create account** first. |
+| Before a pilot | Signing in at `localhost` only says “Couldn’t sign in. Try again.” | Show the correct address. |
+| Polish | The first setup page has no styling, password hint or sign-in link at the end. | Add them. |
+| Polish | Sync errors name `sync:publish`. | Say **Publish from Git**, as the web app does. |
+| Polish | `docenv init --dry-run` prints the full text of 12 files. | List the file names. |
+| Polish | `init-env.sh` prints nothing on success and a raw shell error on a second run. | Print one clear line each time. |
+
+Not tested: the real macOS Keychain, SSH login, HTTPS, upgrades, Linux and Windows.
 
 ## Keeping this current
 

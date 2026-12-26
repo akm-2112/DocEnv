@@ -52,8 +52,8 @@ docker compose logs api | grep 'DocEnv setup:' | tail -1
 
 1. Open the one-time setup link on the same computer and create the first admin account. The [installation guide](documentation/getting-started/install.md) covers ports, restarts and HTTPS.
 2. Sign in at `http://127.0.0.1:8080` and create a project.
-3. [Build the CLI and connect a repository](apps/cli/README.md#how-do-i-connect-my-repository), then [publish your Markdown](apps/cli/README.md#how-do-i-publish-markdown).
-4. Optionally, [connect an AI agent through MCP](apps/cli/README.md#how-do-i-connect-an-mcp-client).
+3. [Build the CLI and connect a repository](documentation/developers/developers.md), then [publish your Markdown](documentation/developers/git-sync.md).
+4. Optionally, [connect an AI agent through MCP](documentation/developers/developers.md#connect-an-agent).
 
 This setup is for evaluation with sample documents. [Back it up](documentation/getting-started/backup.md) before you upgrade. To work on the code, run the [API](apps/api/README.md) and [web app](apps/web/README.md) directly with Node.js 22 and PostgreSQL.
 

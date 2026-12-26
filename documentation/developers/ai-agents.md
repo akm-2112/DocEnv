@@ -53,13 +53,13 @@ The handoff contains your task and a reference to the passage. The agent reads t
 Agents start with read access. An agent can update a section only when all of these are in place.
 
 - You have Edit access and your token has **AI read and write** for the project.
-- **AI permissions** is **Direct** for the project, with no Read only override on the document. New projects start as **Read only**.
+- **AI permissions** is **Direct** for the project, with no Read only override on the document. New projects start as **Read only**. A workspace admin changes this on the Projects page, in the project’s actions menu.
 - The MCP configuration includes `--allow-writes` after the other arguments.
 
 > [!IMPORTANT]
 > The agent changes one section at a time. If anyone edited the document since the agent read it, DocEnv rejects the update and the agent must read it again. Each successful update creates a [revision](../workspace/history.md) you can compare and restore.
 
-To keep agents out of a project completely, a workspace admin can set **AI permissions** to **Disabled**. This also stops people from reading documents through the CLI. [Git sync](git-sync.md) and editing in the browser still work.
+To keep agents out of a project completely, a workspace admin can set **AI permissions** to **Disabled**. This also stops people from reading documents through the CLI, which then shows an HTTP 403 error. [Git sync](git-sync.md) and editing in the browser still work.
 
 Agents cannot change a document synced from Git through DocEnv. Ask them to edit the Markdown file, then [sync it](git-sync.md).
 
