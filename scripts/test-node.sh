@@ -5,7 +5,7 @@ set -eu
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 status=0
-node --test --test-reporter=spec --test-reporter-destination=stdout \
+node --experimental-strip-types --test --test-reporter=spec --test-reporter-destination=stdout \
   --test-reporter=tap --test-reporter-destination="$log" test/*.test.mjs || status=$?
 [ "$status" -eq 0 ] || exit "$status"
 grep -q '^# pass [1-9]' "$log" || { echo 'No tests ran.' >&2; exit 1; }
