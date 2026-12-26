@@ -1,12 +1,12 @@
 # DocEnv shared feature status
 
-**0.1 · Private development** — Technical baseline through `7d91d42`. The maintainer decides when to release. MIT is the intended license. Verify the license file and third-party notices before announcing distribution.
+**0.1 · Private development** — Technical baseline through `1758739`. The maintainer decides when to release. MIT is the intended license. Verify the license file and third-party notices before announcing distribution.
 
 Use this sheet to check claims for guides, demos and launch copy. **Local** means implemented in the development checkout. **Partial** means only the listed scope works. **Planned** means the capability should be described as future work. Evidence links point to implementation, tests or operating instructions. This is not a fresh release certification.
 
 ## Technical status · Codex
 
-**Public beta readiness — hold.** The [engineering audit and checklist](docs/0.1-beta-engineering-checklist.md) records a successful local three-role trial and small database restore. Same-tab [draft recovery](apps/web/src/document-draft.ts) now handles session expiry. Refreshing or closing the tab loses pending work. Packaged database recovery and live access downgrade passed. Oversized edit recovery, AI defaults, release toolchain checks, publication requirements and an independent pilot remain open.
+**Public beta readiness — hold.** The [engineering audit and checklist](docs/0.1-beta-engineering-checklist.md) records a successful local three-role trial and small database restore. Same-tab [draft recovery](apps/web/src/document-draft.ts) now handles session expiry. Chrome warned on close during offline edits. Leaving anyway can discard work. Packaged database recovery and live access downgrade passed. AI defaults, release toolchain checks, publication requirements and an independent pilot remain open.
 
 | Area | Status | Current behavior and limits | Evidence |
 | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ Use this sheet to check claims for guides, demos and launch copy. **Local** mean
 | Canvas verification | Local | Two-session conflicts, access changes, lost connections, restarts, an upgrade from `084b317`, backup, restore and rollback, and 2,000 items. The canvas shows a lost connection and offers a version-checked retry. Packaged services, Firefox and physical phones are untested here. | [Evidence](docs/0.1-beta-engineering-checklist.md), [API tests](apps/api/test/canvas.test.mjs) |
 | Document trash | Local | Editors delete and restore documents, alone or with drawings. Links, history, frames and connections return. Documents are deleted forever after 30 days, or earlier by a workspace admin with Edit access. Git-owned documents are protected. Tested with two editors, a viewer and phone emulation. No administrative log or retention setting yet. Needs migration 026. | [API](apps/api/src/document-trash.ts), [API tests](apps/api/test/document-trash.test.mjs), [web](apps/web/src/project-trash.tsx) |
 | Canvas expansion | Planned | Keep live canvas previews and minimap for 0.2. Public guides should describe current behavior until verified. | [Design](docs/project-canvas.md), [release gates](docs/0.1-beta-engineering-checklist.md) |
-| Collaborative documents | Local | Live editing, cursors, formatting, tables and Markdown import/export for DocEnv documents. Markdown support has format limits. | [Editor](apps/web/src/document-content.tsx), [Markdown](apps/web/src/document-markdown.tsx) |
+| Collaborative documents | Local | Live editing, cursors, formatting, tables and Markdown import/export for DocEnv documents. Download a Markdown draft during retry or after rejection. No automatic disk copy, drawings or image bytes. [Browser tests](tests/browser/save-recovery.mjs) cover offline close, title retry and oversized saves. | [Editor](apps/web/src/document-content.tsx), [Markdown](apps/web/src/document-markdown.tsx) |
 | Git sync | Local | Preview with `docenv sync --dry-run` and publish with `docenv sync`. Git controls synced title, text and embedded Mermaid. Sync is manual. | [CLI guide](apps/cli/README.md), [sync tests](apps/api/test/repository-sync.test.mjs) |
 | Mermaid from Git | Local | Top-level fences appear in source order. An immediately preceding paragraph gets a link. Standalone diagrams stay unlinked. Repeating unchanged sync avoids duplicate revisions. | [Mermaid tests](apps/api/test/repository-diagrams.test.mjs) |
 | Drawings and images | Local | Editors can draw, import Excalidraw and upload images in the synced document panel. These visuals stay in DocEnv across syncs. | [Visual tests](apps/api/test/repository-visuals.test.mjs) |
@@ -68,8 +68,8 @@ Independent review of `5c07715` on 2026-12-26, using a separate Docker install, 
 
 | Owner | Finding | Done when |
 | --- | --- | --- |
-| Codex | **Large pastes.** Confirmed in the browser. Pastes of 600 and 700 KB saved. A 900 KB paste was refused and the document became read only. | The text saves or can be recovered. Then tell Claude, because [Troubleshooting](documentation/resources/troubleshooting.md), [settings](documentation/getting-started/settings.md) and the [release notes](RELEASE_NOTES.md) name the 750 KB limit. |
-| Codex | **Unsaved work.** After typing offline, Chrome asked before closing the tab, and the text saved on reconnect. The remaining risk is choosing to leave anyway. | The readiness note above mentions the warning. |
+| Codex | **Large pastes verified on 1758739.** A 900 KB paste saved. A rejected larger edit remained downloadable. Limits apply to encoded JSON (3 MiB) and merged Yjs state (2 MiB). | Claude can replace the old 750 KB guidance in [Troubleshooting](documentation/resources/troubleshooting.md), [settings](documentation/getting-started/settings.md) and [release notes](RELEASE_NOTES.md). |
+| Codex | **Unsaved work verified.** Chrome warned for offline writing, a failed title and a rejected save. Body edits retried on reconnect. Title retry is manual. | Keep the tab open or download the writing before leaving. Markdown excludes drawings and image files. |
 | Codex | **Read only also blocks `docenv sync`.** Confirmed with the CLI. The dry run reports the file as ready, then publishing is denied. A Read only default would stop sync in every new project. | Sync has its own permission, or the dry run and the message name **AI permissions**. |
 | Codex | **No license texts in the web image.** It serves 191 script files and a GPL-licensed font, with no license or notice file. The API image keeps its package licenses. | The build adds the license texts, and the Liberation Sans font is removed or shipped with its license and source details. |
 | Codex | **Old Go version in tests.** The workflow reads Go 1.25.0 from [go.mod](apps/cli/go.mod). No CLI binary is released, so each person builds with their own Go. The guides now ask for the latest patch release. | Tests use a patched version. |
