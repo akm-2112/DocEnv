@@ -73,6 +73,46 @@ try {
     }
   })
 
+  await step('canvas text grows for formatting and stays readable after undo, redo and reload', async () => {
+    const label = 'Order processing'
+    const text = page => page.locator('.drawing-face span').filter({ hasText: label })
+    async function check(page, size) {
+      await page.waitForFunction(({ label, size }) => {
+        const node = [...document.querySelectorAll('.drawing-face span')].find(el => el.textContent === label)
+        return node && getComputedStyle(node).fontSize === size && node.clientHeight > 0 &&
+          node.scrollHeight <= node.clientHeight
+      }, { label, size }, { timeout: 8000 })
+    }
+    await editor.locator('.canvas-surface').focus()
+    await editor.keyboard.press('t')
+    await editor.mouse.click(355, 305)
+    await editor.getByLabel('Canvas text', { exact: true }).fill(label)
+    await editor.keyboard.press('Control+Enter')
+    await check(viewer, '18px')
+    await editor.getByRole('button', { name: 'Font size', exact: true }).click()
+    await editor.getByRole('button', { name: '36', exact: true }).click()
+    await check(editor, '36px')
+    await check(viewer, '36px')
+    await editor.keyboard.press('Control+z')
+    await check(viewer, '18px')
+    await editor.keyboard.press('Control+Shift+z')
+    await check(viewer, '36px')
+    await text(editor).click()
+    const corner = editor.locator('[data-resize="se"]')
+    await corner.waitFor()
+    const handle = await corner.boundingBox()
+    const x = handle.x + handle.width / 2, y = handle.y + handle.height / 2
+    await editor.mouse.move(x, y)
+    await editor.mouse.down()
+    await editor.mouse.move(x - 100, y - 48, { steps: 6 })
+    await editor.mouse.up()
+    await viewer.waitForFunction(() => document.querySelector('.drawing-face span')?.clientWidth < 160)
+    await check(viewer, '36px')
+    await viewer.reload()
+    await check(viewer, '36px')
+    assert.equal(await text(viewer).count(), 1)
+  })
+
   const url = `${project}?document=${card.id}`
   await step('the editor writes and everyone sees it without a refresh', async () => {
     for (const page of [admin, viewer, editor]) await page.goto(url)

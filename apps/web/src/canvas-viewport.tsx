@@ -1,3 +1,4 @@
+import { fitLabels } from './canvas-label-fit'
 import { DrawingFace, DrawingEditor, DrawingFormat, SelectionActions, positionOf, type LabelResult } from './canvas-drawing'
 import { defaultStyle, drawingTools, frameStyle, labelChange, textStyle, type Drawing, type DrawingKind, type DrawingStyle } from './canvas-drawings'
 import './canvas-frame.css'
@@ -284,13 +285,15 @@ export function CanvasViewport({ ref, userId, viewKey, documents, drawings, conn
     const framed = drawings.some(item => item.id === opened.frameId) ? opened : { ...opened, frameId: null }
     const change = labelChange(framed, drawings.find(item => item.id === opened.id), label, opened.kind === 'frame' ? 0 : height, replace)
     if (typeof change === 'string') return change
-    if (!await onLayout({ kind: 'drawing', before: change.before, after: [change.after] }, true)) return 'failed'
+    const after = fitLabels(interactions.surface.current, [change.after])
+    if (!await onLayout({ kind: 'drawing', before: change.before, after }, true)) return 'failed'
     if (keyboard && !interactions.locked) interactions.selectCard(opened.id, false)
     return 'saved'
   }
   async function format(patch: Partial<DrawingStyle>) {
     const before = interactions.selectedDrawings
-    const after = before.map(item => ({ ...item, style: { ...item.style, ...patch } }))
+    const styled = before.map(item => ({ ...item, style: { ...item.style, ...patch } }))
+    const after = patch.size || patch.bold !== undefined ? fitLabels(interactions.surface.current, styled) : styled
     if (!await onLayout({ kind: 'drawing', before, after })) return
     setStyles(current => {
       const result = { ...current }

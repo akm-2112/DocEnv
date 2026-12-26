@@ -1,3 +1,4 @@
+import { fitLabels } from './canvas-label-fit'
 import { attachedLines, contains, endAt, freeEnd, isAttached, shiftLine, type Connection, type End, type Target } from './canvas-arrows'
 import { carryEnds, dropInFrames, releaseOutside, withMembers } from './canvas-frames'
 import { drawingBox, type DrawingKind, type Drawing } from './canvas-drawings'
@@ -396,10 +397,23 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
     }
   }
 
-  function commit(original: Item[], after: Layout[]) {
+  function commit(original: Item[], after: Layout[], anchorBottom = false) {
     if (!canFinish || !original.length) return
     const known = new Map([...items, ...original].map(item => [item.layout.id, item.layout]))
     const before = after.map(item => layoutOf(known.get(item.id)!))
+    const resized = new Map(after.filter((s, i) =>
+      s.width !== before[i].width || s.height !== before[i].height).map(s => [s.id, s]))
+    if (resized.size) {
+      const targets = drawings.flatMap(drawing => {
+        const box = resized.get(drawing.id)
+        return box?.width && box.height ? [{ ...drawing, x: box.x, y: box.y, width: box.width, height: box.height }] : []
+      })
+      for (const fitted of fitLabels(surface.current, targets, anchorBottom)) {
+        const box = resized.get(fitted.id)!
+        box.height = fitted.height
+        box.y = fitted.y
+      }
+    }
     if (!before.some((s, i) => s.x !== after[i].x || s.y !== after[i].y ||
       s.width !== after[i].width || s.height !== after[i].height || s.frameId !== after[i].frameId)) return
     setPreview(after)
@@ -436,7 +450,7 @@ export function useCanvasInteractions({ items, view, setView, open, closing, edi
       finishPlacing(placeDocument(world(local(event)), event.altKey).box)
     } else if (g.kind === 'drag' && g.moved) {
       setPreview([])
-      commit(g.items, transform(g, local(event), event).layouts)
+      commit(g.items, transform(g, local(event), event).layouts, g.corner?.startsWith('n'))
     } else if (g.kind === 'line') {
       if (!g.moved) return // A click selects. The arrow tool waits for a drag.
       const { line, first, second } = dragLine(g, local(event), event.altKey)
