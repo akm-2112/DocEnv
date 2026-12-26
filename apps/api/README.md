@@ -110,17 +110,17 @@ Migration 019 is required even for existing token users. SSH login requires Open
 
 Migration 017 adds personal tokens and AI policies. Use a signed-in browser session for management.
 
-- `POST /personal-access-tokens` accepts `{"name":"Docs assistant","days":30,"projects":[{"projectId":"<uuid>","scope":"read"}]}`. Choose 1–100 distinct projects. The scope defaults to `read`. Selecting `write` requires Edit access. Lifetime defaults to 30 days and accepts 1–365 days. The 201 response contains the only copy of `secret`. PostgreSQL stores its SHA-256 digest.
+- `POST /personal-access-tokens` accepts `{"name":"Docs assistant","days":30,"projects":[{"projectId":"<uuid>","scope":"read","publish":false}]}`. Choose 1–100 distinct projects. For tokens and SSH keys, choose `none` (Git only), `read` (default) or `write`. Both `write` and independent `publish: true` require Edit access. Lifetime defaults to 30 days and accepts 1–365 days. The 201 response contains the only copy of `secret`. PostgreSQL stores its SHA-256 digest.
 - `GET /personal-access-tokens` lists your unrevoked tokens, including expired ones. `lastUsedAt` is null if never used, is accurate to about five minutes and needs migration 027. `DELETE /personal-access-tokens/:id` revokes your token immediately.
-- Workspace admins can use `GET /projects/:projectId/ai-policy` to inspect the project and document policies. PATCH the same route with `{"policy":"direct"}` or `{"policy":"read-only"}` for the project. Include `documentId` to set a document to `inherit` or `read-only`. Defaults are Direct and Inherit. Human editing is unaffected.
+- Workspace admins can use `GET /projects/:projectId/ai-policy` to inspect the project and document policies. PATCH the same route with `{"policy":"direct"}`, `{"policy":"read-only"}` or `{"policy":"disabled"}` for the project. Include `documentId` to set a document to `inherit` or `read-only`. Defaults are Read only and Inherit. Disabled prevents agent reads and writes. Human editing is unaffected.
 
 Send `Authorization: Bearer <secret>` on each request. The bearer-only `GET /whoami` returns the token owner’s `id`, `name` and token `expiresAt`. It accepts no session fallback and lists no project information. Token reads support `GET /projects`, `GET /projects/:projectId`, `POST /projects/:projectId/search` and the document GET routes for `/content`, `/passage`, `/related`, `/outline` and `/sections/:sectionId`. Project discovery returns IDs, names and effective `aiAccess`. Project detail also lists document IDs, titles and their effective access. Invalid, expired or revoked credentials return 401. Out-of-scope projects return 404. A session cookie cannot expand bearer access.
 
-The API checks current account access on each request. A reported `write` requires an Edit grant, write scope, Direct policy and no document restriction. Section updates are the only bearer write operation. Collaboration, restore, token management and administration require human sessions.
+The API checks current account access on each request. A reported `write` requires an Edit grant, write scope, Direct policy and no document restriction. Repository preview returns source metadata and `canPublish` for any valid project grant. Publishing checks current Edit membership and the project publish grant on each file, independently of AI and document policy. Collaboration, restore, token management and administration require human sessions.
 
 ## AI section updates
 
-Apply migrations through 022 before starting the API. Existing write-scoped tokens can now modify eligible sections. Review tokens and AI permissions before enabling this version on a shared instance.
+Apply migration 030 and upgrade the CLI alongside the API. Existing projects retain their policies. Only existing write grants on Direct projects receive publish permission during migration. Changing policy later leaves these grants unchanged.
 
 Use a personal bearer token with `PUT /projects/:projectId/documents/:documentId/sections/:sectionId`. Send the exact string version from GET on that section and the complete replacement body as ProseMirror blocks.
 

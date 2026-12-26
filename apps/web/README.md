@@ -78,3 +78,7 @@ Choose **More → Insert table** to add a three-column table with a header. With
 Choose **More → Add diagram** to save Mermaid source or **More → Draw diagram** to draw with Excalidraw. In the pane, **+ → Import Excalidraw** opens an existing .excalidraw file as an editable draft. Files containing embedded images or unsupported elements prompt for a compatible file. Save the drawing, then choose **More → Link diagram** with a sentence selected or the cursor in a paragraph. The full-screen editor shows diagrams beside the text. Narrow screens use **Document** and **Diagrams** tabs. Markdown import puts top-level Mermaid code blocks into the pane. Export includes Mermaid source fences at the end of the Markdown. Passage links and editable Excalidraw drawings stay in DocEnv.
 
 Run `npm run build --prefix apps/web` to check TypeScript and build the browser app.
+
+## Developer permissions
+
+In **Settings → Developer**, choose projects for a token or SSH key. **Git only** allows preview without agent document access. Editors can independently enable **Publish from Git** for all repositories in a selected project. Workspace admins can change project AI access between Disabled, Read only (new projects) and Direct without changing sync. Requires migration 030.

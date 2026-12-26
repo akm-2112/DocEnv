@@ -231,7 +231,7 @@ These are predictions. The command never clears pending status, relinks files or
 
 ## How do I publish Markdown?
 
-Set `sync.directory` and `sync.branch` in the local project configuration. Publishing requires project Edit access, a write-scoped login and Direct policy. Review the files in your preview before sharing them with everyone who can read the project.
+Set `sync.directory` and `sync.branch` in the local project configuration. Any active token or SSH key granted access to this project can preview, including Git only. Check `canPublish` in JSON output. Publishing requires current Edit access and **Publish from Git** on the credential for this project. This covers every repository in the project regardless of AI settings or document overrides. The CLI stops before uploading Markdown if permission is absent. Upgrade the API and CLI together. Review the files in your preview before sharing them with everyone who can read the project.
 
 ```sh
 ./bin/docenv sync --dry-run
