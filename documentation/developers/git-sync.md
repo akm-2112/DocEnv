@@ -10,13 +10,13 @@ order: 14
 Publishing needs both of these. A preview works for any member whose token includes the project.
 
 - Edit access to the project
-- A [token or SSH key](/docs/access/#give-a-tool-access) with **Publish from Git** for the project
+- A [token or SSH key](../workspace/access.md#give-a-tool-access) with **Publish from Git** for the project
 
 Git sync works with any **AI permissions** setting, even **Disabled**.
 
 ## Preview the destination
 
-After [connecting the repository](/docs/developers/), check the mapped project and account from inside the checkout. Commit your Markdown changes.
+After [connecting the repository](developers.md), check the mapped project and account from inside the checkout. Commit your Markdown changes.
 
 ```bash
 docenv status
@@ -76,4 +76,4 @@ Put a Mermaid block directly after a paragraph to link the two.
 
 If you delete a file from Git, its last published version stays in DocEnv. An editor can then move it to Trash.
 
-[Try a simulated sync →](/#git-sync)
+[Try a simulated sync →](https://docenv.vercel.app/#git-sync)

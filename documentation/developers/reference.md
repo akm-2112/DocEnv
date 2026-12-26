@@ -5,7 +5,7 @@ group: Developers
 order: 16
 ---
 
-New to the CLI? Start with [Developer setup](/docs/developers/). Add `--help` to any command to see its options in the terminal.
+New to the CLI? Start with [Developer setup](developers.md). Add `--help` to any command to see its options in the terminal.
 
 ## Account commands
 
@@ -31,7 +31,7 @@ Run these inside a Git repository.
 | `docenv init` | Choose a project, save the settings file and optionally add the agent skill |
 | `docenv status` | Show the local settings without contacting the server |
 | `docenv sync` | Publish Markdown from the current commit |
-| `docenv agents install <name>` | Add the [writing standard](/docs/writing-standard/), templates and [agent skill](/docs/ai-agents/#add-the-docenv-skill): `codex`, `claude`, `generic` or `templates` |
+| `docenv agents install <name>` | Add the [writing standard](../workspace/writing-standard.md), templates and [agent skill](ai-agents.md#add-the-docenv-skill): `codex`, `claude`, `generic` or `templates` |
 | `docenv version` | Show the installed version |
 
 | Option | Meaning |
@@ -99,7 +99,7 @@ Add `--json` for structured output, or `--quiet` with `sync` and `docs` for none
 
 ## Agent tools
 
-`docenv mcp` starts the MCP server for your agent. It is not a command you use by hand. See [how to connect it](/docs/developers/#connect-an-agent).
+`docenv mcp` starts the MCP server for your agent. It is not a command you use by hand. See [how to connect it](developers.md#connect-an-agent).
 
 | Tool | What the agent gets |
 | --- | --- |
@@ -118,4 +118,4 @@ Add `--json` for structured output, or `--quiet` with `sync` and `docs` for none
 | `--repo` | The path to the connected repository. The default is the current folder. |
 | `--allow-writes` | Adds `update_section`, for the connected project only |
 
-`--allow-writes` alone gives no permission. The agent also needs [Edit access, a write token and a project that allows it](/docs/ai-agents/#allow-updates-deliberately).
+`--allow-writes` alone gives no permission. The agent also needs [Edit access, a write token and a project that allows it](ai-agents.md#allow-updates-deliberately).

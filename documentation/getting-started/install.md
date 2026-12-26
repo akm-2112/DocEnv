@@ -58,7 +58,7 @@ docker compose logs api | grep 'DocEnv setup:' | tail -1
 > [!DANGER]
 > Anyone with the setup link can create the admin account until you finish this step. Do not share the link or the logs that contain it.
 
-Next, create a project and [invite a teammate](/docs/access/).
+Next, create a project and [invite a teammate](../workspace/access.md).
 
 ## Stop and start again
 
@@ -70,7 +70,7 @@ docker compose up -d --wait
 Your documents stay in a Docker volume named `data`.
 
 > [!DANGER]
-> `docker compose down -v` deletes the volume and every document in it. A volume is not a backup. [Make one](/docs/backup/) before you rely on DocEnv.
+> `docker compose down -v` deletes the volume and every document in it. A volume is not a backup. [Make one](backup.md) before you rely on DocEnv.
 
 ## Check that it works
 
@@ -79,7 +79,7 @@ docker compose ps
 curl -fsS http://127.0.0.1:8080/api/ready
 ```
 
-All three services should be healthy, and the second command should print `{"status":"ready"}`. If something fails, see [Troubleshooting](/docs/troubleshooting/).
+All three services should be healthy, and the second command should print `{"status":"ready"}`. If something fails, see [Troubleshooting](../resources/troubleshooting.md).
 
 ## Use it from other computers
 
@@ -92,7 +92,7 @@ APP_ORIGIN=https://docs.example.com
 DOCENV_PROXY_HOPS=2
 ```
 
-See [Server settings](/docs/settings/) for every option.
+See [Server settings](settings.md) for every option.
 
 This is a working Nginx example. Change the address and the certificate paths.
 
@@ -122,4 +122,4 @@ Run `docker compose up -d --wait`, reload Nginx and open the new address. The ol
 > [!NOTE]
 > We tested this setup with Nginx on one computer. If you use another proxy, it must allow 8 MiB uploads, pass live updates through without buffering and add each visitor’s address to `X-Forwarded-For`.
 
-[Make your first backup](/docs/backup/) or [learn how the canvas works](/docs/canvas/).
+[Make your first backup](backup.md) or [learn how the canvas works](../workspace/canvas.md).

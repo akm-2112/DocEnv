@@ -37,11 +37,11 @@ Select some text and choose **Link** to turn it into a link. Use a full web addr
 
 To add an image, paste it, drop it on the page or choose **Image**. You can use PNG, JPEG or WebP files up to 8 MiB each. Add **Alternative text** in the image menu so people who can’t see the picture know what it shows.
 
-For a drawing or a flowchart, see [Diagrams](/docs/diagrams/).
+For a drawing or a flowchart, see [Diagrams](diagrams.md).
 
 ## Work with a teammate
 
-[Invite a teammate](/docs/access/) with View or Edit access. Use **Copy document link** in the document header. The link opens that document and respects project permissions.
+[Invite a teammate](access.md) with View or Edit access. Use **Copy document link** in the document header. The link opens that document and respects project permissions.
 
 When two editors work together, live cursors show who is writing where. Undo applies to your own edits.
 
@@ -50,7 +50,7 @@ When two editors work together, live cursors show who is writing where. Undo app
 
 ## Move Markdown in and out
 
-Starting from an empty page? Copy a [template](/docs/writing-standard/#templates).
+Starting from an empty page? Copy a [template](writing-standard.md#templates).
 
 Choose the three dots in the toolbar, then **Import Markdown** or **Export Markdown**.
 
@@ -64,8 +64,8 @@ Exporting keeps headings, lists, quotes, links, tables and code. Some things don
 
 ## Keep a record of decisions
 
-Create a named checkpoint before a rewrite. In revision history, preview an older version and compare it with the current document before restoring. A restore creates a backup. See [History and recovery](/docs/history/).
+Create a named checkpoint before a rewrite. In revision history, preview an older version and compare it with the current document before restoring. A restore creates a backup. See [History and recovery](history.md).
 
-For a document owned by a repository, make the change in Markdown and use [Git sync](/docs/git-sync/).
+For a document owned by a repository, make the change in Markdown and use [Git sync](../developers/git-sync.md).
 
-[Try an API handoff →](/docs/cookbook/)
+[Try an API handoff →](../resources/cookbook.md)

@@ -1,5 +1,6 @@
 import { parseFragment, serialize, type DefaultTreeAdapterMap } from 'parse5'
-import type { guides } from './guides'
+import { guides } from './guides'
+import { site } from './project'
 
 export type Entry = {
   kind: 'Document' | 'Heading' | 'Code' | 'Passage'
@@ -14,6 +15,23 @@ function content(node: Node): string {
   return 'childNodes' in node ? node.childNodes.map(content).join('') : ''
 }
 
+// Guides link to each other by file and to the home page by its full address,
+// so the links also work on GitHub. Turn both into paths on this site.
+function fixLinks(node: Node, from: string) {
+  if (!('tagName' in node)) return
+  const link = node.tagName === 'a' && node.attrs.find(attr => attr.name === 'href')
+  if (link) {
+    if (link.value.startsWith(site + '/')) link.value = link.value.slice(site.length)
+    const [, slug, hash = ''] = /^(?!\w+:).*?([\w-]+)\.md(#.*)?$/.exec(link.value) ?? []
+    if (slug) {
+      const target = guides.find(guide => guide.slug === slug)
+      if (!target) throw new Error(from + ' links to a missing guide: ' + link.value)
+      link.value = target.href + hash
+    }
+  }
+  node.childNodes.forEach(child => fixLinks(child, from))
+}
+
 // Generate the anchor and its index entry together, before Mermaid and code
 // controls add extra text. Counters restart at each heading.
 export async function indexGuide(guide: typeof guides[number]) {
@@ -23,6 +41,7 @@ export async function indexGuide(guide: typeof guides[number]) {
     { kind: 'Passage', href: href + '#summary', context: title, text: description }
   ]
   const tree = parseFragment(await guide.page.compiledContent())
+  tree.childNodes.forEach(node => fixLinks(node, guide.slug))
   let section = 'intro'
   let context = title
   let number = 0

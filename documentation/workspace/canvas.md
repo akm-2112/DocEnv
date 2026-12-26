@@ -111,4 +111,4 @@ Press **?** on the canvas to see every shortcut. On a Mac, use Command for Ctrl 
 
 Choose **Search documents** to look through titles and text in the current project. Search matches the exact words you type, so try a shorter phrase if nothing appears.
 
-[Explore the sample checkout project →](/#canvas-tour)
+[Explore the sample checkout project →](https://docenv.vercel.app/#canvas-tour)

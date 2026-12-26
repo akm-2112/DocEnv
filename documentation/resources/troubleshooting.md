@@ -24,11 +24,11 @@ Add `DOCENV_PORT=8090` to `.env`, or any free port, and run `docker compose up -
 
 ### `init-env.sh` says the file exists
 
-Your `.env` is already there. Keep it and skip that command. It holds the passwords your database was created with, so a new file would lock the app out. See [Server settings](/docs/settings/#secrets).
+Your `.env` is already there. Keep it and skip that command. It holds the passwords your database was created with, so a new file would lock the app out. See [Server settings](../getting-started/settings.md#secrets).
 
 ### The build stops with “heap out of memory”
 
-Docker could not download the ready-built app, so it tried to build it with too little memory. Check the reason with `docker compose pull`. To build from source, you need [4 GB of memory](/docs/install/#server-requirements).
+Docker could not download the ready-built app, so it tried to build it with too little memory. Check the reason with `docker compose pull`. To build from source, you need [4 GB of memory](../getting-started/install.md#server-requirements).
 
 ### The app doesn’t start
 
@@ -38,7 +38,7 @@ Read the last lines of both logs.
 docker compose logs --tail 20 api db
 ```
 
-`Migration history mismatch` means the database belongs to a different version of DocEnv. See [If an upgrade fails](/docs/backup/#if-an-upgrade-fails).
+`Migration history mismatch` means the database belongs to a different version of DocEnv. See [If an upgrade fails](../getting-started/backup.md#if-an-upgrade-fails).
 
 ## Signing in
 
@@ -48,11 +48,11 @@ Check the address. DocEnv only accepts the exact one it was set up with, so `loc
 
 ### “Too many attempts.”
 
-Wait ten seconds, then try again. If the whole team sees this at once, the server counts everyone as one visitor. Check [the proxy settings](/docs/install/#use-it-from-other-computers).
+Wait ten seconds, then try again. If the whole team sees this at once, the server counts everyone as one visitor. Check [the proxy settings](../getting-started/install.md#use-it-from-other-computers).
 
 ### You forgot your password
 
-Ask a workspace admin for [a reset link](/docs/access/#reset-a-forgotten-password). If you are the admin, run this on the server with your own email and open the link it prints.
+Ask a workspace admin for [a reset link](../workspace/access.md#reset-a-forgotten-password). If you are the admin, run this on the server with your own email and open the link it prints.
 
 ```bash
 docker compose exec api npm run -s reset-password -- you@example.com
@@ -68,14 +68,14 @@ The connection dropped. Keep the tab open. DocEnv tries again by itself and show
 
 DocEnv has stopped trying to save. Choose **Download draft** before you leave the page. You get a Markdown file with your writing, without drawings and image files.
 
-- **Too large to save:** the document reached its limit of about 2 MB. Reload, then [import your writing](/docs/documents/#move-markdown-in-and-out) into several smaller documents. Each imported file can be up to 256 KB.
+- **Too large to save:** the document reached its limit of about 2 MB. Reload, then [import your writing](../workspace/documents.md#move-markdown-in-and-out) into several smaller documents. Each imported file can be up to 256 KB.
 - **Save rejected:** your access may have changed. Reload and check whether you can still edit.
 
 ### You can’t type in a document
 
 Look at the document header and your access.
 
-- **Git synced · Text read only:** the text comes from a repository. [Change it in Git](/docs/git-sync/).
+- **Git synced · Text read only:** the text comes from a repository. [Change it in Git](../developers/git-sync.md).
 - **View access:** ask a workspace admin for Edit access.
 
 ### An image is refused
@@ -84,13 +84,13 @@ Use a still PNG, JPEG or WebP image, up to 8 MiB and 25 megapixels.
 
 ### A Markdown file is refused
 
-Remove embedded HTML and task lists. An imported file can be up to 256 KB. See [what Markdown keeps](/docs/documents/#move-markdown-in-and-out).
+Remove embedded HTML and task lists. An imported file can be up to 256 KB. See [what Markdown keeps](../workspace/documents.md#move-markdown-in-and-out).
 
 ## Git sync and tools
 
 ### The preview works but publishing is refused
 
-The preview says **Preview only** when you can’t publish. You need [Edit access and a token with **Publish from Git**](/docs/git-sync/#before-you-start). A token can’t be changed, so create a new one if yours lacks it.
+The preview says **Preview only** when you can’t publish. You need [Edit access and a token with **Publish from Git**](../developers/git-sync.md#before-you-start). A token can’t be changed, so create a new one if yours lacks it.
 
 ### A token stopped working
 

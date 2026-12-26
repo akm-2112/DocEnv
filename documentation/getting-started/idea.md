@@ -23,10 +23,10 @@ People and AI agents should work from the same documents, in one place that your
 DocEnv is short for **document environment**. It is more than a folder of files. It is the space around them, where you can see how things connect, what changed and who can use them.
 
 - **One link for each document.** The text can change every day. The link you shared stays the same.
-- **A map of the project.** Documents sit on a [canvas](/docs/canvas/) with arrows between them, so a new teammate can see where to start.
-- **Pictures beside the words.** A [diagram](/docs/diagrams/) stays next to the paragraph it explains.
-- **Write where you like.** Write together in the browser, or keep Markdown in Git and [sync it](/docs/git-sync/).
-- **Agents that know the project.** An [AI agent](/docs/ai-agents/) can find and read the part it needs. You choose what it can see and whether it can write.
+- **A map of the project.** Documents sit on a [canvas](../workspace/canvas.md) with arrows between them, so a new teammate can see where to start.
+- **Pictures beside the words.** A [diagram](../workspace/diagrams.md) stays next to the paragraph it explains.
+- **Write where you like.** Write together in the browser, or keep Markdown in Git and [sync it](../developers/git-sync.md).
+- **Agents that know the project.** An [AI agent](../developers/ai-agents.md) can find and read the part it needs. You choose what it can see and whether it can write.
 - **Your own server.** Your documents, history and accounts stay with you.
 
 ## Who it is for
@@ -41,4 +41,4 @@ I’m Aung Kyaw Moe. I build DocEnv on my own, and I use it for the documents of
 
 It is still early. The code is open source under the MIT license, and the first release will be a 0.1 beta.
 
-[See if DocEnv fits your team →](/docs/fit/)
+[See if DocEnv fits your team →](fit.md)

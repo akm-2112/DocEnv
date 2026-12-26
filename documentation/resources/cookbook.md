@@ -24,10 +24,10 @@ Give the frontend developer View access and share the document link. Update the 
 
 Add a paragraph explaining that the cart survives a failed payment. Draw the retry path in the diagram panel and link it to that paragraph. Ask a teammate to follow the path and identify where the customer can try again.
 
-[Copy a Mermaid example →](/docs/diagrams/)
+[Copy a Mermaid example →](../workspace/diagrams.md)
 
 ## Check a new response field
 
-For a Git-owned document, commit the new field in Markdown and use [Git sync](/docs/git-sync/). Ask a connected agent which field links to the receipt and request a section reference. Open the cited revision and check the field name and type.
+For a Git-owned document, commit the new field in Markdown and use [Git sync](../developers/git-sync.md). Ask a connected agent which field links to the receipt and request a section reference. Open the cited revision and check the field name and type.
 
-[See the example answer →](/#ai-agents)
+[See the example answer →](https://docenv.vercel.app/#ai-agents)

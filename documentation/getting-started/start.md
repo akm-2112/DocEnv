@@ -11,24 +11,24 @@ Start with a project overview. Draw connections to the documents a new teammate 
 
 ![A project canvas with five documents joined by labelled arrows](../images/canvas.webp)
 
-[Learn how the canvas works](/docs/canvas/) or [explore the sample checkout project →](/#canvas-tour)
+[Learn how the canvas works](../workspace/canvas.md) or [explore the sample checkout project →](https://docenv.vercel.app/#canvas-tour)
 
 ## Choose a workflow
 
-[Documents](/docs/documents/) let teammates write together, share a stable link and revisit earlier revisions.
+[Documents](../workspace/documents.md) let teammates write together, share a stable link and revisit earlier revisions.
 
-[Diagrams](/docs/diagrams/) sit beside the passage they explain. Readers can follow the flow while keeping the text in view.
+[Diagrams](../workspace/diagrams.md) sit beside the passage they explain. Readers can follow the flow while keeping the text in view.
 
-[Git sync](/docs/git-sync/) gives a Markdown file in your repository a home in the project.
+[Git sync](../developers/git-sync.md) gives a Markdown file in your repository a home in the project.
 
-[AI agents](/docs/ai-agents/) can retrieve a specific section through MCP using the access you grant.
+[AI agents](../developers/ai-agents.md) can retrieve a specific section through MCP using the access you grant.
 
-[History and recovery](/docs/history/) shows what changed and brings earlier work back.
+[History and recovery](../workspace/history.md) shows what changed and brings earlier work back.
 
-[Projects and access](/docs/access/) covers invitations, View and Edit access, and tokens.
+[Projects and access](../workspace/access.md) covers invitations, View and Edit access, and tokens.
 
 ## Run it on your own server
 
-Not sure yet? Read [the idea behind DocEnv](/docs/idea/) or [Is DocEnv for you?](/docs/fit/)
+Not sure yet? Read [the idea behind DocEnv](idea.md) or [Is DocEnv for you?](fit.md)
 
-You can [install DocEnv with Docker Compose](/docs/install/), [set up backups](/docs/backup/) and then [configure the CLI](/docs/developers/). If something goes wrong, see [Troubleshooting](/docs/troubleshooting/). See [what runs on your server](/#self-hosting).
+You can [install DocEnv with Docker Compose](install.md), [set up backups](backup.md) and then [configure the CLI](../developers/developers.md). If something goes wrong, see [Troubleshooting](../resources/troubleshooting.md). See [what runs on your server](https://docenv.vercel.app/#self-hosting).

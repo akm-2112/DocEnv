@@ -84,4 +84,4 @@ docker compose up -d --wait
 
 This rollback deletes nothing. The updated database stays on the server as `docenv_failed`, including any work done after the backup.
 
-[Fix another problem →](/docs/troubleshooting/)
+[Fix another problem →](../resources/troubleshooting.md)

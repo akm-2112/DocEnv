@@ -8,7 +8,7 @@ order: 13
 ## Build the CLI
 
 > [!NOTE]
-> You need the DocEnv source code, the latest patch release of Go 1.25 or newer and access to a running [DocEnv server](/docs/install/).
+> You need the DocEnv source code, the latest patch release of Go 1.25 or newer and access to a running [DocEnv server](../getting-started/install.md).
 
 ```bash
 cd apps/cli
@@ -20,7 +20,7 @@ Use the resulting binary’s absolute path or put it on your PATH as `docenv` fo
 
 ## Sign in
 
-[Create a token](/docs/access/#give-a-tool-access) for the project. **AI read** is enough for searching, reading and previewing a sync. Publishing needs **Publish from Git**.
+[Create a token](../workspace/access.md#give-a-tool-access) for the project. **AI read** is enough for searching, reading and previewing a sync. Publishing needs **Publish from Git**.
 
 ```bash
 docenv login --server https://docs.example.com
@@ -39,7 +39,7 @@ docenv status
 docenv whoami
 ```
 
-Setup also asks whether to add the [DocEnv skill](/docs/ai-agents/#add-the-docenv-skill) and [writing standard](/docs/writing-standard/) for your agent. Press Enter for the recommended choice or pick **Skip**. Nothing is saved until you confirm at the end.
+Setup also asks whether to add the [DocEnv skill](ai-agents.md#add-the-docenv-skill) and [writing standard](../workspace/writing-standard.md) for your agent. Press Enter for the recommended choice or pick **Skip**. Nothing is saved until you confirm at the end.
 
 The mapping lives in `.docenv/config.json`. It contains no credentials. For a shared server, commit this file and any skill files so teammates get the same setup.
 
@@ -67,4 +67,4 @@ The client starts the process over standard input and output.
 > [!DANGER]
 > Keep access tokens out of shared configuration files. A committed token can give anyone with repository access the same permissions as the agent.
 
-See every command and agent tool in the [CLI and MCP reference](/docs/reference/), [try a read-only question](/docs/ai-agents/) or [preview a Markdown sync](/docs/git-sync/).
+See every command and agent tool in the [CLI and MCP reference](reference.md), [try a read-only question](ai-agents.md) or [preview a Markdown sync](git-sync.md).

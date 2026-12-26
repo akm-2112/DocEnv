@@ -24,8 +24,11 @@ publish the site after the repository.
 
 Add a Markdown file under the repository's documentation/ directory. Give it a unique
 filename, a title, description, group and numeric order in YAML frontmatter. The reader
-supplies the title, so start with a second-level heading. Use the filename for links
-such as /docs/git-sync/. The overview file start.md maps to /docs/.
+supplies the title, so start with a second-level heading. Link to other
+guides by file, such as ../developers/git-sync.md, and to the home page by its full
+address, so both also work on GitHub. The build turns them into site paths. The
+overview file start.md maps to /docs/. Change the address in src/project.ts and in
+documentation/ if the site moves.
 
 Only put material intended for publication in documentation/. The site builds a local
 search index from these files. Internal project decisions stay in docs/. See the

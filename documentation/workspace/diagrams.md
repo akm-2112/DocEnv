@@ -66,4 +66,4 @@ In this guide, choose **Side panel** to follow the text as you scroll. Select a 
 
 Choose **Inline** to read each flow directly under its explanation. On phones this is the default. Expand a diagram to inspect the labels, then close it to return to the same passage.
 
-[Try the linked diagram demo →](/#linked-diagrams)
+[Try the linked diagram demo →](https://docenv.vercel.app/#linked-diagrams)

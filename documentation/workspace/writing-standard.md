@@ -5,7 +5,7 @@ group: Workspace
 order: 9
 ---
 
-This standard is optional. Use it as it is, change any part or keep your company’s own. People can copy the templates below. AI agents get the same rules from the [DocEnv skill](/docs/ai-agents/#add-the-docenv-skill).
+This standard is optional. Use it as it is, change any part or keep your company’s own. People can copy the templates below. AI agents get the same rules from the [DocEnv skill](../developers/ai-agents.md#add-the-docenv-skill).
 
 ## Before you write
 
@@ -219,7 +219,7 @@ Keep only the details that explain the decisions above.
 
 ## Use your own standard
 
-In a repository with the [DocEnv skill](/docs/ai-agents/#add-the-docenv-skill), add your version as a file with the same name in `.docenv/overrides/`. Use `standard.md` for the rules or a template name such as `guide.md`.
+In a repository with the [DocEnv skill](../developers/ai-agents.md#add-the-docenv-skill), add your version as a file with the same name in `.docenv/overrides/`. Use `standard.md` for the rules or a template name such as `guide.md`.
 
 Your text is added to ours, and yours wins when they disagree. To use only yours, start the file with this.
 

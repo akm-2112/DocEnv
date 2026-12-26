@@ -7,6 +7,8 @@
 
 **Docs that stay current for your team and your AI agents.**
 
+[Website](https://docenv.vercel.app) · [Guides](https://docenv.vercel.app/docs/) · [Install](https://docenv.vercel.app/docs/install/) · [Roadmap](ROADMAP.md)
+
 DocEnv is an open source, self-hosted home for project documentation. Update a Markdown file in Git, run one command, and your teammates see the new version at the same link.
 
 > [!NOTE]

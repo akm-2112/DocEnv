@@ -78,4 +78,4 @@ The same page shows when each token or SSH key was last used and has setup comma
 > [!DANGER]
 > A token gives its holder the access you selected. Keep it out of Git, chat and shared configuration files.
 
-[Connect the CLI](/docs/developers/) or [set up an AI agent](/docs/ai-agents/).
+[Connect the CLI](../developers/developers.md) or [set up an AI agent](../developers/ai-agents.md).

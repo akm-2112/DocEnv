@@ -19,14 +19,14 @@ docker compose up -d --wait
 | `APP_ORIGIN` | The exact address people open, without a path. Sign-in works only from this address, and invitation and reset links use it. The default is `http://127.0.0.1` with your port. |
 | `DOCENV_PROXY_HOPS` | How many proxies stand in front of the API, from 0 to 10. DocEnv’s own Nginx is one. Add one for each proxy of yours. The default is `1`. |
 
-Set `APP_ORIGIN` and `DOCENV_PROXY_HOPS` together when you [share DocEnv with a team](/docs/install/#use-it-from-other-computers).
+Set `APP_ORIGIN` and `DOCENV_PROXY_HOPS` together when you [share DocEnv with a team](install.md#use-it-from-other-computers).
 
 > [!WARNING]
 > Do not set `DOCENV_PROXY_HOPS` higher than the real number. Visitors could then fake their address and get around the sign-in limit.
 
 ## Secrets
 
-`scripts/init-env.sh` creates these three once. Keep them private and [back up the file](/docs/backup/).
+`scripts/init-env.sh` creates these three once. Keep them private and [back up the file](backup.md).
 
 | Setting | What it protects, and what a change does |
 | --- | --- |
@@ -54,4 +54,4 @@ These are part of DocEnv 0.1 and have no setting.
 | Search results | The first 50 matches |
 | Trash | Deleted forever after 30 days |
 
-Something not working after a change? See [Troubleshooting](/docs/troubleshooting/).
+Something not working after a change? See [Troubleshooting](../resources/troubleshooting.md).
