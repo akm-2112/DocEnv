@@ -66,7 +66,10 @@ export function SessionGate() {
   }, [drafts])
 
   useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => { if (drafts.pending) event.preventDefault() }
+    // A close can arrive before React has rendered the new save status.
+    const warn = (event: BeforeUnloadEvent) => {
+      if (drafts.pending || drafts.active?.hasPendingBody?.() || drafts.active?.title) event.preventDefault()
+    }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [drafts])

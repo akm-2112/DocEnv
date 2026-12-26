@@ -73,6 +73,24 @@ function importMarkdown(editor: Editor, source: string, diagramCount: number) {
   return diagrams
 }
 
+export function downloadMarkdown(editor: Editor, title: string, diagramSources: Diagram[]) {
+  const filename = title.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-') || 'Untitled'
+  const diagrams = diagramSources.filter(diagram => 'source' in diagram).map(({ title, source }) => {
+    const fence = String.fromCharCode(96).repeat(Math.max(3, ...Array.from(source.matchAll(/`+/g), match => match[0].length + 1)))
+    return [`### ${title.replace(/[\r\n]+/g, ' ')}`, `${fence}mermaid`, source, fence].join('\n')
+  })
+  const markdown = [editor.getMarkdown().trimEnd(), ...(diagrams.length ? ['## Diagrams', ...diagrams] : [])]
+    .filter(Boolean).join('\n\n')
+  const blob = new Blob([markdown ? markdown + '\n' : ''], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename + '.md'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
+}
+
+
 export function DocumentMarkdown({ editor, title, canImport, diagramSources, onImportDiagrams, onExport }: {
   editor: Editor; title: string; canImport: boolean; diagramSources: Diagram[];
   onImportDiagrams: (sources: string[]) => void; onExport: () => void
@@ -101,23 +119,6 @@ export function DocumentMarkdown({ editor, title, canImport, diagramSources, onI
     }
   }
 
-  function exportMarkdown() {
-    const filename = title.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-') || 'Untitled'
-    const diagrams = diagramSources.filter(diagram => 'source' in diagram).map(({ title, source }) => {
-      const fence = String.fromCharCode(96).repeat(Math.max(3, ...Array.from(source.matchAll(/`+/g), match => match[0].length + 1)))
-      return [`### ${title.replace(/[\r\n]+/g, ' ')}`, `${fence}mermaid`, source, fence].join('\n')
-    })
-    const markdown = [editor.getMarkdown().trimEnd(), ...(diagrams.length ? ['## Diagrams', ...diagrams] : [])]
-      .filter(Boolean).join('\n\n')
-    const blob = new Blob([markdown ? markdown + '\n' : ''], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = filename + '.md'
-    link.click()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
-  }
-
   return (
     <div className="markdown-transfer" role="group" aria-label="Markdown">
       {canImport && (
@@ -131,7 +132,7 @@ export function DocumentMarkdown({ editor, title, canImport, diagramSources, onI
         </>
       )}
       <button type="button" onClick={() => {
-        exportMarkdown()
+        downloadMarkdown(editor, title, diagramSources)
         onExport()
       }}>Export Markdown</button>
       {error && <p role="alert">{error}</p>}

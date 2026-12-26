@@ -27,6 +27,7 @@ export class DraftCapture {
   mermaid?: MermaidDraft
   drawing?: DrawingDraft
   readDrawing?: () => DrawingDiagram | undefined
+  hasPendingBody?: () => boolean
   readBody?: (includeClean: boolean) => BodyDraft | undefined
 
   capture(): Recovery | undefined {

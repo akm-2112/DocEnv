@@ -5,7 +5,7 @@ import { connectPresence, type Participant } from './document-presence'
 
 export type SavedVersion = { title: string; state: string; liveVersion: string; generation: string }
 
-export type SaveStatus = 'local' | 'saved' | 'saving' | 'retrying' | 'blocked'
+export type SaveStatus = 'local' | 'saved' | 'saving' | 'retrying' | 'blocked' | 'too-large'
 
 export function connectDocument(url: string, callbacks: {
   capture: DraftCapture
@@ -40,6 +40,7 @@ export function connectDocument(url: string, callbacks: {
   let loaded = false
   let generation = ''
 
+  capture.hasPendingBody = () => pending.length > 0 || inFlight.length > 0 || rejected
   capture.readBody = includeClean => {
     if (!loaded) return
     const edits = [...inFlight, ...pending]
@@ -166,7 +167,13 @@ export function connectDocument(url: string, callbacks: {
       if (response.status >= 400 && response.status < 500) {
         blocked = true
         rejected = true
-        callbacks.onStatus('blocked')
+        // Freeze the local copy. A later pull must not replace rejected writing.
+        requests.abort()
+        stream?.close()
+        presence.pause()
+        window.clearTimeout(retryPull)
+        window.clearTimeout(retryStream)
+        callbacks.onStatus(response.status === 413 ? 'too-large' : 'blocked')
         return
       }
       if (!response.ok) throw new Error('Save failed')
@@ -193,6 +200,7 @@ export function connectDocument(url: string, callbacks: {
   })
   void pull()
   return () => {
+    capture.hasPendingBody = undefined
     capture.readBody = undefined
     requests.abort()
     presence.close()

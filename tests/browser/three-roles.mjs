@@ -1,5 +1,6 @@
 // Uses a fresh Compose install the way a small team would: an admin, an editor
 // and a viewer, each in their own Chrome session.
+import { offlineWriting, offlineTitle, largeWriting } from './save-recovery.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -122,6 +123,9 @@ try {
     for (const page of [admin, viewer]) await page.getByText('Hello from the editor').first().waitFor()
   })
 
+  await step('offline writing survives a cancelled tab close and reconnect', () => offlineWriting(editor))
+  await step('a failed title save warns on close and can be retried', () => offlineTitle(editor))
+
   const write = async (page, status) => {
     const { version, content } = await api(admin, 'GET', path + '/content', 200)
     await api(page, 'PUT', path + '/content', status, { version, content })
@@ -147,6 +151,12 @@ try {
     await editor.waitForFunction(() => !document.querySelector('[contenteditable=true]'))
     await write(editor, 403)
     await editor.getByText('Hello from the editor').first().waitFor()
+  })
+
+  await step('large writing saves and rejected edits remain downloadable', async () => {
+    const extra = await api(admin, 'POST', project + '/documents', 201)
+    await admin.goto(project + '?document=' + extra.id)
+    await largeWriting(admin)
   })
 
   assert.deepEqual(errors, [], 'errors in the page')

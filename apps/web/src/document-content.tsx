@@ -12,15 +12,16 @@ import type { Doc } from 'yjs'
 import type { Awareness } from 'y-protocols/awareness'
 import type { Participant } from './document-presence'
 import { ImageUpload, useImageUpload } from './document-images'
-import { isDocumentLink, isImageSource } from './document-markdown'
+import { downloadMarkdown, isDocumentLink, isImageSource } from './document-markdown'
 import { connectDocument, type SaveStatus } from './document-sync'
 import { AgentHandoff } from './agent-handoff'
 import { SectionIds } from './section-ids'
-import { DiagramLinkMarkers } from './document-diagram-links'
+import { DiagramLinkMarkers, type Diagram } from './document-diagram-links'
 import { DocumentDiagrams } from './document-diagrams'
 
 type State = { status: 'loading' | 'unavailable' | 'error' } | { status: 'ready'; document: Doc; awareness: Awareness }
 type Props = {
+  recoveryHost: HTMLDivElement | null
   onGeneration: (generation: string) => void
   onRestore: (pending: boolean) => void
   onOthers: (others: boolean) => void
@@ -48,7 +49,7 @@ function renderCaret(user: Record<string, unknown>) {
   return caret
 }
 
-export default function DocumentContent({ onGeneration, onRestore, onOthers, onLive, url, title, canEdit, canEditVisuals, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onSessionExpired, onUnsavedChange }: Props) {
+export default function DocumentContent({ recoveryHost, onGeneration, onRestore, onOthers, onLive, url, title, canEdit, canEditVisuals, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onSessionExpired, onUnsavedChange }: Props) {
   const capture = useContext(ActiveDraft)!
   const [state, setState] = useState<State>({ status: 'loading' })
   const [status, setStatus] = useState<SaveStatus>('saved')
@@ -94,7 +95,7 @@ export default function DocumentContent({ onGeneration, onRestore, onOthers, onL
     return () => onLive(null)
   }, [state, onLive])
 
-  if (state.status === 'ready') return <ContentEditor url={url} document={state.document} awareness={state.awareness}
+  if (state.status === 'ready') return <ContentEditor recoveryHost={recoveryHost} url={url} document={state.document} awareness={state.awareness}
     participants={participants} header={header} diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} openLinkedDiagrams={openLinkedDiagrams} showPassage={showPassage}
     imageUrl={url.split('/documents/')[0] + '/images'} uploading={uploading} onUploading={setUploading}
     onDrawingDirtyChange={setDrawingDirty} title={title} canEdit={canEdit} canEditVisuals={canEditVisuals} status={status} />
@@ -113,14 +114,16 @@ export default function DocumentContent({ onGeneration, onRestore, onOthers, onL
   return <p role="status">Loading document…</p>
 }
 
-function ContentEditor({ url, imageUrl, uploading, onUploading, document, awareness, participants, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onDrawingDirtyChange, title, canEdit, canEditVisuals, status }: {
+function ContentEditor({ recoveryHost, url, imageUrl, uploading, onUploading, document, awareness, participants, header, diagramHost, diagramsOpen, openDiagrams, openLinkedDiagrams, showPassage, onDrawingDirtyChange, title, canEdit, canEditVisuals, status }: {
   url: string
+  recoveryHost: HTMLDivElement | null
   imageUrl: string
   uploading: boolean
   onUploading: (busy: boolean) => void
   document: Doc; awareness: Awareness; participants: Participant[]; header: HTMLDivElement | null; diagramHost: HTMLElement | null; diagramsOpen: boolean; openDiagrams: () => void; openLinkedDiagrams: () => boolean; showPassage: () => void; onDrawingDirtyChange: (dirty: boolean) => void; title: string; canEdit: boolean; canEditVisuals: boolean; status: SaveStatus
 }) {
-  const editable = canEdit && status !== 'blocked'
+  const rejected = status === 'blocked' || status === 'too-large'
+  const editable = canEdit && !rejected
   const editor = useEditor({
     extensions: [
       ...documentExtensions(document, !canEdit),
@@ -135,7 +138,7 @@ function ContentEditor({ url, imageUrl, uploading, onUploading, document, awaren
         : { class: 'rich-document', role: 'article', 'aria-label': 'Document content' },
     },
   })
-  const images = useImageUpload(status === 'local' ? null : editor, imageUrl, onUploading)
+  const images = useImageUpload(rejected || status === 'local' ? null : editor, imageUrl, onUploading)
   useEffect(() => { editor?.setEditable(editable, false) }, [editor, editable])
   return (
     <>
@@ -157,20 +160,33 @@ function ContentEditor({ url, imageUrl, uploading, onUploading, document, awaren
             </ul>
           )}
           {canEditVisuals && (
-            <span className="content-save" role={status === 'blocked' ? 'alert' : 'status'}>
+            <span className="content-save" role="status">
               {status === 'saved' && (uploading ? 'Uploading image…' : 'Saved')}
               {status === 'local' && 'Local draft'}
               {status === 'saving' && 'Saving…'}
-              {status === 'retrying' && 'Connection interrupted. Retrying unsaved changes…'}
-              {status === 'blocked' && 'Changes could not be saved. Copy your changes before leaving.'}
+              {status === 'retrying' && 'Retrying…'}
+              {rejected && 'Not saved'}
             </span>
           )}
           {editor && <AgentHandoff editor={editor} title={title} url={url.replace(/\/collaboration$/, '')} saved={status === 'saved'} />}
         </>,
         header,
       )}
+      {editor && recoveryHost && (rejected || status === 'retrying') && createPortal(
+        <div className="restore-notice" role={rejected ? 'alert' : 'status'}>
+          <span>
+            {status === 'retrying' && 'Connection interrupted. Retrying unsaved changes. Keep this tab open.'}
+            {status === 'too-large' && 'Too large to save. Download your writing before leaving. Split it into smaller documents.'}
+            {status === 'blocked' && 'Save rejected. Download your writing before leaving.'}
+            {' '}Markdown excludes drawings and image files.
+          </span>
+          <button type="button" onClick={() => downloadMarkdown(editor, title + ' draft', Array.from(document.getMap<Diagram>('diagrams').values()))}>
+            Download draft
+          </button>
+        </div>, recoveryHost,
+      )}
       <ImageUpload.Provider value={images.upload}>
-        {editor && <DocumentDiagrams local={status === 'local'} editor={editor} title={title} editable={canEditVisuals && status !== 'blocked'} visualsOnly={!canEdit} document={document}
+        {editor && <DocumentDiagrams local={status === 'local'} editor={editor} title={title} editable={canEditVisuals && !rejected} visualsOnly={!canEdit} document={document}
           uploadImage={images.uploadVisual}
           host={diagramHost} paneOpen={diagramsOpen} openPane={openDiagrams} openLinkedDiagrams={openLinkedDiagrams} showPassage={showPassage} onDrawingDirtyChange={onDrawingDirtyChange} />}
       </ImageUpload.Provider>

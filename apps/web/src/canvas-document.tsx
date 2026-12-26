@@ -113,6 +113,7 @@ function OpenDocument({ removed, onRestore, onReopen, view, explorer, card, docu
   const [tab, setTab] = useState(view.current.tab)
   useEffect(() => { view.current = { fullScreen, tab } }, [view, fullScreen, tab])
   const [onPhone, setOnPhone] = useState(() => window.matchMedia(phoneEditorQuery).matches)
+  const [recoveryHost, setRecoveryHost] = useState<HTMLDivElement | null>(null)
   const [header, setHeader] = useState<HTMLDivElement | null>(null)
   const [diagramsOpen, setDiagramsOpen] = useState(reviewing || Boolean(capture.recovery?.drawing || capture.recovery?.mermaid))
   const [diagramHost, setDiagramHost] = useState<HTMLElement | null>(null)
@@ -261,6 +262,7 @@ function OpenDocument({ removed, onRestore, onReopen, view, explorer, card, docu
           {linkMessage && <span role="status">{linkMessage}</span>}
         </div>
       </header>
+      <div ref={setRecoveryHost} />
       {removed && <div className="restore-notice" role="alert">
         <span>{removed === 'trashed' ? 'This document was moved to Trash.' : 'This document is back.'}
           {(dirty || titleDirty) && ' Your latest edits are only in this tab. Copy them before leaving.'}</span>
@@ -293,7 +295,7 @@ function OpenDocument({ removed, onRestore, onReopen, view, explorer, card, docu
         {expanded && outlineOpen && <DocumentPaneDivider pane="outline" width={outlineWidth} onResize={setOutlineWidth} />}
         <div ref={page} className="canvas-document-page">
           <Suspense fallback={<p role="status">Loading editor…</p>}>
-            <DocumentContent key={session} onRestore={handleRestore} onGeneration={setGeneration} onOthers={setOthers}
+            <DocumentContent recoveryHost={recoveryHost} key={session} onRestore={handleRestore} onGeneration={setGeneration} onOthers={setOthers}
               onLive={setLive} url={`${documentsUrl}/${card.id}/collaboration`} title={card.title} canEdit={canEdit} canEditVisuals={canEditVisuals} header={header}
               diagramHost={diagramHost} diagramsOpen={diagramsOpen} openDiagrams={openDiagrams} openLinkedDiagrams={openLinkedDiagrams}
               showPassage={() => { if (window.matchMedia(diagramTabsQuery).matches) closeDiagrams() }}
