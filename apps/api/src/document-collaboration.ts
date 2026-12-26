@@ -10,6 +10,11 @@ const field = 'body'
 const maxStateBytes = 2 * 1024 * 1024
 
 export function decodeState(state: Buffer, update?: Buffer, visualProject?: string) {
+  const result = mergeState(state, update, visualProject)
+  return result === 'too-large' ? null : result
+}
+
+function mergeState(state: Buffer, update?: Buffer, visualProject?: string) {
   const document = new Y.Doc()
   try {
     const body = document.getXmlFragment(field)
@@ -22,12 +27,13 @@ export function decodeState(state: Buffer, update?: Buffer, visualProject?: stri
     const images = check?.()
     if (images === null) return null
     ensureSectionIds(body, owners)
+    const merged = Buffer.from(Y.encodeStateAsUpdate(document))
+    if (merged.length > maxStateBytes) return 'too-large' as const
     const snapshot = yDocToProsemirrorJSON(document, field)
     const content = serializeDocumentContent(snapshot.content.length ? snapshot : {
       type: 'doc', content: [{ type: 'paragraph' }],
     })
-    const merged = Buffer.from(Y.encodeStateAsUpdate(document))
-    if (!content || merged.length > maxStateBytes) return null
+    if (!content) return null
     return { state: merged, content, images }
   } catch {
     return null
@@ -78,7 +84,11 @@ export async function syncDocument(database: Pool, accessSql: string, userId: st
 
     let previewChanged = false
     if (update) {
-      const merged = decodeState(state, update, visualsOnly ? projectId : undefined)
+      const merged = mergeState(state, update, visualsOnly ? projectId : undefined)
+      if (merged === 'too-large') {
+        await client.query('ROLLBACK')
+        return { status: 'too-large' } as const
+      }
       if (!merged) {
         await client.query('ROLLBACK')
         return { status: 'invalid' } as const

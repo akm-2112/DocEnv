@@ -608,6 +608,8 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
   app.route<{ Params: DocumentParams; Body: { update?: unknown; generation?: unknown; visualsOnly?: boolean } | null }>({
     method: ['GET', 'POST'],
     url: '/projects/:projectId/documents/:documentId/collaboration',
+    // A 2 MiB Yjs update needs ~2.67 MiB in base64 plus the JSON envelope.
+    bodyLimit: 3 * 1024 * 1024,
     async handler(request, reply) {
       try {
         if (request.headers.origin && request.headers.origin !== authConfig.origin) {
@@ -635,6 +637,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         if (result.status === 'restored') return reply.code(409).send({ restored: true })
         if (result.status === 'unavailable') return reply.code(404).send({ message: 'Project or document not found' })
         if (result.status === 'forbidden') return reply.code(403).send({ message: 'Edit access is required' })
+        if (result.status === 'too-large') return reply.code(413).send({ code: 'DOCUMENT_TOO_LARGE', message: 'Document exceeds the 2 MiB collaboration limit' })
         if (result.status === 'invalid') return reply.code(400).send({ message: 'Invalid document update' })
         if (result.status !== 'ready') return reply.code(500).send({ message: 'Could not sync document' })
         if (!update) return {
