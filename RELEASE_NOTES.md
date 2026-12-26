@@ -21,7 +21,8 @@ This is the first public version. Try it with sample documents, keep important o
 
 | Area | What to know |
 | --- | --- |
-| Large pastes | Pasting about 750 KB of text or more at once is refused, and the document stops accepting edits until you reload. Copy your text first. |
+| Large documents | One document holds about 2 MB, not counting uploaded images. If a save is refused, download your writing before you leave the page. |
+| Unsaved work | It lives only in the open tab. Your browser asks before you leave, but closing it anyway discards the work. |
 | AI access | New projects allow agent updates from people with Edit access and a write token. Choose **Read only** to block them. This also stops Git sync. |
 | Git sync | You run it yourself. Checkbox lists, HTML and images in Markdown are refused. |
 | Command line tool | Build it from source with Go. |

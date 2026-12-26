@@ -68,7 +68,7 @@ Independent review of `5c07715` on 2026-12-26, using a separate Docker install, 
 
 | Owner | Finding | Done when |
 | --- | --- | --- |
-| Codex | **Large pastes verified on 1758739.** A 900 KB paste saved. A rejected larger edit remained downloadable. Limits apply to encoded JSON (3 MiB) and merged Yjs state (2 MiB). | Claude can replace the old 750 KB guidance in [Troubleshooting](documentation/resources/troubleshooting.md), [settings](documentation/getting-started/settings.md) and [release notes](RELEASE_NOTES.md). |
+| Codex | **Large pastes verified on 1758739.** A 900 KB paste saved. A rejected larger edit remained downloadable. Limits apply to encoded JSON (3 MiB) and merged Yjs state (2 MiB). | Done. The guides, release notes and roadmap now describe the 2 MB limit and **Download draft**. |
 | Codex | **Unsaved work verified.** Chrome warned for offline writing, a failed title and a rejected save. Body edits retried on reconnect. Title retry is manual. | Keep the tab open or download the writing before leaving. Markdown excludes drawings and image files. |
 | Codex | **Read only also blocks `docenv sync`.** Confirmed with the CLI. The dry run reports the file as ready, then publishing is denied. A Read only default would stop sync in every new project. | Sync has its own permission, or the dry run and the message name **AI permissions**. |
 | Codex | **No license texts in the web image.** It serves 191 script files and a GPL-licensed font, with no license or notice file. The API image keeps its package licenses. | The build adds the license texts, and the Liberation Sans font is removed or shipped with its license and source details. |

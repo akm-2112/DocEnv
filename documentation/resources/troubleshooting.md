@@ -62,11 +62,14 @@ docker compose exec api npm run -s reset-password -- you@example.com
 
 ### “Retrying unsaved changes…”
 
-The connection dropped. Keep the tab open. DocEnv tries again by itself and shows **Saved** when it succeeds.
+The connection dropped. Keep the tab open. DocEnv tries again by itself and shows **Saved** when it succeeds. If you must leave, choose **Download draft** first.
 
-### “Changes could not be saved.”
+### “Too large to save” or “Save rejected”
 
-DocEnv has stopped trying. Copy your new text somewhere safe before you leave the page, then reload. This can happen when your access changed, when you pasted about 750 KB of text or more at once, or when the document grew too large. Paste a long text in smaller parts, and split a very long document into several.
+DocEnv has stopped trying to save. Choose **Download draft** before you leave the page. You get a Markdown file with your writing, without drawings and image files.
+
+- **Too large to save:** the document reached its limit of about 2 MB. Reload, then [import your writing](/docs/documents/#move-markdown-in-and-out) into several smaller documents. Each imported file can be up to 256 KB.
+- **Save rejected:** your access may have changed. Reload and check whether you can still edit.
 
 ### You can’t type in a document
 
