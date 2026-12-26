@@ -105,7 +105,6 @@ A useful next discussion would follow one concrete example, such as an architect
 - Should DocEnv power its own public documentation? Explore a dedicated read-only instance or a static export of selected guides. Keep private workspaces isolated and installation instructions accessible before setup.
 
 - What is the product name?
-- Who should be named as the MIT copyright holder?
 - Version 1 scope and its two-person trial are agreed. D059–D063 cover navigation, connections, editor layout, live cursors, and shared canvas updates. Detailed visual styling and simultaneous moves of the same card remain open.
 - D064–D067 cover first-admin setup, invite-only onboarding, copyable links, expiry, revocation, and email-and-password sign-in.
 - What installation, upgrade, backup, and restore experience should it support?

@@ -29,4 +29,4 @@ Guides for people who use DocEnv are in `documentation`. Follow the [writing sta
 1. Update the guide if people will notice the change.
 1. Check that no password, token or private document is included.
 
-By contributing, you agree that your work is released under the project’s MIT license.
+By contributing, you agree that your work is released under the project’s [MIT license](LICENSE).

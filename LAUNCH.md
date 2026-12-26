@@ -14,7 +14,7 @@ The first test of the product is whether a team can complete that handoff a seco
 - [ ] Record a 60-second demo using fictional data. Start with an API response, change one field in Markdown, commit, run `docenv sync --dry-run` then `docenv sync`, refresh the same document URL and show revision history. Show a native editable guide separately.
 - [ ] Discuss the founder’s landing page ideas before deciding on design, interactions or hosting. Plan a verified install link, repository link and demo with fictional data. Keep the public website independent of private DocEnv installations.
 - [ ] Review all branches, tags, Git history, GitHub Actions logs and artifacts, issues, screenshots and sample data for private details. Check the tracked local mapping at `.docenv/config.json`. Prepare a neutral example for public clones. Rotate any exposed credentials and address history before publication.
-- [ ] Confirm the copyright holder and add the MIT LICENSE file.
+- [x] Confirm the copyright holder and add the MIT [LICENSE](LICENSE) file.
 - [ ] Ship license texts with the web image, and decide whether to keep the Liberation Sans font. See the [review findings](FEATURE_STATUS.md#release-review--claude).
 - [x] Write the [contributing](CONTRIBUTING.md) and [security](SECURITY.md) guides and draft the [release notes](RELEASE_NOTES.md).
 - [x] List the licenses of the packages DocEnv ships. This was an inventory, not legal advice.

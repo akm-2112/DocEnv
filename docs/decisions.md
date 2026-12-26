@@ -8,7 +8,7 @@ On 2026-11-22, D038–D042 record the local-first documentation workflow, and D0
 | --- | --- | --- |
 | D001 | Build for organizations and individuals beyond the founder's company. | The company provides the first practical use case. |
 | D002 | Make the product open source and self-hosted, with independent installations. | Deployment and operations details are open. |
-| D003 | Use the MIT license for the software. | Confirm the copyright holder before adding the final license file. |
+| D003 | Use the MIT license for the software. | Aung Kyaw Moe is the copyright holder. See [LICENSE](../LICENSE). |
 | D004 | Support restricted documentation and company-wide sharing for signed-in workspace members. | See D043–D053 for access and publication decisions. |
 | D005 | Organize the workspace around projects/products and a place for global documentation. | Multi-workspace support and terminology are open. |
 | D006 | Allow customizable categories, types, and internal organization. | No mandatory taxonomy has been selected. |

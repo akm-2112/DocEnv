@@ -1,6 +1,6 @@
 # DocEnv shared feature status
 
-**0.1 · Private development** — Technical baseline through `1758739`. The maintainer decides when to release. MIT is the intended license. Verify the license file and third-party notices before announcing distribution.
+**0.1 · Private development** — Technical baseline through `1758739`. The maintainer decides when to release. The [MIT license](LICENSE) is in place. Verify the third-party notices before announcing distribution.
 
 Use this sheet to check claims for guides, demos and launch copy. **Local** means implemented in the development checkout. **Partial** means only the listed scope works. **Planned** means the capability should be described as future work. Evidence links point to implementation, tests or operating instructions. This is not a fresh release certification.
 
@@ -74,7 +74,7 @@ Independent review of `5c07715` on 2026-12-26, using a separate Docker install, 
 | Codex | **No license texts in the web image.** It serves 191 script files and a GPL-licensed font, with no license or notice file. The API image keeps its package licenses. | The build adds the license texts, and the Liberation Sans font is removed or shipped with its license and source details. |
 | Codex | **Old Go version in tests.** The workflow reads Go 1.25.0 from [go.mod](apps/cli/go.mod). No CLI binary is released, so each person builds with their own Go. The guides now ask for the latest patch release. | Tests use a patched version. |
 | Maintainer | **AI default.** D093 says Direct. The [Settings design](docs/0.1-settings.md) says Read only. Suggested: Read only for new projects, a separate permission for Git sync and no change to existing projects. | The [decision log](docs/decisions.md) records one answer. |
-| Maintainer | **Copyright holder.** D003 needs a name before `LICENSE` can be added. | The file is in the repository root. |
+| Done | **Copyright holder.** The maintainer confirmed the name and ownership. | [LICENSE](LICENSE) is in the repository root. |
 | Maintainer | **Secrets and history check.** Not started. It waits until the maintainer says the code is final. | The [launch checklist](LAUNCH.md) item is complete. |
 
 ## Keeping this current

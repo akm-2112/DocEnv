@@ -74,7 +74,7 @@ This setup is for evaluation with sample documents. [Back it up](documentation/g
 
 ## License, security and contributing
 
-DocEnv will be released under the MIT license. The `LICENSE` file will be added before the 0.1 beta. Report a security problem [privately](SECURITY.md), and read [how to contribute](CONTRIBUTING.md) before you open a pull request. Documents you create or upload remain separate from the software license.
+DocEnv uses the [MIT license](LICENSE). Report a security problem [privately](SECURITY.md), and read [how to contribute](CONTRIBUTING.md) before you open a pull request. Documents you create or upload remain separate from the software license.
 
 ## Built with
 
