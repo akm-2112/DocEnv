@@ -1,22 +1,28 @@
 ---
-title: Developer setup
-description: "Use the Go CLI to connect a Git repository and the local MCP server to bring project documentation into your editor."
+title: Connect a repository
+description: "Set up DocEnv in your own Git repository, so your team can publish its Markdown and AI agents can read the project’s documents."
 group: Developers
 order: 13
 ---
 
-## Build the CLI
+## Install the CLI
 
 > [!NOTE]
-> You need the DocEnv source code, the latest patch release of Go 1.25 or newer and access to a running [DocEnv server](../getting-started/install.md).
+> You need Go 1.25 or newer and access to a running [DocEnv server](../getting-started/install.md). You don’t need Go to run the server.
 
 ```bash
-cd apps/cli
-go build -trimpath -o bin/docenv ./cmd/docenv
-./bin/docenv version
+go install github.com/akm-2112/DocEnv/apps/cli/cmd/docenv@main
+docenv version
 ```
 
-Use the resulting binary’s absolute path or put it on your PATH as `docenv` for the following commands.
+Run the first command again to update. If your terminal can’t find `docenv`, add Go’s program folder to your PATH.
+
+```bash
+export PATH="$PATH:$(go env GOPATH)/bin"
+```
+
+> [!WARNING]
+> DocEnv is not on npm. The package named `docenv` there is a different project.
 
 ## Sign in
 
@@ -28,9 +34,9 @@ docenv login --server https://docs.example.com
 
 Check the server address, then paste the token into the hidden prompt. The CLI stores it in your operating system’s credential store. Use HTTPS for any server that is not on your own computer.
 
-## Map a repository
+## Set up your repository
 
-From the target repository, substitute your own server address. Select the project, review the sync folder and branch, then confirm the mapping.
+Open a terminal in the repository you want to connect and use your own server address. Select the project, review the sync folder and branch, then confirm. The first command only shows a preview.
 
 ```bash
 docenv init --server https://docs.example.com --dry-run

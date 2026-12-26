@@ -5,7 +5,7 @@ group: Developers
 order: 16
 ---
 
-New to the CLI? Start with [Developer setup](developers.md). Add `--help` to any command to see its options in the terminal.
+New to the CLI? Start with [Connect a repository](developers.md). Add `--help` to any command to see its options in the terminal.
 
 ## Account commands
 

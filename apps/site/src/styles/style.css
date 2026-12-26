@@ -285,7 +285,13 @@ dialog{padding:32px 22px}
 }
 .footer-release span { border-left: 2px solid var(--line); padding-left: 9px; }
 .footer-release p:first-of-type span { border-color: var(--accent-text); }
+.footer-legal { display: flex; flex-wrap: wrap; align-items: center; gap: 0 28px; max-width: 1440px; margin: 16px auto 0; }
+.footer-legal :is(p,a) { display: flex; align-items: center; min-height: 32px; font-size: 13px; color: var(--muted); }
+.footer-legal p { margin-right: auto; }
+.footer-legal a:is(:hover,:focus-visible) { color: var(--ink); text-decoration: underline 2px var(--hot); text-underline-offset: 5px; }
 @media(max-width: 850px) {
+  .footer-legal p { width: 100%; }
+  .footer-legal a { min-height: 40px; }
   .footer-plan { grid-template-columns: 1fr 1.2fr; gap: 26px; padding-block: 28px; }
   .footer-brand { grid-column: 1 / -1; }
   .footer-links a { min-height: 40px; }

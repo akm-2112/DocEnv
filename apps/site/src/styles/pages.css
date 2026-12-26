@@ -7,4 +7,5 @@
   text-underline-offset: .3em;
 }
 .guide-link { display: inline-block; margin-top: 24px; font-size: 14px; }
+.guide-link + .guide-link { margin-left: 24px; }
 .guide-link:hover { color: var(--accent-text); }

@@ -14,9 +14,15 @@ const path = Astro.url.pathname
 const current = navigation.some(([, href]) => href === path) ? path : path.startsWith('/docs/') ? '/docs/' : undefined
 const footerLinks = [
   ['Features', '/#blueprint'], ['Docs', '/docs/'],
-  ['Self-hosting', '/#self-hosting'], ['Cookbook', '/docs/cookbook/'],
-  ['The idea', '/docs/idea/'],
-  ['Roadmap ↗', roadmap]
+  ['Install', '/docs/install/'], ['Connect a repository', '/docs/developers/'],
+  ['The idea', '/docs/idea/'], ['Cookbook', '/docs/cookbook/'],
+  ['GitHub ↗', repository], ['Roadmap ↗', roadmap]
+]
+const file = repository + '/blob/main/'
+const legalLinks = [
+  ['MIT License ↗', file + 'LICENSE'],
+  ['Third-party notices ↗', file + 'THIRD_PARTY_NOTICES.md'],
+  ['Report a security problem ↗', file + 'SECURITY.md']
 ]
 ---
 <!doctype html>
@@ -80,9 +86,13 @@ const footerLinks = [
     </div>
     <div class="footer-release">
       <h2 class="mono">Release</h2>
-      <p><span class="mono">0.1</span> In development</p>
-      <p><span class="mono">0.1 beta</span> First release, under MIT</p>
+      <p><span class="mono">0.1 beta</span> In development</p>
+      <p><span class="mono">Today</span> Build it from source</p>
     </div>
+  </div>
+  <div class="footer-legal">
+    <p>© 2026 Aung Kyaw Moe</p>
+    {legalLinks.map(([name, href]) => <a href={href}>{name}</a>)}
   </div>
 </footer>
 <Search />

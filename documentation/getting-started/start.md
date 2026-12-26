@@ -31,4 +31,4 @@ Start with a project overview. Draw connections to the documents a new teammate 
 
 Not sure yet? Read [the idea behind DocEnv](idea.md) or [Is DocEnv for you?](fit.md)
 
-You can [install DocEnv with Docker Compose](install.md), [set up backups](backup.md) and then [configure the CLI](../developers/developers.md). If something goes wrong, see [Troubleshooting](../resources/troubleshooting.md). See [what runs on your server](https://docenv.vercel.app/#self-hosting).
+You can [install DocEnv with Docker Compose](install.md), [set up backups](backup.md) and then [connect your repository](../developers/developers.md). If something goes wrong, see [Troubleshooting](../resources/troubleshooting.md). See [what runs on your server](https://docenv.vercel.app/#self-hosting).

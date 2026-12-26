@@ -92,6 +92,8 @@ On 2026-12-26 a separate session installed public commit `75717f5` by following 
 | Polish | `docenv init --dry-run` prints the full text of 12 files. | List the file names. |
 | Polish | `init-env.sh` prints nothing on success and a raw shell error on a second run. | Print one clear line each time. |
 
+The CLI also installs from the public repository with `go install github.com/akm-2112/DocEnv/apps/cli/cmd/docenv@main`. The npm name `docenv` belongs to an unrelated project, so the `npx docenv init` proposal in [CLI and MCP](docs/cli-and-mcp.md) needs another name.
+
 Not tested: the real macOS Keychain, SSH login, HTTPS, upgrades, Linux and Windows.
 
 ## Keeping this current

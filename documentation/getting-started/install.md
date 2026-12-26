@@ -63,7 +63,7 @@ docker compose logs api | grep 'DocEnv setup:' | tail -1
 > [!DANGER]
 > Anyone with the setup link can create the admin account until you finish this step. Do not share the link or the logs that contain it.
 
-Next, create a project and [invite a teammate](../workspace/access.md).
+Next, create a project, [connect your repository](../developers/developers.md) and [invite a teammate](../workspace/access.md).
 
 ## Stop and start again
 
