@@ -187,3 +187,60 @@ test('member changes and writes at the same time neither deadlock nor slip throu
   await person(mya.id, { active: true, projects: [project.id] })
   assert.equal((await db.query('SELECT 1 FROM session WHERE "userId" = $1', [mya.id])).rowCount, 0)
 })
+
+test('project removal isolates search, images, history and repository access across logins', options, async t => {
+  const f = await membersFixture(t)
+  const { editor, send, project, access, login, app } = f
+  const member = await f.join('member@example.com', 'edit')
+  const other = await send(editor, 'POST', '/projects', { name: 'Retained' }, 201)
+  await access(member.id, 'edit', 204, editor, '/projects/' + other.id)
+  const grants = [project, other].map(p => ({ projectId: p.id, scope: 'write', publish: true }))
+  const token = await send(member.cookie, 'POST', '/personal-access-tokens', { name: 'Both', projects: grants }, 201)
+  const bearer = 'Bearer ' + token.secret
+
+  async function seed(id, title) {
+    const base = '/projects/' + id
+    const doc = await send(editor, 'POST', base + '/documents', {}, 201)
+    const path = base + '/documents/' + doc.id
+    await send(editor, 'PATCH', path, { title })
+    const history = path + '/revisions'
+    const revision = await send(editor, 'POST', history, { name: title }, 201)
+    const image = randomUUID()
+    await f.db.query('INSERT INTO project_images (id, project_id, media_type, data) VALUES ($1,$2,$3,$4)',
+      [image, id, 'image/png', Buffer.from(title)])
+    return { base, title, history, revision: history + '/' + revision.id, image: base + '/images/' + image,
+      sources: base + '/repositories/' + randomUUID() + '/sources' }
+  }
+  const a = await seed(project.id, 'Alpha')
+  const b = await seed(other.id, 'Bravo')
+
+  async function check(cookie, target, status) {
+    const { base, title, history, revision, image, sources } = target
+    const result = await send(cookie, 'POST', base + '/search', { query: title }, status)
+    const matches = await send('', 'POST', base + '/search', { query: title }, status, bearer)
+    const list = await send(cookie, 'GET', history, undefined, status)
+    const snapshot = await send(cookie, 'GET', revision, undefined, status)
+    const asset = await app.inject({ method: 'GET', url: image, headers: { cookie } })
+    assert.equal(asset.statusCode, status)
+    assert.equal(asset.headers['cache-control'], 'no-store')
+    const preview = await send('', 'GET', sources, undefined, status, bearer)
+    if (status === 200) {
+      for (const search of [result, matches]) assert.equal(search.results[0].title, title)
+      assert.equal(list.revisions[0].name, title)
+      assert.ok(snapshot)
+      assert.equal(asset.body, title)
+      assert.equal(preview.canPublish, true)
+    }
+  }
+  await check(member.cookie, a, 200)
+  await check(member.cookie, b, 200)
+  await access(member.id, null)
+  for (const cookie of [member.cookie, await login({ email: member.email, password: member.password })]) {
+    assert.deepEqual((await send(cookie, 'GET', '/projects')).projects.map(p => p.id), [other.id])
+    await check(cookie, a, 404)
+    await check(cookie, b, 200)
+    for (const url of [a.image, a.revision]) await send(cookie, 'GET', url.replace(a.base, b.base), undefined, 404)
+  }
+  await send('', 'PUT', a.sources, { path: 'docs/test.md', markdown: '# Removed', state: 'synced',
+    expected: null, workingTree: false }, 404, bearer)
+})
