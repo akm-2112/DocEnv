@@ -82,3 +82,7 @@ DocEnv uses the [MIT license](LICENSE). Report a security problem [privately](SE
 ## Built with
 
 Drawings are powered by [Excalidraw](https://github.com/excalidraw/excalidraw). DocEnv also relies on Mermaid, Tiptap, Yjs, React and Fastify. See [third-party notices](THIRD_PARTY_NOTICES.md) for credits and licenses.
+
+## How it was made
+
+DocEnv is designed and maintained by Aung Kyaw Moe. The code and guides were written with help from AI models, including GPT-6.3 Astra in Codex and Claude Opus 5.6 in Claude Code. The product decisions, and the responsibility for what ships, are mine.
