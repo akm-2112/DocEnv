@@ -17,8 +17,8 @@ Run `npm run check` and `npm run build` before review. Use `npm run preview`
 to serve the generated dist directory after stopping the development server.
 
 Home and Docs are the two website areas. The roadmap lives in the repository
-root at ROADMAP.md. Set PUBLIC_ROADMAP_AVAILABLE=true at build time once the
-repository and the file on main are public to enable GitHub and roadmap links.
+root at ROADMAP.md. The GitHub and roadmap links need a public repository, so
+publish the site after the repository.
 
 ## Writing a guide
 

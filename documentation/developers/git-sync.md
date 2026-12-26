@@ -7,11 +7,12 @@ order: 14
 
 ## Before you start
 
-Publishing needs all three of these. A preview works with read access.
+Publishing needs both of these. A preview works for any member whose token includes the project.
 
 - Edit access to the project
-- A **Read and write** [token](/docs/access/#give-a-tool-access)
-- The project’s **AI permissions** set to **Direct**
+- A [token or SSH key](/docs/access/#give-a-tool-access) with **Publish from Git** for the project
+
+Git sync works with any **AI permissions** setting, even **Disabled**.
 
 ## Preview the destination
 

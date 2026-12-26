@@ -7,7 +7,7 @@ const {title, description} = Astro.props
 import { repository, roadmap } from '../project'
 const navigation = [
   ['Features', '/#blueprint'], ['Idea', '/docs/idea/'], ['Docs', '/docs/'],
-  ...(roadmap ? [['GitHub ↗', repository]] : [])
+  ['GitHub ↗', repository]
 ]
 // The most specific menu item wins, so The idea does not also mark Docs.
 const path = Astro.url.pathname
@@ -16,7 +16,7 @@ const footerLinks = [
   ['Features', '/#blueprint'], ['Docs', '/docs/'],
   ['Self-hosting', '/#self-hosting'], ['Cookbook', '/docs/cookbook/'],
   ['The idea', '/docs/idea/'],
-  ...(roadmap ? [['Roadmap ↗', roadmap]] : [])
+  ['Roadmap ↗', roadmap]
 ]
 ---
 <!doctype html>
@@ -80,8 +80,8 @@ const footerLinks = [
     </div>
     <div class="footer-release">
       <h2 class="mono">Release</h2>
-      <p><span class="mono">0.1</span> Private development</p>
-      <p><span class="mono">0.1 beta</span> Planned public release under MIT</p>
+      <p><span class="mono">0.1</span> In development</p>
+      <p><span class="mono">0.1 beta</span> First release, under MIT</p>
     </div>
   </div>
 </footer>

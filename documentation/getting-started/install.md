@@ -8,9 +8,9 @@ order: 4
 ## Before you start
 
 > [!NOTE]
-> These steps are for private 0.1 testers with a source checkout. Try DocEnv with sample documents first. The ready-built version is not published yet, so your first start builds DocEnv from source.
+> DocEnv 0.1 is still in development. Try it with sample documents first. The ready-built version is not published yet, so your first start builds DocEnv from source.
 
-You need Docker with Compose v2, OpenSSL and a terminal with a POSIX shell. The database, API and web app all run in containers.
+You need Git, Docker with Compose v2, OpenSSL and a terminal with a POSIX shell. The database, API and web app all run in containers.
 
 ### Server requirements
 
@@ -27,16 +27,18 @@ Docker downloads a ready-built DocEnv. If it cannot, it builds DocEnv from sourc
 
 ## Start DocEnv
 
-Start Docker, then run these commands from the DocEnv folder.
+Start Docker, then download DocEnv and start it.
 
 ```bash
+git clone https://github.com/akm-2112/DocEnv.git
+cd DocEnv
 ./scripts/init-env.sh
 docker compose up -d --wait
 ```
 
-The first command creates three random secrets in a file named `.env`. Run it once. It stops if the file already exists.
+The `init-env.sh` script creates three random secrets in a file named `.env`. Run it once. It stops if the file already exists.
 
-The second command downloads the app, prepares the database and waits until everything is ready.
+The last command downloads the app, prepares the database and waits until everything is ready.
 
 > [!TIP]
 > If port 8080 is already in use, add `DOCENV_PORT=8090` on a new line in `.env`, replacing any existing `DOCENV_PORT` line. Use that port in the addresses below.

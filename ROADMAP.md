@@ -1,6 +1,6 @@
 # DocEnv roadmap
 
-DocEnv is a self-hosted documentation workspace. The repository stays private until the maintainer decides the 0.1 beta is ready for public release. The public launch includes a landing website and an installation guide. Customer workspaces and documents stay on each installation.
+DocEnv is a self-hosted documentation workspace. The source is developed in the open, and the 0.1 beta will be the first release. It comes with a website and an installation guide. Customer workspaces and documents stay on each installation.
 
 ## DocEnv 0.1
 
@@ -35,7 +35,7 @@ The scope is frozen. A new feature joins 0.1 only if a team cannot install, use 
 - [x] Change or remove a teammate’s access, and deactivate an account.
 - [x] Recover an account after a forgotten password.
 - [x] Delete documents to Trash and restore them.
-- [ ] Choose Disabled, Read only or Direct AI access for each project.
+- [x] Choose Disabled, Read only or Direct AI access for each project, separate from Git sync.
 - [x] Record role, access and password recovery events in the server logs.
 
 ### Safe to install and use

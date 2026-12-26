@@ -10,7 +10,7 @@
 DocEnv is an open source, self-hosted home for project documentation. Update a Markdown file in Git, run one command, and your teammates see the new version at the same link.
 
 > [!NOTE]
-> DocEnv 0.1 is in private development. Expect rough edges and manual setup. The first public release will be a 0.1 beta under the MIT license.
+> DocEnv is in development and has no release yet. The first one will be a 0.1 beta. Expect rough edges, and try it with sample documents.
 
 ## Why DocEnv?
 
@@ -42,6 +42,7 @@ You run DocEnv on your own server, with your documents in PostgreSQL.
 You need Docker with Compose v2 and OpenSSL. The CLI also needs the latest patch release of Go 1.25 or newer.
 
 ```sh
+git clone https://github.com/akm-2112/DocEnv.git && cd DocEnv
 ./scripts/init-env.sh                  # create the secrets once
 docker compose up -d --wait            # builds from source until the beta is published
 docker compose logs api | grep 'DocEnv setup:' | tail -1

@@ -23,7 +23,7 @@ This is the first public version. Try it with sample documents, keep important o
 | --- | --- |
 | Large documents | One document holds about 2 MB, not counting uploaded images. If a save is refused, download your writing before you leave the page. |
 | Unsaved work | It lives only in the open tab. Your browser asks before you leave, but closing it anyway discards the work. |
-| AI access | New projects allow agent updates from people with Edit access and a write token. Choose **Read only** to block them. This also stops Git sync. |
+| AI access | New projects let agents read, not write. **Disabled** also stops people from reading documents through the command line tool. Git sync is separate. |
 | Git sync | You run it yourself. Checkbox lists, HTML and images in Markdown are refused. |
 | Command line tool | Build it from source with Go. |
 | Phones | Tested in phone emulation only, not on real phones. |

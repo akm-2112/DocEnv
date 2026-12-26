@@ -69,7 +69,8 @@ The CLI and AI agents use your account, limited to the projects you choose.
 
 1. Choose the gear button at the top right, then **Developer**.
 1. Choose **New token**, name it and set when it expires.
-1. Choose **Read only** or **Read and write** for each project it needs.
+1. Choose what it can do in each project: **Git only**, **AI read** or **AI read and write**.
+1. To let it publish Markdown, also choose **Publish from Git**. This covers every repository in the project and needs Edit access.
 1. Copy the token. DocEnv shows it once.
 
 The same page shows when each token or SSH key was last used and has setup commands to copy. Revoke anything you no longer use.

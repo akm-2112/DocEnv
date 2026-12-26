@@ -90,7 +90,7 @@ Remove embedded HTML and task lists. An imported file can be up to 256 KB. See [
 
 ### The preview works but publishing is refused
 
-Publishing needs [three permissions](/docs/git-sync/#before-you-start). The project’s **AI permissions** setting is the easiest one to miss, because the preview does not check it. It must be **Direct**, even if you don’t use AI agents.
+The preview says **Preview only** when you can’t publish. You need [Edit access and a token with **Publish from Git**](/docs/git-sync/#before-you-start). A token can’t be changed, so create a new one if yours lacks it.
 
 ### A token stopped working
 

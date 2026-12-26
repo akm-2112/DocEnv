@@ -7,7 +7,7 @@ order: 15
 
 ## Start with read access
 
-[Connect a local MCP client](/docs/developers/#connect-an-agent) using a **Read only** token. The agent can search documents, inspect the outline and read a section. Ask for a citation so you can verify the response.
+[Connect a local MCP client](/docs/developers/#connect-an-agent) using a token with **AI read**. The agent can search documents, inspect the outline and read a section. Ask for a citation so you can verify the response.
 
 ```text
 Which field links to the receipt after checkout? Cite the document and section you used. Leave the document unchanged.
@@ -52,15 +52,14 @@ The handoff contains your task and a reference to the passage. The agent reads t
 
 Agents start with read access. An agent can update a section only when all of these are in place.
 
-- You have Edit access and your token has **Read and write** for the project.
-- **AI permissions** is **Direct** for the project, with no Read only override on the document. New projects start as Direct, so an admin can choose **Read only** to block agent updates.
+- You have Edit access and your token has **AI read and write** for the project.
+- **AI permissions** is **Direct** for the project, with no Read only override on the document. New projects start as **Read only**.
 - The MCP configuration includes `--allow-writes` after the other arguments.
 
 > [!IMPORTANT]
 > The agent changes one section at a time. If anyone edited the document since the agent read it, DocEnv rejects the update and the agent must read it again. Each successful update creates a [revision](/docs/history/) you can compare and restore.
 
-> [!NOTE]
-> **Read only** also stops [Git sync](/docs/git-sync/) from publishing to the project. Searching, reading and previewing still work.
+To keep agents out of a project completely, a workspace admin can set **AI permissions** to **Disabled**. This also stops people from reading documents through the CLI. [Git sync](/docs/git-sync/) and editing in the browser still work.
 
 Agents cannot change a document synced from Git through DocEnv. Ask them to edit the Markdown file, then [sync it](/docs/git-sync/).
 

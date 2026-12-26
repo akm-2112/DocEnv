@@ -8,7 +8,7 @@ order: 13
 ## Build the CLI
 
 > [!NOTE]
-> These steps are for private 0.1 testers with a source checkout, the latest patch release of Go 1.25 or newer and access to a running [DocEnv server](/docs/install/).
+> You need the DocEnv source code, the latest patch release of Go 1.25 or newer and access to a running [DocEnv server](/docs/install/).
 
 ```bash
 cd apps/cli
@@ -20,7 +20,7 @@ Use the resulting binary’s absolute path or put it on your PATH as `docenv` fo
 
 ## Sign in
 
-[Create a token](/docs/access/#give-a-tool-access) for the project. **Read only** is enough for searching, reading and previewing a sync. Publishing needs **Read and write**.
+[Create a token](/docs/access/#give-a-tool-access) for the project. **AI read** is enough for searching, reading and previewing a sync. Publishing needs **Publish from Git**.
 
 ```bash
 docenv login --server https://docs.example.com

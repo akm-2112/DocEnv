@@ -39,6 +39,6 @@ You don’t need AI to use DocEnv. It should be a good place to read and write w
 
 I’m Aung Kyaw Moe. I build DocEnv on my own, and I use it for the documents of DocEnv itself.
 
-It is still early. The first public version will be a 0.1 beta, planned as open source under the MIT license.
+It is still early. The code is open source under the MIT license, and the first release will be a 0.1 beta.
 
 [See if DocEnv fits your team →](/docs/fit/)

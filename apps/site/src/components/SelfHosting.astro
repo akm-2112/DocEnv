@@ -8,11 +8,11 @@ import { roadmap } from '../project'
       <h2 id="infra-title" tabindex="-1">Your knowledge.<br>Your infrastructure<span>.</span></h2>
       <p>Run the web app, API and database on your own server with Docker Compose. Your team manages access and decides which projects AI agents can read.</p>
       <div class="release-note">
-        <strong>Open source with the 0.1 beta</strong>
-        <p>DocEnv 0.1 is in private development. Private testers can try an early build with Docker Compose. We plan to publish the source under the MIT license.</p>
+        <strong>Open source under MIT</strong>
+        <p>DocEnv is still in development. You can build it from source with Docker Compose today. The first release will be a 0.1 beta.</p>
       </div>
       <div class="actions">
-        <a id="release-plan" href={roadmap ?? '/docs/install/'}>{roadmap ? 'Roadmap on GitHub' : 'Installation guide'} <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a id="release-plan" href={roadmap}>Roadmap on GitHub <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
         <button id="restart">Back to top ↑</button>
       </div>
     </div>
