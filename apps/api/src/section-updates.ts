@@ -35,7 +35,7 @@ export function registerSectionUpdates(app: FastifyInstance, database: Pool, ori
       if (!doc) return { status: 404, body: missing }
       // Permissions may have changed while waiting on another writer. Lock
       // every grant through commit and check expiry against the wall clock.
-      const access = await lockWriteAccess(client, principal, projectId)
+      const access = await lockWriteAccess(client, principal, projectId, 'section')
       if (!access.rowCount || aiAccess(grant, doc.ai_policy) !== 'write') return { status: 403, body: forbidden }
       if (doc.live_version !== expectedLiveVersion) {
         return { status: 409, body: { message: 'Document changed. Read the latest section and reconcile edits.' } }

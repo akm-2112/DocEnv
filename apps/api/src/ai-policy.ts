@@ -24,7 +24,7 @@ export function registerAiPolicy(app: FastifyInstance, database: Pool, origin: s
   })
 
   const setting = z.union([
-    z.object({ policy: z.enum(['direct', 'read-only']) }).strict(),
+    z.object({ policy: z.enum(['disabled', 'direct', 'read-only']) }).strict(),
     z.object({ documentId: z.uuid(), policy: z.enum(['inherit', 'read-only']) }).strict(),
   ])
   app.patch<{ Params: { projectId: string } }>(base, async (request, reply) => {

@@ -34,6 +34,7 @@ test('trash hides a document everywhere and restore brings back the same one', o
     { id: box, version: null, drawing: { kind: 'rectangle', label: 'Redis', x: 0, y: 180, width: 184, height: 112, zIndex: 9000, style } }], [arrow, loose])
   const placed = (await f.read()).documents.find(d => d.id === doc.id)
   await send(editor, 'PUT', root + '/canvas/positions', [{ id: doc.id, version: placed.version, x: 10, y: 20, width: 300, height: 120, frameId: frame, zIndex: 5000 }], 204)
+  await send(editor, 'PATCH', root + '/ai-policy', { policy: 'direct' }, 204)
   const token = 'Bearer ' + (await send(editor, 'POST', '/personal-access-tokens', { name: 'AI', projects: [{ projectId: project.id, scope: 'write' }] }, 201)).secret
   const outline = await send('', 'GET', url + '/outline', undefined, 200, token)
   const section = url + '/sections/' + outline.outline[0].id
@@ -139,7 +140,7 @@ test('an open stream ends when its document moves to Trash', options, async t =>
 test('Git keeps its documents until the file is missing', options, async t => {
   const f = await trashFixture(t)
   const { send, editor, root, project, db } = f
-  const token = 'Bearer ' + (await send(editor, 'POST', '/personal-access-tokens', { name: 'Sync', projects: [{ projectId: project.id, scope: 'write' }] }, 201)).secret
+  const token = 'Bearer ' + (await send(editor, 'POST', '/personal-access-tokens', { name: 'Sync', projects: [{ projectId: project.id, scope: 'none', publish: true }] }, 201)).secret
   const url = root + '/repositories/' + randomUUID() + '/sources'
   const put = (patch, status = 200) => send('', 'PUT', url, { path: 'one.md', markdown: '# One', workingTree: false, state: 'synced', expected: null, ...patch }, status, token)
   const sources = async () => (await send('', 'GET', url, undefined, 200, token)).sources

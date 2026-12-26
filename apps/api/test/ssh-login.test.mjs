@@ -9,6 +9,7 @@ import { fixture } from './fixture.mjs'
 test('SSH proof binds a single login to the server, key, scopes and current permissions',
   { skip: !process.env.TEST_DATABASE_URL }, async t => {
   const { db, editor, viewer, project, root, send } = await fixture(t)
+  await send(editor, 'PATCH', root + '/ai-policy', { policy: 'direct' }, 204)
   const dir = mkdtempSync(join(tmpdir(), 'docenv-trial-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   function keypair(name) {
@@ -20,7 +21,7 @@ test('SSH proof binds a single login to the server, key, scopes and current perm
   const other = keypair('other')
   const publicKey = readFileSync(key + '.pub', 'utf8').trim()
   const base = '/personal-access-tokens'
-  const input = { publicKey, name: 'Work laptop', projects: [{ projectId: project.id, scope: 'write' }] }
+  const input = { publicKey, name: 'Work laptop', projects: [{ projectId: project.id, scope: 'write', publish: true }] }
   await send(viewer, 'POST', base, input, 403)
   await send(editor, 'POST', base, { ...input, publicKey: 'invalid' }, 400)
   const grant = await send(editor, 'POST', base, input, 201)
@@ -54,6 +55,11 @@ test('SSH proof binds a single login to the server, key, scopes and current perm
   assert.equal((await get(root)).aiAccess, 'write')
   await send(editor, 'PATCH', root + '/ai-policy', { policy: 'read-only' }, 204)
   assert.equal((await get(root)).aiAccess, 'read')
+  await send(editor, 'PATCH', root + '/ai-policy', { policy: 'disabled' }, 204)
+  await get(root, 403)
+  const url = root + '/repositories/' + project.id + '/sources'
+  assert.equal((await get(url)).canPublish, true)
+  await send('', 'PUT', url, { path: 'docs/a.md', markdown: '# SSH', state: 'synced', workingTree: false, expected: null }, 200, bearer)
   await get(base, 403)
   await send(editor, 'POST', root + '/documents', undefined, 403, bearer)
   await db.query('UPDATE ssh_sessions SET expires_at=now()')

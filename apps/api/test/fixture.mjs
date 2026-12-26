@@ -6,7 +6,7 @@ import { createApp } from '../dist/app.js'
 import { initializeWorkspace } from '../dist/initialize-workspace.js'
 
 const connectionString = process.env.TEST_DATABASE_URL
-export async function fixture(t) {
+export async function fixture(t, through = Infinity) {
   const schema = 'trial_' + randomUUID().replaceAll('-', '')
   const admin = new Pool({ connectionString })
   const url = new URL(connectionString)
@@ -23,7 +23,7 @@ export async function fixture(t) {
   await admin.query('CREATE SCHEMA ' + schema)
   assert.equal((await db.query('SELECT current_schema() AS name')).rows[0].name, schema)
   const migrations = new URL('../migrations/', import.meta.url)
-  for (const file of (await readdir(migrations)).filter(f => f.endsWith('.sql')).sort()) {
+  for (const file of (await readdir(migrations)).filter(f => f.endsWith('.sql') && parseInt(f, 10) <= through).sort()) {
     await db.query(await readFile(new URL(file, migrations), 'utf8'))
   }
   const credentials = { email: 'editor@example.com', password: randomUUID() }

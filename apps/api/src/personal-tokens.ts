@@ -11,12 +11,13 @@ const tokenInput = z.object({
   name: z.string().trim().min(1).max(80).regex(/^[^\u0000-\u001f]+$/),
   days: z.number().int().min(1).max(365).default(30),
   projects: z.array(z.object({
-    projectId: z.uuid().toLowerCase(), scope: z.enum(['read', 'write']).default('read'),
+    projectId: z.uuid().toLowerCase(), scope: z.enum(['none', 'read', 'write']).default('read'),
+    publish: z.boolean().default(false),
   }).strict()).min(1).max(100).refine(items => new Set(items.map(item => item.projectId)).size === items.length),
 }).strict()
 const digest = (secret: string) => createHash('sha256').update(secret).digest()
 
-type Grant = { projectId: string; name: string; scope: 'read' | 'write'; policy: 'direct' | 'read-only' }
+type Grant = { projectId: string; name: string; scope: 'none' | 'read' | 'write'; policy: 'disabled' | 'direct' | 'read-only'; canPublish: boolean }
 type Principal = { expiresAt: Date; tokenId: string; userId: string; projects: Grant[]; recentlyUsed: boolean }
 
 // Never turn a bearer token into a browser session. Only opted-in handlers
@@ -29,8 +30,8 @@ export async function personalAccess(database: Pool, request: FastifyRequest, re
       `SELECT t.id AS "tokenId", t.user_id AS "userId", least(t.expires_at, ssh.expires_at) AS "expiresAt",
          COALESCE(t.last_used_at > now() - interval '5 minutes', false) AS "recentlyUsed", COALESCE((
          SELECT json_agg(json_build_object('projectId', p.id, 'name', p.name,
-           'scope', CASE WHEN s.scope = 'write' AND g.role = 'edit' THEN 'write' ELSE 'read' END,
-           'policy', p.ai_policy) ORDER BY p.name, p.id)
+           'scope', CASE WHEN s.scope = 'none' THEN 'none' WHEN s.scope = 'write' AND g.role = 'edit' THEN 'write' ELSE 'read' END,
+           'canPublish', s.publish AND COALESCE(g.role = 'edit', false), 'policy', p.ai_policy) ORDER BY p.name, p.id)
          FROM personal_token_projects s JOIN projects p ON p.id = s.project_id
          JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = t.user_id
          LEFT JOIN project_access_grants g ON g.project_id = p.id AND g.workspace_id = m.workspace_id AND g.user_id = m.user_id
@@ -54,6 +55,7 @@ export async function personalAccess(database: Pool, request: FastifyRequest, re
 }
 
 export function aiAccess(grant: Grant, documentPolicy = 'inherit') {
+  if (grant.policy === 'disabled' || grant.scope === 'none') return 'disabled'
   return grant.scope === 'write' && grant.policy === 'direct' && documentPolicy === 'inherit' ? 'write' : 'read'
 }
 
@@ -81,7 +83,7 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
     const result = await database.query(
       `SELECT t.id, t.name, t.ssh_key, t.created_at AS "createdAt", t.expires_at AS "expiresAt", t.last_used_at AS "lastUsedAt",
          t.expires_at <= now() AS expired, COALESCE((
-           SELECT json_agg(json_build_object('projectId', s.project_id, 'scope', s.scope) ORDER BY s.project_id)
+           SELECT json_agg(json_build_object('projectId', s.project_id, 'scope', s.scope, 'publish', s.publish) ORDER BY s.project_id)
            FROM personal_token_projects s WHERE s.token_id = t.id
          ), '[]') AS projects
        FROM personal_access_tokens t WHERE t.user_id = $1 AND t.revoked_at IS NULL ORDER BY t.created_at DESC`,
@@ -107,7 +109,7 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
         [session.user.id, projects.map(item => item.projectId)],
       )
       if (!projects.every(item => allowed.rows.some(row =>
-        row.id === item.projectId && (item.scope === 'read' || row.role === 'edit')))) return null
+        row.id === item.projectId && ((item.scope !== 'write' && !item.publish) || row.role === 'edit')))) return null
       const { rows: [created] } = await client.query(
         `INSERT INTO personal_access_tokens(id, user_id, name, digest, expires_at, ssh_key)
          VALUES ($1, $2, $3, $4, now() + make_interval(days => $5), $6)
@@ -117,9 +119,9 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
       )
       if (!created) return undefined
       await client.query(
-        `INSERT INTO personal_token_projects(token_id, project_id, scope)
-         SELECT $1, * FROM unnest($2::uuid[], $3::text[])`,
-        [id, projects.map(item => item.projectId), projects.map(item => item.scope)],
+        `INSERT INTO personal_token_projects(token_id, project_id, scope, publish)
+         SELECT $1, * FROM unnest($2::uuid[], $3::text[], $4::boolean[])`,
+        [id, projects.map(item => item.projectId), projects.map(item => item.scope), projects.map(item => item.publish)],
       )
       return created
     })
@@ -143,7 +145,7 @@ export function registerPersonalTokens(app: FastifyInstance, database: Pool, ori
   })
 }
 
-export function lockWriteAccess(client: PoolClient, principal: Principal, projectId: string) {
+export function lockWriteAccess(client: PoolClient, principal: Principal, projectId: string, operation: 'publish' | 'section') {
   return client.query(
     `SELECT 1 FROM personal_access_tokens t
      JOIN personal_token_projects s ON s.token_id = t.id
@@ -151,7 +153,8 @@ export function lockWriteAccess(client: PoolClient, principal: Principal, projec
      JOIN workspace_memberships m ON m.workspace_id = p.workspace_id AND m.user_id = t.user_id
      JOIN project_access_grants g ON g.project_id = p.id AND g.user_id = m.user_id AND g.workspace_id = m.workspace_id
      WHERE t.id = $1 AND t.user_id = $2 AND p.id = $3 AND t.revoked_at IS NULL
-       AND t.expires_at > clock_timestamp() AND $4::timestamptz > clock_timestamp() AND s.scope = 'write' AND g.role = 'edit' AND p.ai_policy = 'direct'
-     FOR SHARE`, [principal.tokenId, principal.userId, projectId, principal.expiresAt],
+       AND t.expires_at > clock_timestamp() AND $4::timestamptz > clock_timestamp() AND g.role = 'edit'
+       AND CASE WHEN $5 = 'publish' THEN s.publish ELSE s.scope = 'write' AND p.ai_policy = 'direct' END
+     FOR SHARE`, [principal.tokenId, principal.userId, projectId, principal.expiresAt, operation],
   )
 }

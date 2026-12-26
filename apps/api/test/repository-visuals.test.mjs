@@ -16,7 +16,7 @@ test('editors manage local visuals without changing Git content or losing links 
   { skip: !process.env.TEST_DATABASE_URL }, async t => {
     const { db, editor, viewer, project, root, send, restart } = await fixture(t)
     const token = 'Bearer ' + (await send(editor, 'POST', '/personal-access-tokens',
-      { name: 'Sync', projects: [{ projectId: project.id, scope: 'write' }] }, 201)).secret
+      { name: 'Sync', projects: [{ projectId: project.id, scope: 'none', publish: true }] }, 201)).secret
     const url = root + '/repositories/' + randomUUID() + '/sources'
     async function publish(markdown) {
       const [expected = null] = (await send('', 'GET', url, undefined, 200, token)).sources

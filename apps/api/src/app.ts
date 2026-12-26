@@ -115,6 +115,10 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       reply.code(404).send({ message: 'Project not found' })
       return null
     }
+    if (aiAccess(grant) === 'disabled') {
+      reply.code(403).send({ message: 'Agent document access is disabled for this project or credential' })
+      return null
+    }
     return { user: { id: principal.userId }, grant }
   }
 
@@ -442,7 +446,8 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
       const { projectId, repositoryId } = request.params
       const principal = await personalAccess(database, request, reply)
       if (!principal) return reply
-      if (!principal.projects.some(item => item.projectId === projectId.toLowerCase()) ||
+      const grant = principal.projects.find(item => item.projectId === projectId.toLowerCase())
+      if (!grant ||
           !z.uuid().safeParse(repositoryId).success) {
         return reply.code(404).send({ message: 'Repository not found' })
       }
@@ -453,7 +458,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
          WHERE s.project_id = $1 AND s.repository_id = $2 ORDER BY path`,
         [projectId, repositoryId],
       )
-      return { sources: result.rows.map(({ refresh, ...row }) => refresh ? { ...row, refresh } : row) }
+      return { canPublish: grant.canPublish, sources: result.rows.map(({ refresh, ...row }) => refresh ? { ...row, refresh } : row) }
     },
   )
 
@@ -493,13 +498,15 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
         }
         // Normal reads only need the saved projection. Take a write lock
         // through the sync path only for legacy headings that still need IDs.
-        const { rows: [saved] } = await database.query<{ content: unknown; liveVersion: string }>(
-          `SELECT d.content, d.live_version AS "liveVersion" FROM documents d
+        const { rows: [saved] } = await database.query<{ content: unknown; liveVersion: string; disabled: boolean }>(
+          `SELECT d.content, d.live_version AS "liveVersion", p.ai_policy = 'disabled' AS disabled
+           FROM documents d JOIN projects p ON p.id = d.project_id
            WHERE d.project_id = $2 AND d.id = $3 AND EXISTS (SELECT 1 ${projectAccess} AND p.id = $2)`,
           [session.user.id, projectId, documentId],
         )
         if (!saved) return reply.code(404).send(missing)
-        let version = saved
+        if (saved.disabled && path === 'passage') return reply.code(403).send({ message: 'Agent handoff is disabled' })
+        let version: Pick<typeof saved, 'liveVersion' | 'content'> = saved
         if (needsSectionIds(saved.content)) {
           const result = await syncDocument(database, projectAccess, session.user.id, projectId, documentId)
           if (result.status !== 'ready') return reply.code(404).send(missing)

@@ -12,6 +12,7 @@ const heading = level => ({ ...paragraph('Details'), type: 'heading', attrs: { l
 test('AI updates preserve Yjs links and human work, enforce grants and serialize conflicting writes',
   { skip: !process.env.TEST_DATABASE_URL }, async t => {
   const { db, project, root, editor, viewer, send, restart } = await fixture(t)
+  await send(editor, 'PATCH', root + '/ai-policy', { policy: 'direct' }, 204)
   const doc = await send(editor, 'POST', root + '/documents', {}, 201)
   const path = root + '/documents/' + doc.id
   const sync = path + '/collaboration'
@@ -104,6 +105,7 @@ test('a failed AI snapshot rolls back the section, backup and pending human sche
   skip: !process.env.TEST_DATABASE_URL,
 }, async t => {
   const { db, editor, project, root, send } = await fixture(t)
+  await send(editor, 'PATCH', root + '/ai-policy', { policy: 'direct' }, 204)
   const doc = await send(editor, 'POST', root + '/documents', {}, 201)
   const path = root + '/documents/' + doc.id
   await send(editor, 'PUT', path + '/content', { version: 0, content: { type: 'doc', content: [

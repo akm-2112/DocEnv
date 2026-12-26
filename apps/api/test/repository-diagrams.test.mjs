@@ -43,7 +43,7 @@ test('legacy fences refresh once and sync replaces links and diagrams atomically
   { skip: !process.env.TEST_DATABASE_URL }, async t => {
     const { db, send, editor, viewer, project, root, restart } = await fixture(t)
     const token = 'Bearer ' + (await send(editor, 'POST', '/personal-access-tokens',
-      { name: 'Sync', projects: [{ projectId: project.id, scope: 'write' }] }, 201)).secret
+      { name: 'Sync', projects: [{ projectId: project.id, scope: 'none', publish: true }] }, 201)).secret
     const url = root + '/repositories/' + randomUUID() + '/sources'
     const path = 'docs/diagram.md'
     const put = (markdown, expected, status = 200) => send('', 'PUT', url,

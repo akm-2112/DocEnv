@@ -4,6 +4,7 @@ import { fixture } from './fixture.mjs'
 
 test('personal token scopes, current grants, policies and revocation', { skip: !process.env.TEST_DATABASE_URL }, async t => {
   const { db, send, editor, viewer, root, project, restart } = await fixture(t)
+  await send(editor, 'PATCH', root + '/ai-policy', { policy: 'direct' }, 204)
   const base = '/personal-access-tokens'
   const create = (scope = 'read', projectId = project.id) => ({ name: 'Docs agent', projects: [{ projectId, scope }] })
   const doc = await send(editor, 'POST', root + '/documents', {}, 201)
@@ -11,6 +12,7 @@ test('personal token scopes, current grants, policies and revocation', { skip: !
   const heading = { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Example' }] }
   await send(editor, 'PUT', path + '/content', { content: { type: 'doc', content: [heading] }, version: 0 })
   const other = await send(editor, 'POST', '/projects', { name: 'Other' }, 201)
+  await send(editor, 'PATCH', '/projects/' + other.id + '/ai-policy', { policy: 'direct' }, 204)
   await send('', 'POST', base, create(), 401)
   await send(viewer, 'POST', base, create('write'), 403)
   await send(viewer, 'POST', base, create('read', other.id), 403)
@@ -46,9 +48,9 @@ test('personal token scopes, current grants, policies and revocation', { skip: !
     `INSERT INTO repository_sources (project_id, repository_id, path, document_id, published_hash, state)
      VALUES ($1, $2, 'docs/example.md', $2, $3, 'synced')`, [project.id, doc.id, hash])
   assert.deepEqual(await get(read, root + sources), {
-    sources: [{ path: 'docs/example.md', publishedHash: hash, gitHash: null, state: 'synced' }],
+    canPublish: false, sources: [{ path: 'docs/example.md', publishedHash: hash, gitHash: null, state: 'synced' }],
   })
-  assert.deepEqual(await get(write, root + '/repositories/' + other.id + '/sources'), { sources: [] })
+  assert.deepEqual(await get(write, root + '/repositories/' + other.id + '/sources'), { canPublish: false, sources: [] })
   await db.query("DELETE FROM repository_sources WHERE document_id = $1", [doc.id])
   const neighbor = await send(editor, 'POST', root + '/documents', {}, 201)
   const connection = { first: { id: doc.id }, second: { id: neighbor.id }, direction: 'forward', route: 'straight',
@@ -109,6 +111,7 @@ test('personal token scopes, current grants, policies and revocation', { skip: !
 
 test('credentials record their last use without waiting for a writer', { skip: !process.env.TEST_DATABASE_URL }, async t => {
   const { db, send, editor, project, root } = await fixture(t)
+  await send(editor, 'PATCH', root + '/ai-policy', { policy: 'direct' }, 204)
   const base = '/personal-access-tokens'
   const make = () => send(editor, 'POST', base, { name: 'Agent', projects: [{ projectId: project.id, scope: 'read' }] }, 201)
   const [token, unused] = [await make(), await make()]

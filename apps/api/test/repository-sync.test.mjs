@@ -8,7 +8,7 @@ import { fixture } from './fixture.mjs'
 test('repository ownership, revision atomicity and pending publications', { skip: !process.env.TEST_DATABASE_URL }, async t => {
   const { db, send, editor, viewer, project, root, restart } = await fixture(t)
   const token = async (cookie, scope) => 'Bearer ' + (await send(cookie, 'POST', '/personal-access-tokens',
-    { name: 'Sync', projects: [{ projectId: project.id, scope }] }, 201)).secret
+    { name: 'Sync', projects: [{ projectId: project.id, scope, publish: scope === 'write' }] }, 201)).secret
   const read = await token(viewer, 'read')
   const write = await token(editor, 'write')
   const url = root + '/repositories/' + randomUUID() + '/sources'

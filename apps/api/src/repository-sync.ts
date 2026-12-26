@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import type { Pool } from 'pg'
 import { z } from 'zod'
 import { createCanvasCard } from './canvas-objects.js'
-import { aiAccess, lockWriteAccess, personalAccess } from './personal-tokens.js'
+import { lockWriteAccess, personalAccess } from './personal-tokens.js'
 import { needsMermaidRefresh } from './repository-diagrams.js'
 import { repositoryMarkdown } from './repository-markdown.js'
 import { captureRevision, stateFields, transaction, type DocumentState } from './revision-storage.js'
@@ -31,7 +31,7 @@ export function registerRepositorySync(app: FastifyInstance, database: Pool, ori
     const { projectId, repositoryId } = params.data
     const grant = principal.projects.find(item => item.projectId === projectId)
     if (!grant) return reply.code(404).send()
-    if (aiAccess(grant) !== 'write') return reply.code(403).send()
+    if (!grant.canPublish) return reply.code(403).send()
     const parsed = input.safeParse(request.body)
     if (!parsed.success) return reply.code(400).send()
     const { path, expected, workingTree, state, markdown } = parsed.data
@@ -45,10 +45,9 @@ export function registerRepositorySync(app: FastifyInstance, database: Pool, ori
       if (!expected) await client.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId])
       const key = [projectId, repositoryId, path]
       const { rows: [source] } = await client.query(
-        `SELECT s.*, d.ai_policy, d.content, d.collaboration_state, ${needsMermaidRefresh} AS refresh FROM repository_sources s JOIN documents d ON d.id = s.document_id
+        `SELECT s.*, d.content, d.collaboration_state, ${needsMermaidRefresh} AS refresh FROM repository_sources s JOIN documents d ON d.id = s.document_id
          WHERE s.project_id = $1 AND s.repository_id = $2 AND s.path = $3 FOR UPDATE OF s, d`, key)
-      if (!(await lockWriteAccess(client, principal, projectId)).rowCount ||
-          aiAccess(grant, source?.ai_policy) !== 'write') return { status: 403 }
+      if (!(await lockWriteAccess(client, principal, projectId, 'publish')).rowCount) return { status: 403 }
       if (expected ? !source || source.published_hash !== expected.publishedHash ||
           (source.git_hash ?? '') !== expected.gitHash || source.state !== expected.state : source) return { status: 409 }
       if (!workingTree && source && source.git_hash !== source.published_hash &&
