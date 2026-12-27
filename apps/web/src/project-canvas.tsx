@@ -1,6 +1,7 @@
 import { drawingPayload, type Drawing } from './canvas-drawings'
 import { connectionPayload, type Connection } from './canvas-arrows'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Drafts } from './document-draft'
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ProjectVisualLinks, ReviewLink } from './project-visual-links'
 import { DocumentExplorer, ExplorerPanel, useExplorer } from './document-explorer'
 import { Logo } from './logo'
@@ -23,6 +24,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   accountControls: ReactNode
   onSessionExpired: () => void
 }) {
+  const drafts = useContext(Drafts)!
   const [canvas, setCanvas] = useState<CanvasState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [openDocumentId, setOpenDocumentId] = useState<string | null>(null)
@@ -114,6 +116,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
   }, [justTrashed])
 
   useEffect(() => {
+    let editing = false
     let request: AbortController | undefined
     let stream: EventSource | undefined
     let retryStream: number | undefined
@@ -160,6 +163,8 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
         }
         if (response.status === 404) {
           closeStream()
+          if (editing) drafts.expire()
+          editing = false
           setCanvas({ status: 'unavailable' })
           return
         }
@@ -167,6 +172,9 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
 
         const project: Project = await response.json()
         if (current.signal.aborted) return
+        // Capture before React unmounts the title and disconnects the live document.
+        if (editing && project.role !== 'edit') drafts.expire()
+        editing = project.role === 'edit'
         setCanvas({ ...project, status: 'ready' })
         setOffline(false)
         if (initial) {
@@ -217,7 +225,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
       closeStream()
       request?.abort()
     }
-  }, [projectUrl, attempt, onSessionExpired])
+  }, [projectUrl, attempt, onSessionExpired, drafts])
 
   async function createDocument(position?: { x: number; y: number }) {
     if (creating || openDocumentId) return
@@ -416,6 +424,26 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
     </button>
   )
 
+  if ((canvas.status === 'unavailable' || (canvas.status === 'ready' && canvas.role === 'view')) &&
+      drafts.pendingFor(userId, documentsUrl + '/' + openDocumentId)) {
+    function checkAccess() {
+      setCanvas({ status: 'loading' })
+      setAttempt(current => current + 1)
+    }
+    return (
+      <section className="state">
+        <h2 role="alert">Edit access is required to recover your draft</h2>
+        <p>Keep this tab open. Ask an admin to restore Edit access, then check again.</p>
+        <button type="button" className="primary-action" onClick={checkAccess}>Check access</button>{' '}
+        <button type="button" onClick={() => {
+          if (!window.confirm('Discard the unsaved draft from this tab?')) return
+          drafts.clear()
+          checkAccess()
+        }}>Discard draft</button>
+      </section>
+    )
+  }
+
   return (
     <section className="project-canvas-page" aria-label="Project">
       <header className="project-canvas-heading">
@@ -493,7 +521,7 @@ export function ProjectCanvas({ projectId, userId, accountControls, onSessionExp
             closing={closingDocument} onClosed={finishClosingDocument} emptyAction={createButton || undefined}>
             {openDocument && (
               <ReviewLink.Provider value={reviewLink}>
-                <CanvasDocument view={editorView} explorer={documentList} userId={userId} key={`${openDocument.id}:${reopened}`} card={openDocument}
+                <CanvasDocument view={editorView} explorer={documentList} userId={userId} key={`${openDocument.id}:${reopened}:${canvas.role}`} card={openDocument}
                   removed={removed} onReopen={() => { setRemoved(null); setReopened(value => value + 1) }}
                   onRestore={canvas.role === 'edit' ? () => void changeTrash([openDocument.id], '/restore') : undefined} documentsUrl={documentsUrl}
                   canEdit={canvas.role === 'edit' && !openDocument.repository} canEditVisuals={canvas.role === 'edit'} onSaved={updateCard} onClose={closeDocument}

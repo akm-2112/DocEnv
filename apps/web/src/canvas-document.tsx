@@ -66,7 +66,7 @@ export function CanvasDocument(props: DocumentProps) {
       <section className="canvas-document" role="dialog" aria-labelledby="recover-heading">
         <div className="state">
           <h2 id="recover-heading">Recover unsaved changes?</h2>
-          <p>Your session ended while editing {card.title}. Recovering resumes autosave if the document hasn’t been restored.</p>
+          <p>This tab has unsaved changes to {card.title}. Recovering resumes autosave if the document hasn’t been restored.</p>
           <button type="button" autoFocus className="primary-action" onClick={() => choose(true)}>Recover draft</button>{' '}
           <button type="button" onClick={() => choose(false)}>Discard draft</button>
         </div>

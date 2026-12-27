@@ -36,7 +36,7 @@ test('a draft cannot cross identity, document, ownership, permissions or explici
   assert.equal(tab.find(scope, true), undefined)
 })
 
-test('a 401 keeps in-flight and queued Yjs changes, and only the original generation can resume', { timeout: 10000 }, async t => {
+for (const denial of [401, 403, 404]) test(`a ${denial} keeps in-flight and queued edits for same-generation recovery`, { timeout: 10000 }, async t => {
   const Y = await import('yjs')
   const { createServer } = await import('vite')
   const vite = await createServer({
@@ -57,7 +57,7 @@ test('a 401 keeps in-flight and queued Yjs changes, and only the original genera
     if (request.method !== 'POST') return Response.json({
       generation, state: Buffer.from(Y.encodeStateAsUpdate(server)).toString('base64'),
     })
-    if (++writes === 1) return new Response(null, { status: 401 })
+    if (++writes === 1) return new Response(null, { status: denial })
     Y.applyUpdate(server, Buffer.from(JSON.parse(request.body).update, 'base64'))
     return new Response(null, { status: 204 })
   }
@@ -78,7 +78,10 @@ test('a 401 keeps in-flight and queued Yjs changes, and only the original genera
     disconnect = connectDocument(scope.url, {
       capture: tab.active, canWrite: () => true, visualsOnly: false,
       onReady: ready.resolve, onLoadError: () => ready.reject(Error('load failed')),
-      onParticipants() {}, onStatus(status) { if (status === 'saved') result.resolve(status) },
+      onParticipants() {},
+      onStatus(status) {
+        if (status === 'saved' || status === 'blocked') result.resolve(status)
+      },
       onRestore: pending => result.resolve(pending ? 'local' : 'replaced'),
       onSessionExpired() { tab.expire(); result.resolve('expired') },
     })
@@ -87,7 +90,11 @@ test('a 401 keeps in-flight and queued Yjs changes, and only the original genera
   const first = await open()
   first.doc.getText('body').insert(0, 'unsaved')
   first.doc.getMap('diagrams').set('flow', 'A --> B')
-  assert.equal(await first.result, 'expired')
+  assert.equal(await first.result, denial === 401 ? 'expired' : 'blocked')
+  if (denial !== 401) tab.expire()
+  assert.equal(tab.pendingFor(scope.userId, scope.url), true)
+  assert.equal(tab.pendingFor('other', scope.url), false)
+  assert.equal(tab.find(scope, false), undefined)
   const draft = tab.find(scope, true)
   server.getMap('diagrams').set('other', 'B --> C')
   generation = '2'

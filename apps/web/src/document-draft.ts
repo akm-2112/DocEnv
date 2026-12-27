@@ -52,6 +52,10 @@ export class TabDrafts {
     this.active = undefined
   }
 
+  pendingFor(userId: string, url: string) {
+    return this.saved?.scope.userId === userId && this.saved.scope.url === url
+  }
+
   find(scope: DraftScope, canEdit: boolean) {
     const saved = this.saved
     if (canEdit && saved && saved.scope.userId === scope.userId && saved.scope.url === scope.url &&

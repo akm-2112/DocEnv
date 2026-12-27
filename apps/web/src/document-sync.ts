@@ -35,6 +35,7 @@ export function connectDocument(url: string, callbacks: {
   let saving = false
   let blocked = false
   let rejected = false
+  let accessDenied = false
   let pulling = false
   let pullAgain = false
   let loaded = false
@@ -44,9 +45,10 @@ export function connectDocument(url: string, callbacks: {
   capture.readBody = includeClean => {
     if (!loaded) return
     const edits = [...inFlight, ...pending]
-    if (!includeClean && !edits.length && !blocked) return
+    const local = blocked && !accessDenied
+    if (!includeClean && !edits.length && !local && !rejected) return
     return {
-      generation, snapshot: Y.encodeStateAsUpdate(document), local: blocked,
+      generation, snapshot: Y.encodeStateAsUpdate(document), local,
       update: edits.length ? Y.mergeUpdates(edits) : undefined,
     }
   }
@@ -74,7 +76,7 @@ export function connectDocument(url: string, callbacks: {
     try {
       const draft = !loaded && capture.recovery?.body
       const response = await fetch(url, {
-        signal: requests.signal,
+        signal: AbortSignal.any([requests.signal, AbortSignal.timeout(30_000)]),
         headers: draft ? { ...headers, 'X-DocEnv-Recover': '1' } : headers,
       })
       if (requests.signal.aborted) return
@@ -83,6 +85,7 @@ export function connectDocument(url: string, callbacks: {
         return
       }
       if (response.status === 404 || response.status === 403) {
+        accessDenied = true
         blocked = true
         presence.pause()
         // Keep edits that never reached the server on screen.
@@ -155,7 +158,7 @@ export function connectDocument(url: string, callbacks: {
         method: 'POST',
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ update: btoa(binary), generation, visualsOnly: callbacks.visualsOnly }),
-        signal: requests.signal,
+        signal: AbortSignal.any([requests.signal, AbortSignal.timeout(30_000)]),
       })
       if (requests.signal.aborted) return
       if (response.status === 401) {
@@ -167,6 +170,12 @@ export function connectDocument(url: string, callbacks: {
       if (response.status >= 400 && response.status < 500) {
         blocked = true
         rejected = true
+        // A denied batch is still unsaved. Only a newly authorized connection
+        // with the same generation may resume it after explicit recovery.
+        if (response.status === 403 || response.status === 404) {
+          accessDenied = true
+          pending = [...batch, ...pending]
+        }
         // Freeze the local copy. A later pull must not replace rejected writing.
         requests.abort()
         stream?.close()
