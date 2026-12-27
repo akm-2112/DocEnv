@@ -50,12 +50,12 @@ export function DocumentTitle({ generation, paused, card, url, onSaved, onSessio
 
     async function save() {
       const signal = lifetime.current?.signal
-      if (signal?.aborted) return
+      if (!signal || signal.aborted) return
       setSaving(true)
       setSaveNow(false)
       try {
         const response = await fetch(url, {
-          method: 'PATCH', signal,
+          method: 'PATCH', signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
           headers: { 'X-DocEnv-User': capture.scope.userId, 'Content-Type': 'application/json' },
           body: JSON.stringify({ title, generation, previousTitle: draft?.previousTitle }),
         })
