@@ -74,6 +74,8 @@ docker compose up -d --wait
 
 Your documents stay in a Docker volume named `data`.
 
+If the server reboots, DocEnv starts again with Docker. If you stop it yourself, it stays off until you start it.
+
 > [!DANGER]
 > `docker compose down -v` deletes the volume and every document in it. A volume is not a backup. [Make one](backup.md) before you rely on DocEnv.
 
