@@ -89,6 +89,7 @@ On 2026-12-26 a separate session installed public commit `75717f5` by following 
 | Done | An invitation opens a sign-in form, so a new person must notice **Create account**. | Show **Create account** first. |
 | Done | Signing in at `localhost` only says “Couldn’t sign in. Try again.” | Show the correct address. |
 | Done | DocEnv stayed off after a server reboot. | [compose.yaml](compose.yaml) restarts every service. A crash and a Docker restart both recovered, and a manual stop stayed off. |
+| Done | The setup, sign-in, invite and password reset pages looked unfinished. | They share one centered card. After setup, a button leads to sign in. The API tests and the three-role browser test pass on a fresh install. |
 | Polish | The first setup page has no styling, password hint or sign-in link at the end. | Add them. |
 | Polish | Sync errors name `sync:publish`. | Say **Publish from Git**, as the web app does. |
 | Polish | `docenv init --dry-run` prints the full text of 12 files. | List the file names. |

@@ -84,7 +84,7 @@ export function createApp(databaseUrl: string, authConfig: AuthConfig) {
     await database.end()
   })
 
-  registerSetup(app, database, authConfig.setupOrigin)
+  registerSetup(app, database, authConfig)
   const { auth, callAuth } = registerAuth(app, database, authConfig)
 
   async function requireSession(request: FastifyRequest, reply: FastifyReply) {

@@ -19,7 +19,7 @@ function readText(value: unknown) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-export function registerSetup(app: FastifyInstance, database: Pool, setupOrigin?: string) {
+export function registerSetup(app: FastifyInstance, database: Pool, { origin, setupOrigin }: { origin: string; setupOrigin?: string }) {
   let setupToken: Buffer | undefined
 
   function matchesToken(value: unknown) {
@@ -44,7 +44,7 @@ export function registerSetup(app: FastifyInstance, database: Pool, setupOrigin?
       .header('Cache-Control', 'no-store')
       .header('Referrer-Policy', 'no-referrer')
       .type('text/html')
-      .send(setupPage)
+      .send(setupPage(origin))
   })
 
   app.post<{ Body: SetupBody }>('/setup/check', async (request, reply) => {
@@ -73,7 +73,7 @@ export function registerSetup(app: FastifyInstance, database: Pool, setupOrigin?
     const password = body?.password
 
     if (!workspaceName || workspaceName.length > 120 || !adminName || adminName.length > 120) {
-      return reply.code(400).send({ message: 'Enter a workspace name and admin name of up to 120 characters each.' })
+      return reply.code(400).send({ message: 'Enter a workspace name and your name, up to 120 characters each.' })
     }
     if (!emailAddress.safeParse(email).success) {
       return reply.code(400).send({ message: 'Enter a valid email address.' })
