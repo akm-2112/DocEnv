@@ -49,14 +49,14 @@ export function ResetPassword({ token, onDone }: { token: string; onDone: (email
       ? <button type="button" onClick={() => { setLink({ status: 'loading' }); setAttempt(value => value + 1) }}>Try again</button>
       : <a href="/">Go to sign in</a>}
   </section>
-  return <form className="state sign-in" onSubmit={submit}>
+  return <form className="state" onSubmit={submit}>
     <h1>Choose a new password</h1>
-    <p>For {link.name} ({link.email}).</p>
+    <p className="entry-lead">For {link.name} ({link.email}).</p>
     <input type="text" name="username" autoComplete="username" value={link.email} readOnly hidden />
     <label>New password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} autoFocus required /></label>
     <label>Repeat new password<input name="confirm" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
-    <p>Use 12–128 characters. This signs you out everywhere and revokes your tokens and SSH keys.</p>
-    {error && <p role="alert">{error}</p>}
-    <button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save password'}</button>
+    <p className="entry-hint">Use 12–128 characters. This signs you out everywhere and revokes your tokens and SSH keys.</p>
+    {error && <p className="entry-notice" role="alert">{error}</p>}
+    <button className="primary-action" type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save password'}</button>
   </form>
 }

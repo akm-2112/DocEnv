@@ -240,6 +240,9 @@ export function SessionGate() {
   }
 
   const showingProject = !!projectId && session.status === 'signed-in'
+  // Pages for one short task, such as signing in, show a single centered card.
+  const entry = reset !== null || unusableInvite || session.status === 'signed-out' || invite?.status === 'pending'
+  const notice = message && <p className="entry-notice" role="alert">{message}</p>
   const accountControls = (
     <div className="account">
       <AppearanceControl />
@@ -279,8 +282,8 @@ export function SessionGate() {
           void change.then(() => { changingPassword.current = null })
         }}
         onClose={() => setSettings(null)} onSessionExpired={clearSession} />}
-      <main className={showingProject ? 'project-main' : 'container'}>
-        {message && <p role="alert">{message}</p>}
+      <main className={entry ? 'container entry' : showingProject ? 'project-main' : 'container'}>
+        {message && !(session.status === 'signed-out' && reset === null && !unusableInvite) && <p role="alert">{message}</p>}
         {reset !== null && <ResetPassword token={reset} onDone={finishReset} />}
         {reset === null && session.status === 'loading' && <p role="status">Checking session…</p>}
         {reset === null && session.status === 'error' && (
@@ -299,36 +302,38 @@ export function SessionGate() {
           </section>
         )}
         {session.status === 'signed-out' && invite?.status === 'pending' && creatingAccount && (
-          <form className="state sign-in" onSubmit={createAccount}>
+          <form className="state" onSubmit={createAccount}>
             <h1>Create your account</h1>
-            <p>You’re invited to a project. Create an account to join it.</p>
+            <p className="entry-lead">You’re invited to a project. Create an account to join it.</p>
+            {notice}
             <label>Name<input name="name" autoComplete="name" maxLength={120} required /></label>
             <label>Email<input name="email" type="email" autoComplete="username" maxLength={254} required /></label>
-            <label>Password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required /></label>
-            <p>Use 12–128 characters.</p>
-            <button type="submit" disabled={pending}>{pending ? 'Creating…' : 'Create account and join'}</button>{' '}
-            <button type="button" disabled={pending} onClick={() => showAccountForm(false)}>I already have an account</button>
+            <label>Password<input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} aria-describedby="new-password-hint" required /></label>
+            <p id="new-password-hint" className="entry-hint">Use 12–128 characters.</p>
+            <button className="primary-action" type="submit" disabled={pending}>{pending ? 'Creating…' : 'Create account and join'}</button>
+            <p className="entry-help">Already have an account? <button type="button" disabled={pending} onClick={() => showAccountForm(false)}>Sign in</button></p>
           </form>
         )}
         {reset === null && session.status === 'signed-out' && !unusableInvite && !creatingAccount && (
-          <form className="state sign-in" onSubmit={signIn}>
+          <form className="state" onSubmit={signIn}>
             <h1>Sign in</h1>
             {drafts.pending && <p role="status">Unsaved work is in this tab. Sign in with the same account before closing or refreshing.</p>}
-            {invite?.status === 'pending' && <p>Sign in to accept the project invitation.</p>}
+            {invite?.status === 'pending' && <p className="entry-lead">Sign in to accept the project invitation.</p>}
+            {notice}
             <label>Email<input name="email" type="email" autoComplete="username" defaultValue={email} required /></label>
             <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-            <button type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
+            <button className="primary-action" type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
             {invite?.status === 'pending' && (
-              <>{' '}<button type="button" disabled={pending} onClick={() => showAccountForm(true)}>Create account</button></>
+              <p className="entry-help">New to DocEnv? <button type="button" disabled={pending} onClick={() => showAccountForm(true)}>Create account</button></p>
             )}
-            <p className="sign-in-help">Forgot your password? Ask a workspace admin for a reset link.</p>
+            <p className="entry-help">Forgot your password? Ask a workspace admin for a reset link.</p>
           </form>
         )}
         {session.status === 'signed-in' && invite?.status === 'pending' && (
           <section className="state">
             <h1>Project invitation</h1>
-            <p>You’re signed in as {session.user.name}.</p>
-            <button type="button" disabled={pending} onClick={acceptInvite}>
+            <p className="entry-lead">You’re signed in as {session.user.name}.</p>
+            <button className="primary-action" type="button" disabled={pending} onClick={acceptInvite}>
               {pending ? 'Accepting…' : 'Accept invite'}
             </button>
           </section>
